@@ -90,9 +90,19 @@ function EnableOverlay({ onOpenChange, onEnabled }: { onOpenChange: (open: boole
   );
 }
 
+function reason(state: "checking" | "unsupported" | "unavailable" | "off" | "on", unlocked: boolean): string {
+  if (state === "checking") return "Checking this device…";
+  if (state === "unsupported") {
+    return "Not available here. It needs the Vault Android app, or a browser with passkey support over HTTPS.";
+  }
+  if (state === "unavailable") return "No fingerprint, face or screen lock is set up on this device. Add one in your device settings.";
+  if (!unlocked) return "Unlock Vault to change this.";
+  return "Open Vault with your fingerprint, face or screen lock. Your master password stays as backup.";
+}
+
 export function BiometricSetting() {
   const { status, biometricStatus, disableBiometric } = useVaultSession();
-  const [state, setState] = useState<"unsupported" | "unavailable" | "off" | "on">("unsupported");
+  const [state, setState] = useState<"checking" | "unsupported" | "unavailable" | "off" | "on">("checking");
   const [open, setOpen] = useState(false);
   const unlocked = status === "unlocked";
 
@@ -104,22 +114,16 @@ export function BiometricSetting() {
     };
   }, [biometricStatus, unlocked]);
 
-  if (state === "unsupported") return null;
-
   return (
     <>
       <SettingRow
         label="Unlock with biometrics"
-        description={
-          state === "unavailable"
-            ? "Set up a fingerprint, face or screen lock on this device to use this."
-            : "Open Vault with your fingerprint, face or screen lock. Your master password stays as backup."
-        }
+        description={reason(state, unlocked)}
       >
         <Switch
           aria-label="Unlock with biometrics"
           checked={state === "on"}
-          disabled={!unlocked || state === "unavailable"}
+          disabled={!unlocked || state === "checking" || state === "unsupported" || state === "unavailable"}
           onCheckedChange={(next) => {
             if (next) setOpen(true);
             else void disableBiometric().then(() => setState("off"));
