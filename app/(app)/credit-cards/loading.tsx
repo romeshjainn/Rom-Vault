@@ -2,16 +2,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function CreditCardsLoading() {
   return (
-    <div className="space-y-6 md:space-y-8" aria-busy="true" aria-label="Loading your credit cards">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-4 w-52" />
-        </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-11 w-36 md:h-9" />
-          <Skeleton className="h-11 w-11 sm:w-28 md:h-9" />
-        </div>
+    <div className="space-y-4 md:space-y-6" aria-busy="true" aria-label="Loading your credit cards">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-11 w-44 md:h-9" />
+        <Skeleton className="h-11 w-28 max-md:hidden md:h-9" />
+      </div>
+      <div className="flex min-h-11 items-center md:min-h-9">
+        <Skeleton className="h-5 w-52" />
       </div>
 
       <div className="space-y-2">
@@ -34,8 +31,8 @@ export default function CreditCardsLoading() {
       </div>
 
       <div className="space-y-3">
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-40 w-full rounded-xl" />
+        <Skeleton className="h-72 w-full rounded-xl" />
+        <Skeleton className="h-12 w-full rounded-xl" />
       </div>
     </div>
   );

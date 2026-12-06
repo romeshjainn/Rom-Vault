@@ -149,9 +149,7 @@ describe("DashboardView", () => {
     mocks.meta = { n1: { createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" } };
     await render(<DashboardView />);
 
-    const summary = container.querySelector('[aria-label="Summary"]')!;
-    for (const label of ["Bills due", "Security score", "Balance"]) expect(summary.textContent).toContain(label);
-    expect(summary.querySelectorAll("li")).toHaveLength(3);
+    for (const label of ["Items", "Documents", "Accounts", "Reminders", "Security", "Backup"]) expect(container.textContent).toContain(label);
     expect(container.textContent).not.toContain("Renewals");
     expect(container.textContent).not.toContain("Total money you own");
 
@@ -164,7 +162,7 @@ describe("DashboardView", () => {
     mocks.state = vaultState();
     await render(<DashboardView />);
     expect(container.textContent).toContain("Nothing stored yet");
-    expect(container.querySelector('[aria-label="Summary"]')).toBeNull();
+    expect(container.textContent).not.toContain("Overview");
     expect(buttonByText(container, "Add item")).toBeDefined();
   });
 });

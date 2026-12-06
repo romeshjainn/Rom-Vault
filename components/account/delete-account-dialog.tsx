@@ -12,7 +12,7 @@ import { markSigningOut } from "@/lib/auth/session-signal";
 import { Input } from "@/components/ui/input";
 import { FormField, inputClass } from "@/components/common/form-field";
 import { FormMessage } from "@/components/auth/form-message";
-import { PasswordInput } from "@/components/auth/password-input";
+import { NoAutofillPasswordInput } from "@/components/auth/no-autofill-password-input";
 import { SettingsOverlay } from "@/components/settings/settings-overlay";
 import { wipeDeviceData } from "@/components/account/wipe-device-data";
 
@@ -86,10 +86,9 @@ function DeleteAccountOverlay({ onOpenChange, userId, engine, lock, onDeleted }:
         </div>
         {state.status === "error" && state.message && !state.fieldErrors && <FormMessage tone="error">{state.message}</FormMessage>}
         <FormField id="delete-account-password" label="Master password" hint="The password you use to sign in." error={errors.password}>
-          <PasswordInput
+          <NoAutofillPasswordInput
             id="delete-account-password"
             name="password"
-            autoComplete="current-password"
             required
             disabled={busy}
             error={errors.password}

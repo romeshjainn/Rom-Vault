@@ -65,6 +65,12 @@ export function useBillActions() {
     commit(card, removeStatement(card, statement.id), `${card.nickname} bill removed`);
   }
 
+  function handleMarkPaid() {
+    if (!card) return;
+    setOpen(false);
+    markPaid(card, statement);
+  }
+
   const overlay = card && (
     <BillForm
       key={session}
@@ -74,6 +80,7 @@ export function useBillActions() {
       statement={statement}
       onSave={handleSave}
       onRemove={statement ? handleRemove : undefined}
+      onMarkPaid={!statement || isOpenStatement(statement) ? handleMarkPaid : undefined}
     />
   );
 

@@ -22,6 +22,16 @@ export const deleteAccountSchema = z.object({
     .refine((value) => value === DELETE_CONFIRMATION, { error: `Type ${DELETE_CONFIRMATION} to confirm.` }),
 });
 
+export const ERASE_CONFIRMATION = "ERASE";
+
+export const eraseVaultSchema = z.object({
+  password: currentPassword,
+  confirmation: z
+    .string({ error: `Type ${ERASE_CONFIRMATION} to confirm.` })
+    .trim()
+    .refine((value) => value === ERASE_CONFIRMATION, { error: `Type ${ERASE_CONFIRMATION} to confirm.` }),
+});
+
 export type SettingsActionState = {
   status: "idle" | "error" | "success";
   message?: string;

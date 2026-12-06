@@ -5,13 +5,12 @@ import { CommandSearch } from "@/components/layout/command-search";
 import { MobileNavSheet } from "@/components/layout/mobile-nav";
 import { PageTitle } from "@/components/layout/page-title";
 import { PrivacyToggle } from "@/components/layout/privacy-toggle";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { TopBarAdd } from "@/components/layout/top-bar-add";
 import { VaultSyncIndicator } from "@/components/layout/vault-sync-indicator";
 
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-20 border-b bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md">
+    <header className="sticky top-0 z-20 bg-background pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-1 px-4 md:h-16 md:gap-2 md:px-6 lg:px-8">
         <MobileNavSheet>
           <Button variant="ghost" size="icon" className="-ml-2 hidden size-11 md:inline-flex lg:hidden" aria-label="Open navigation">
@@ -19,19 +18,19 @@ export function TopBar() {
           </Button>
         </MobileNavSheet>
 
-        <PageTitle className="min-w-0 flex-1" />
+        <PageTitle className="min-w-0 shrink-0 md:w-40 lg:w-56" />
 
-        <CommandSearch />
+        <div className="flex min-w-0 flex-1 justify-end md:justify-center">
+          <CommandSearch className="md:w-full md:max-w-md" />
+        </div>
 
-        <TopBarAdd />
+        <div className="flex items-center gap-1 md:ml-2">
+          <VaultSyncIndicator />
+          <TopBarAdd />
+          <PrivacyToggle />
+          <AccountButton />
+        </div>
 
-        <VaultSyncIndicator />
-        <ThemeToggle />
-        <PrivacyToggle />
-
-        <span className="mx-1 hidden h-6 w-px bg-border md:block" aria-hidden />
-
-        <AccountButton />
       </div>
     </header>
   );

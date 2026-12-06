@@ -5,6 +5,7 @@ import {
   ACCOUNT_MESSAGES,
   changeAccountPasswordSchema,
   deleteAccountSchema,
+  eraseVaultSchema,
   type SettingsActionState,
 } from "./account-schemas";
 
@@ -79,6 +80,24 @@ export async function runChangeAccountPassword(deps: AccountDeps, formData: Form
   }
   await deps.signOutLocal().catch(() => undefined);
   return { status: "success", message: ACCOUNT_MESSAGES.passwordUpdated, signedOut: true };
+}
+
+export async function runVerifyErase(deps: AccountDeps, formData: FormData): Promise<SettingsActionState> {
+  const parsed = eraseVaultSchema.safeParse(formDataToObject(formData, ["password", "confirmation"]));
+  if (!parsed.success) return { status: "error", fieldErrors: fieldErrorsOf(parsed.error) };
+
+  let user: SessionUser | null;
+  try {
+    user = await deps.currentUser();
+  } catch {
+    return error(ACCOUNT_MESSAGES.unavailable);
+  }
+  if (!user) return error(ACCOUNT_MESSAGES.signedOut);
+
+  const denied = await reauthenticate(deps, user, parsed.data.password);
+  if (denied) return onlyField(denied, "password");
+
+  return { status: "success" };
 }
 
 export async function runDeleteAccount(deps: AccountDeps, formData: FormData): Promise<SettingsActionState> {

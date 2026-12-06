@@ -40,7 +40,7 @@ function ItemChip({ icon: Icon, tint }: { icon: LucideIcon; tint: string }) {
   );
 }
 
-export function CommandSearch() {
+export function CommandSearch({ className }: { className?: string }) {
   const router = useRouter();
   const state = useVault();
   const meta = useItemMeta();
@@ -82,18 +82,21 @@ export function CommandSearch() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="mr-1 hidden h-9 items-center gap-2 rounded-lg border bg-card pr-2 pl-3 text-sm text-muted-foreground shadow-card outline-none transition-colors duration-150 hover:border-foreground/20 focus-visible:ring-2 focus-visible:ring-ring md:flex md:w-64 lg:w-80"
+        className={cn(
+          "hidden h-10 items-center gap-2.5 rounded-xl border border-transparent bg-muted/60 pr-2.5 pl-3.5 text-sm text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 md:flex",
+          className,
+        )}
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 text-left">Search your vault</span>
-        <kbd className="rounded-md border bg-subtle px-1.5 font-mono text-xs leading-5">{apple ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="rounded-md border bg-background px-1.5 font-mono text-xs leading-5">{apple ? "⌘K" : "Ctrl K"}</kbd>
       </button>
 
       <Button
         variant="ghost"
         size="icon"
         onClick={() => setOpen(true)}
-        className="size-10 text-muted-foreground md:hidden"
+        className="size-11 text-muted-foreground md:hidden"
         aria-label="Search vault"
       >
         <Search className="size-5" aria-hidden />

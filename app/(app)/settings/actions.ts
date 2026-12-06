@@ -13,6 +13,7 @@ import { createSupabaseAccountAdmin } from "./_lib/account-admin";
 import {
   runChangeAccountPassword,
   runDeleteAccount,
+  runVerifyErase,
   type AccountDeps,
   type PasswordCheck,
 } from "./_lib/account-actions";
@@ -78,6 +79,10 @@ async function deps(): Promise<AccountDeps> {
 
 export async function changeAccountPassword(_prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
   return runChangeAccountPassword(await deps(), formData);
+}
+
+export async function verifyErasePassword(_prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {
+  return runVerifyErase(await deps(), formData);
 }
 
 export async function deleteAccount(_prev: SettingsActionState, formData: FormData): Promise<SettingsActionState> {

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useTransition } from "react";
-import { Loader2, Lock, LogOut, Settings } from "lucide-react";
+import { Loader2, Lock, LogOut, Moon, Settings, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import { initialsOf } from "@/lib/format";
 import { useVault, useVaultSync } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
@@ -23,6 +24,7 @@ export function AccountButton() {
   const { profile } = useVault();
   const { lock } = useVaultSession();
   const { engine } = useVaultSync();
+  const { resolvedTheme, setTheme } = useTheme();
   const signOut = useSignOut(engine);
   const [signingOut, startSignOut] = useTransition();
   const name = profile.name.trim();
@@ -59,6 +61,15 @@ export function AccountButton() {
               <Settings className="size-4" aria-hidden />
               Settings
             </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11 gap-3 px-2 md:min-h-9"
+            onSelect={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+          >
+            <Sun className="size-4 dark:hidden" aria-hidden />
+            <Moon className="hidden size-4 dark:block" aria-hidden />
+            <span className="dark:hidden">Dark theme</span>
+            <span className="hidden dark:inline">Light theme</span>
           </DropdownMenuItem>
           <DropdownMenuItem className="min-h-11 gap-3 px-2 md:min-h-9" onSelect={() => lock()}>
             <Lock className="size-4" aria-hidden />

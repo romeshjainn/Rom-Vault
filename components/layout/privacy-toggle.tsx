@@ -21,12 +21,9 @@ export function PrivacyToggle() {
       aria-label="Mask sensitive values"
       title={masked ? "Privacy on" : "Privacy off"}
       onClick={toggle}
-      className="h-10 min-w-10 gap-2 px-2.5 text-muted-foreground hover:text-foreground md:h-9"
+      className="size-11 text-muted-foreground hover:text-foreground aria-pressed:text-primary md:size-10"
     >
       {masked ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-      <span className="hidden lg:inline" aria-hidden>
-        {masked ? "Privacy on" : "Privacy off"}
-      </span>
     </Button>
   );
 }

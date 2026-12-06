@@ -218,7 +218,21 @@ export function DocumentDetailSheet({
           </div>
         )}
 
-        <DocumentFace document={doc} revealed={false} />
+        <DocumentPreview
+          key={doc.id}
+          files={doc.files}
+          empty={
+            <div className="space-y-3">
+              <DocumentFace document={doc} revealed={false} />
+              <div className="rounded-xl border border-dashed bg-subtle px-4 py-4 text-center">
+                <p className="text-sm font-medium">No files attached</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {onEdit ? "Edit the document to add a scan or photo." : "Add a scan so it's ready when you need it."}
+                </p>
+              </div>
+            </div>
+          }
+        />
 
         {doc.number && (
           <div className="rounded-xl border bg-subtle px-3.5 pt-3 pb-2">
@@ -236,19 +250,6 @@ export function DocumentDetailSheet({
             ))}
           </ul>
         )}
-
-        <DocumentPreview
-          key={doc.id}
-          files={doc.files}
-          empty={
-            <div className="rounded-xl border border-dashed bg-subtle px-4 py-6 text-center">
-              <p className="text-sm font-medium">No files attached</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {onEdit ? "Edit the document to add a scan or photo." : "Add a scan so it's ready when you need it."}
-              </p>
-            </div>
-          }
-        />
 
         <DetailAccordion defaultValue={["details", "validity"]}>
           <DetailAccordionSection value="details" title="Details" icon={IdCard}>

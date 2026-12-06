@@ -1,26 +1,37 @@
 "use client";
 
-import { Plus, Vault } from "lucide-react";
+import { CalendarClock, FileText, Landmark, Layers, Plus, Vault } from "lucide-react";
 import { useItemMeta, useVault } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
-import { getCounts, getRecentItems, totalItems } from "@/lib/selectors";
-import { billUrgency, getOpenBills } from "@/lib/card-bills";
-import { upcomingReminders } from "@/lib/important-dates";
-import { balancePercent, getMoneySummary } from "@/lib/money";
+import { getCounts, getExpiringItems, getRecentItems, totalItems } from "@/lib/selectors";
+import { billUrgency, getOpenBills, summarizeBills } from "@/lib/card-bills";
+import { getMoneySummary } from "@/lib/money";
+import { IMPORTANT_DATES_HREF, upcomingReminders } from "@/lib/important-dates";
 import { securityScore } from "@/lib/security-score";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
-import { CategoryList } from "@/components/dashboard/category-list";
+import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
-import { HomeKpis, type HomeKpi } from "@/components/dashboard/home-kpis";
+import { ModuleGrid } from "@/components/dashboard/module-grid";
+import { MoneyKpis } from "@/components/dashboard/money-kpis";
+import { QuickActions } from "@/components/dashboard/quick-actions";
 import { RecentList } from "@/components/dashboard/recent-list";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
-import { BillList } from "@/components/credit-cards/bill-list";
+import { SecurityPanel } from "@/components/dashboard/security-panel";
+import { VaultOverview, type OverviewStat } from "@/components/dashboard/vault-overview";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useNow } from "@/components/important-dates/use-now";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+
+function greetingFor(hour: number) {
+  if (hour < 5) return "Good evening";
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 export function DashboardView() {
   const state = useVault();
@@ -31,51 +42,11 @@ export function DashboardView() {
   const [show, toggleShow] = useShowAmounts();
   const billing = useBillActions();
   const empty = totalItems(state) === 0;
-  const recent = getRecentItems(state, meta);
-
-  const cardBills = getOpenBills(state.creditCards, today);
-  const otherBills = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS).filter((reminder) => reminder.bill).length;
-  const billCount = cardBills.length + otherBills;
-  const overdue = cardBills.filter((bill) => billUrgency(bill) === "overdue").length;
-  const warning = cardBills.filter((bill) => billUrgency(bill) === "warning").length;
-  const security = securityScore({
-    credentials: state.credentials,
-    hasRecoveryKey: session.hasRecoveryKey,
-    autoLockMinutes: session.autoLockMinutes,
-    stayUnlocked: session.stayUnlocked,
-  });
-  const money = getMoneySummary(state);
-  const balance = balancePercent(money);
-
-  const kpis: HomeKpi[] = [
-    {
-      label: "Bills due",
-      value: String(billCount),
-      note: overdue > 0 ? `${overdue} overdue` : warning > 0 ? `${warning} due soon` : billCount > 0 ? "None urgent" : "All clear",
-      href: cardBills.length === 0 && otherBills > 0 ? "#home-dates" : "#home-bills",
-      tone: overdue > 0 ? "destructive" : warning > 0 ? "warning" : undefined,
-    },
-    {
-      label: "Security score",
-      value: String(security.score),
-      note: security.label,
-      href: security.tips[0]?.href ?? "/settings/security",
-      tone: security.score < 50 ? "destructive" : security.score < 70 ? "warning" : undefined,
-    },
-    {
-      label: "Balance",
-      value: balance === undefined ? "–" : `${Math.max(0, balance)}%`,
-      note: balance === undefined ? "Add balances" : money.net < 0 ? "Dues are more" : "After dues",
-      href: "/money",
-      tone: money.net < 0 ? "destructive" : undefined,
-    },
-  ];
-
   const counts = getCounts(state);
 
   if (empty) {
     return (
-      <div className="space-y-6 md:space-y-8">
+      <div className="space-y-10">
         <EmptyState icon={Vault} title="Nothing stored yet" description="Add your first document, card or password to see it here.">
           <QuickAddMenu align="center">
             <Button className="h-11 gap-1.5 px-4 md:h-9">
@@ -84,30 +55,85 @@ export function DashboardView() {
             </Button>
           </QuickAddMenu>
         </EmptyState>
-        <CategoryList counts={counts} />
+        <ModuleGrid counts={{ ...counts, "/money": state.holdings.length }} />
       </div>
     );
   }
 
+  const recent = getRecentItems(state, meta);
+  const expiring = getExpiringItems(state);
+  const cardBills = getOpenBills(state.creditCards, today);
+  const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
+  const billSummary = summarizeBills(cardBills);
+  const urgentBills = cardBills.filter((bill) => billUrgency(bill) !== "normal").length;
+  const attention = urgentBills + dueDates.length;
+  const security = securityScore({
+    credentials: state.credentials,
+    hasRecoveryKey: session.hasRecoveryKey,
+    autoLockMinutes: session.autoLockMinutes,
+    stayUnlocked: session.stayUnlocked,
+  });
+  const firstName = state.profile.name.trim().split(/\s+/)[0];
+
+  const moduleCounts = { ...counts, "/money": state.holdings.length };
+
+  const stats: OverviewStat[] = [
+    { label: "Items", value: totalItems(state), href: "/documents", icon: Layers, color: "bg-muted text-foreground" },
+    { label: "Documents", value: counts["/documents"], href: "/documents", icon: FileText, color: "bg-cat-document/10 text-cat-document" },
+    { label: "Accounts", value: counts["/bank-accounts"], href: "/bank-accounts", icon: Landmark, color: "bg-cat-bank/10 text-cat-bank" },
+    {
+      label: "Reminders",
+      value: dueDates.length,
+      href: IMPORTANT_DATES_HREF,
+      icon: CalendarClock,
+      color: "bg-cat-bill/10 text-cat-bill",
+      tone: dueDates.length > 0 ? "warning" : undefined,
+    },
+  ];
+  const statusParts = [
+    urgentBills > 0 && `${urgentBills} card ${urgentBills === 1 ? "bill needs" : "bills need"} attention`,
+    dueDates.length > 0 && `${dueDates.length} ${dueDates.length === 1 ? "reminder" : "reminders"} this week`,
+  ].filter(Boolean);
+  const statusLine = statusParts.length > 0 ? statusParts.join(" and ") : "Everything is up to date";
+
   return (
-    <div className="space-y-6 md:space-y-8">
-      <HomeKpis items={kpis} />
+    <div className="flex flex-col gap-6 md:gap-8">
+      <DashboardHeader
+        greeting={greetingFor(now.getHours())}
+        name={firstName}
+        date={now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
+        status={statusLine}
+        attention={attention}
+      />
 
-      <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <CategoryList counts={counts} className="lg:col-start-2 lg:row-span-2 lg:row-start-1" />
+      <QuickActions className="order-3 md:order-none" />
 
-        <div className="min-w-0 space-y-6 empty:hidden md:space-y-8 lg:col-start-1">
-          {state.creditCards.length > 0 && (
-            <div id="home-bills" className="scroll-mt-20">
-              <BillList bills={cardBills} show={show} onToggleShow={toggleShow} limit={4} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill}>
-                <ReminderPrompt />
-              </BillList>
-            </div>
-          )}
-          <DueRemindersCard />
+      {cardBills.length > 0 && (
+        <div className="order-2 space-y-3 md:order-none">
+          <BillAlerts bills={cardBills} show={show} onToggleShow={toggleShow} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
+          <ReminderPrompt />
         </div>
+      )}
 
-        {recent.length > 0 && <RecentList items={recent} className="min-w-0 self-start lg:col-start-1" />}
+      <MoneyKpis
+        billsDue={billSummary.due}
+        billCount={cardBills.length}
+        moneyTotal={getMoneySummary(state).total}
+        show={show}
+        className="order-1 md:order-none"
+      />
+
+      <ModuleGrid counts={moduleCounts} className="order-1 md:order-none" />
+
+      <div className="order-4 grid grid-cols-[minmax(0,1fr)] gap-6 md:order-none md:gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="min-w-0 space-y-6 md:space-y-8">
+          <VaultOverview stats={stats} />
+          {recent.length > 0 && <RecentList items={recent} />}
+        </div>
+        <div className="min-w-0 space-y-6 md:space-y-8">
+          <DueRemindersCard expiring={expiring} />
+          <SecurityPanel security={security} />
+        </div>
       </div>
 
       {billing.overlay}

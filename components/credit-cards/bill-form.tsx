@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { CircleCheck, Trash2 } from "lucide-react";
 import type { CardStatement, CreditCard } from "@/lib/types";
 import { isOpenStatement, statementForDate, statementsOf, suggestedStatement, type StatementInput } from "@/lib/card-bills";
 import { CREDIT_LIMIT_MAX, dueDateAfter } from "@/lib/credit-cards";
@@ -20,6 +20,7 @@ type BillFormFieldsProps = {
   statement?: CardStatement;
   onSave: (input: StatementInput) => void;
   onRemove?: () => void;
+  onMarkPaid?: () => void;
 };
 
 type BillFormProps = BillFormFieldsProps & { open: boolean; onOpenChange: (open: boolean) => void };
@@ -50,7 +51,7 @@ function validate(draft: { amount: string; statementDate: string; dueDate: strin
   return Object.fromEntries(Object.entries(found).filter(([, message]) => message));
 }
 
-function BillFormFields({ card, statement, onSave, onRemove }: BillFormFieldsProps) {
+function BillFormFields({ card, statement, onSave, onRemove, onMarkPaid }: BillFormFieldsProps) {
   const id = useId();
   const [draft, setDraft] = useState(() => ({
     amount: moneyToInput(statement?.amount),
@@ -98,6 +99,15 @@ function BillFormFields({ card, statement, onSave, onRemove }: BillFormFieldsPro
 
   return (
     <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-4">
+      {onMarkPaid && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/10 py-2 pr-2 pl-3">
+          <span className="text-sm font-medium">Already paid this bill?</span>
+          <Button type="button" onClick={onMarkPaid} className="h-11 gap-1.5 bg-success text-background hover:bg-success/90 md:h-9">
+            <CircleCheck aria-hidden />
+            Mark as paid
+          </Button>
+        </div>
+      )}
       <FormField id={`${id}-amount`} label="Bill amount" required error={errors.amount} hint="Total amount due on the statement. Enter 0 if there's nothing to pay">
         {(control) => <MoneyInput {...control} value={draft.amount} onValueChange={(amount) => update({ amount })} placeholder="12,400" />}
       </FormField>

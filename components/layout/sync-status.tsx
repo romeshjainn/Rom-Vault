@@ -110,6 +110,7 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
   const hint = actionHint(state);
   const busy = state === "syncing";
   const unavailable = state === "offline";
+  const critical = state === "failed" || state === "session";
 
   const handleClick = () => {
     if (unavailable) {
@@ -125,6 +126,8 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
     void onRetry();
   };
 
+  if (state === "synced") return null;
+
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
@@ -137,13 +140,16 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
             aria-label={[`Sync status: ${label}.`, lastSync + ".", hint].filter(Boolean).join(" ")}
             data-state-sync={state}
             className={cn(
-              "h-10 min-w-10 gap-2 px-2.5 hover:text-foreground aria-disabled:cursor-default md:h-9",
+              "h-10 min-w-10 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 aria-disabled:cursor-default md:h-8 md:px-3",
+              critical
+                ? "border-destructive/25 bg-destructive/10 hover:bg-destructive/15"
+                : "border-border bg-muted/60 hover:bg-muted hover:text-foreground",
               tone,
               className,
             )}
           >
-            <Icon className={cn(busy && "motion-safe:animate-spin")} aria-hidden />
-            <span className="hidden text-sm tabular-nums lg:inline" aria-hidden>
+            <Icon className={cn("size-4", busy && "motion-safe:animate-spin")} aria-hidden />
+            <span className="hidden tabular-nums md:inline" aria-hidden>
               {label}
             </span>
           </Button>

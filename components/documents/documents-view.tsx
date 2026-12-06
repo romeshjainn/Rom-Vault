@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, FileText, Plus, SearchX } from "lucide-react";
+import { FileText, SearchX, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { ShareRequestError } from "@/lib/sharing/client";
 import type { DocumentFile, Share, VaultDocument } from "@/lib/types";
 import {
   allDocumentTags,
-  documentCategories,
   documentExpiryStatus,
   documentTags,
   documentTypes,
@@ -31,8 +30,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { ALL_TAGS, DocumentToolbar, type DocumentFilter } from "@/components/documents/document-toolbar";
 import { DocumentDetailSheet } from "@/components/documents/document-detail-sheet";
+import type { DocumentAction } from "@/components/documents/document-actions-menu";
+import { DocumentCategories } from "@/components/documents/document-categories";
 import { DocumentList } from "@/components/documents/document-list";
-import { DocumentGroups, type DocumentGroup } from "@/components/documents/document-groups";
+import { RecentDocuments } from "@/components/documents/recent-documents";
 import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { useDownloadFiles } from "@/components/files/use-download-files";
@@ -60,6 +61,26 @@ function matchesFilter(doc: VaultDocument, filter: DocumentFilter) {
   return doc.type === filter;
 }
 
+const smartLabels: Record<"all" | "favorites" | "expired" | "attention" | "incomplete", string> = {
+  all: "All documents",
+  favorites: "Favorites",
+  expired: "Expired",
+  attention: "Due soon",
+  incomplete: "Missing info",
+};
+
+function filterLabel(filter: DocumentFilter) {
+  if (filter in smartLabels) return smartLabels[filter as keyof typeof smartLabels];
+  return documentTypes.find((type) => type.id === filter)?.label ?? "Documents";
+}
+
+const emptyFilterCopy: Partial<Record<DocumentFilter, { title: string; description: string }>> = {
+  favorites: { title: "No favorites yet", description: "Open a document and tap the star to keep it here." },
+  expired: { title: "Nothing has expired", description: "Every document with an expiry date is still valid." },
+  attention: { title: "Nothing is due soon", description: "Documents close to their expiry date will show up here." },
+  incomplete: { title: "Everything is complete", description: "All documents have their number, expiry date and file." },
+};
+
 function panelFor(initialId: string | undefined, startAdding: boolean | undefined): Panel {
   if (startAdding) return "add";
   return initialId ? "detail" : null;
@@ -74,6 +95,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const [sort, setSort] = useState<DocumentSort>("urgency");
   const [tagFilter, setTagFilter] = useState(ALL_TAGS);
   const [selecting, setSelecting] = useState(false);
+  const deleteFromMenu = useRef(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel>(panelFor(initialId, startAdding));
   const [subjectId, setSubjectId] = useState<string | null>(initialId ?? null);
@@ -81,7 +103,6 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const deleted = useRef(false);
   const [share, setShare] = useState<ShareTarget>({ ids: [], fromDetail: false, key: 0 });
   const [link, setLink] = useState({ initialId, startAdding });
-  const [openGroups, setOpenGroups] = useState<string[] | null>(null);
 
   if (link.initialId !== initialId || link.startAdding !== startAdding) {
     setLink({ initialId, startAdding });
@@ -128,18 +149,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     );
     return sortDocuments(matched, sort);
   }, [documents, query, filter, activeTag, sort]);
-  const urgent = visible.filter(needsDocumentRenewal);
-  const groups: DocumentGroup[] = [
-    { id: "attention", label: "Needs attention", icon: CalendarClock, docs: urgent, attention: true },
-    ...documentCategories.map((category) => ({
-      id: category.id,
-      label: category.label,
-      icon: category.icon,
-      docs: visible.filter((doc) => category.types.includes(doc.type) && !needsDocumentRenewal(doc)),
-    })),
-  ].filter((group) => group.docs.length > 0);
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
-  const expanded = openGroups ?? (filtered ? groups.map((group) => group.id) : groups.slice(0, 1).map((group) => group.id));
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
 
@@ -151,19 +161,16 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   function changeQuery(value: string) {
     setQuery(value);
     setPicked([]);
-    setOpenGroups(null);
   }
 
   function changeFilter(value: DocumentFilter) {
     setFilter(value);
     setPicked([]);
-    setOpenGroups(null);
   }
 
   function changeTag(value: string) {
     setTagFilter(value);
     setPicked([]);
-    setOpenGroups(null);
   }
 
   function resetFilters() {
@@ -319,18 +326,35 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       );
   }
 
+  function runAction(id: string, action: DocumentAction) {
+    const doc = byId(documents, id);
+    if (!doc) return;
+    if (action === "open") open(id);
+    else if (action === "download") void download(doc);
+    else if (action === "share") openShare([id], false);
+    else if (action === "favorite") toggleFavorite(doc);
+    else {
+      setSubjectId(id);
+      if (action === "edit") {
+        setForm((current) => ({ mode: "edit", key: current.key + 1 }));
+        setPanel("edit");
+      } else {
+        deleteFromMenu.current = true;
+        setPanel("delete");
+      }
+    }
+  }
+
   const subjectShares = subject ? liveCount(subject.id) : 0;
   const editing = form.mode === "edit";
   const formOpen = panel === "add" || panel === "edit";
 
   return (
-    <div className="space-y-5 md:space-y-6">
+    <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-6">
       <DocumentToolbar
         query={query}
         onQueryChange={changeQuery}
-        filter={filter}
-        onFilterChange={changeFilter}
-        counts={counts}
+        total={documents.length}
         sort={sort}
         onSortChange={setSort}
         tags={tags}
@@ -341,62 +365,91 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         onSelectingChange={setSelectMode}
       />
 
-      {filtered && visible.length > 0 && (
-        <p className="text-xs text-muted-foreground" aria-live="polite">
-          {plural(visible.length, "result")}
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="ml-1 min-h-11 rounded-sm px-2 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Clear
-          </button>
-        </p>
-      )}
-
-      {documents.length === 0 ? (
-        <EmptyState icon={FileText} title="No documents yet" description="Add your Aadhaar, PAN or passport to keep them one tap away.">
-          <Button onClick={() => openAdd()} className="h-11 md:h-9">
-            <Plus aria-hidden />
-            Add document
-          </Button>
-        </EmptyState>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={SearchX}
-          title={query.trim() ? `No results for “${query.trim()}”` : "No documents match these filters"}
-          description="Try a different name, number or tag, or clear your filters."
-        >
-          <Button variant="outline" onClick={resetFilters} className="h-11 md:h-9">
-            Clear filters
-          </Button>
-        </EmptyState>
-      ) : (
-        <DocumentGroups groups={groups} open={expanded} onOpenChange={setOpenGroups}>
-          {(group) => (
-            <DocumentList
-              documents={group.docs}
-              stacked={!selecting && !filtered}
-              wide={group.attention}
-              selectedIds={selecting ? picked : undefined}
-              onOpen={open}
-              onAddToSet={addToSet}
-            />
-          )}
-        </DocumentGroups>
-      )}
-
-      {selecting && (
-        <SelectionBar
-          count={visiblePicked.length}
-          total={visible.length}
-          onSelectAll={() => setPicked(visible.map((doc) => doc.id))}
-          onClear={() => setPicked([])}
-          onShare={() => openShare(visiblePicked, false)}
-          onDelete={() => setPanel("bulk-delete")}
-          onCancel={() => setSelectMode(false)}
+      {documents.length > 0 && (
+        <DocumentCategories
+          filter={filter}
+          counts={counts}
+          onFilterChange={changeFilter}
+          className="lg:sticky lg:top-20 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start"
         />
       )}
+
+      <div className="min-w-0 space-y-8 lg:col-start-2">
+        {documents.length === 0 ? (
+          <EmptyState icon={FileText} title="No documents yet" description="Upload a scan or photo of your Aadhaar, PAN or passport to keep it one tap away.">
+            <Button onClick={() => openAdd()} className="h-11 md:h-9">
+              <Upload aria-hidden />
+              Upload document
+            </Button>
+          </EmptyState>
+        ) : (
+          <>
+            {!filtered && !selecting && <RecentDocuments documents={documents} onOpen={open} />}
+
+            <section aria-labelledby="documents-heading" className="space-y-4">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h2 id="documents-heading" className="text-sm font-semibold tracking-tight">
+                  {query.trim() ? "Search results" : filterLabel(filter)}
+                </h2>
+                <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+                  {plural(visible.length, "document")}
+                  {activeTag !== ALL_TAGS && ` tagged #${activeTag}`}
+                </p>
+                {filtered && visible.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="-my-3 min-h-11 rounded-sm px-1 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:my-0 md:min-h-0"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+
+              {visible.length === 0 ? (
+                query.trim() || activeTag !== ALL_TAGS || !emptyFilterCopy[filter] ? (
+                  <EmptyState
+                    icon={SearchX}
+                    title={query.trim() ? `No results for “${query.trim()}”` : "No documents match these filters"}
+                    description="Try a different name, number or tag, or clear your filters."
+                  >
+                    <Button variant="outline" onClick={resetFilters} className="h-11 md:h-9">
+                      Clear filters
+                    </Button>
+                  </EmptyState>
+                ) : (
+                  <EmptyState icon={FileText} title={emptyFilterCopy[filter]!.title} description={emptyFilterCopy[filter]!.description}>
+                    <Button variant="outline" onClick={resetFilters} className="h-11 md:h-9">
+                      Show all documents
+                    </Button>
+                  </EmptyState>
+                )
+              ) : (
+                <DocumentList
+                  documents={visible}
+                  stacked={!selecting && !filtered}
+                  selectedIds={selecting ? picked : undefined}
+                  onOpen={open}
+                  onAction={runAction}
+                  onAddToSet={addToSet}
+                />
+              )}
+            </section>
+          </>
+        )}
+
+        {selecting && (
+          <SelectionBar
+            count={visiblePicked.length}
+            total={visible.length}
+            onSelectAll={() => setPicked(visible.map((doc) => doc.id))}
+            onClear={() => setPicked([])}
+            onShare={() => openShare(visiblePicked, false)}
+            onDelete={() => setPanel("bulk-delete")}
+            onCancel={() => setSelectMode(false)}
+          />
+        )}
+      </div>
 
       <DocumentDetailSheet
         document={subject}
@@ -451,10 +504,13 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         open={panel === "delete"}
         onOpenChange={(isOpen) => {
           if (isOpen) return;
+          const fromMenu = deleteFromMenu.current;
+          deleteFromMenu.current = false;
           if (deleted.current) {
             deleted.current = false;
             closePanel();
-          } else switchTo("detail");
+          } else if (fromMenu) setPanel(null);
+          else switchTo("detail");
         }}
         title={`Delete ${subject?.title ?? "document"}?`}
         description={

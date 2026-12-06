@@ -2,18 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard as CardIcon, CircleAlert, Eye, EyeOff, Plus } from "lucide-react";
+import { CreditCard as CardIcon, Eye, EyeOff, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
-import { endingOf, formatShortDate, plural } from "@/lib/format";
+import { endingOf, plural } from "@/lib/format";
 import { creditCardFace } from "@/lib/cards";
 import { sumMoney } from "@/lib/money";
-import { availableOf } from "@/lib/credit-cards";
 import { byId } from "@/lib/selectors";
-import { getBills, isOpenBill, withBillingDays } from "@/lib/card-bills";
+import { withBillingDays } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
-import { useToday } from "@/lib/use-today";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
@@ -62,22 +59,6 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   const selected = byId(cards, selectedId) ?? cards[0];
   const settledId = useSettled(selected?.id);
   useTrackAccess("creditCards", settledId === selected?.id ? settledId : undefined);
-  const bills = getBills(cards, useToday());
-  const pending = bills.filter(isOpenBill);
-  const overdue = pending.filter((bill) => bill.tone === "overdue").length;
-  const nextDue = pending.find((bill) => bill.dueDate && bill.tone !== "overdue" && (bill.daysLeft ?? 0) >= 0);
-  const paymentsMeta =
-    overdue > 0
-      ? `${overdue} overdue`
-      : nextDue?.dueDate
-        ? `Next due ${formatShortDate(nextDue.dueDate)}`
-        : pending.length === 0 && bills.some((bill) => bill.tone === "paid")
-          ? "All paid up"
-          : "Nothing due";
-  const paymentsTone = overdue > 0 ? "text-destructive" : pending.length === 0 && bills.some((bill) => bill.tone === "paid") ? "text-success" : undefined;
-  const limited = cards.filter((card) => card.creditLimit > 0);
-  const totalLimit = sumMoney(limited.map((card) => card.creditLimit));
-  const totalAvailable = sumMoney(limited.map(availableOf));
 
   function select(id: string) {
     setSelectedId(id);
@@ -148,63 +129,32 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   return (
     <>
-      <div className="space-y-6 md:space-y-8">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex-1 sm:flex-none">
+      <div className="space-y-4 md:space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="w-full sm:w-auto">
             <CardKindSwitch />
           </div>
-          <Button className="h-11 px-3 max-md:hidden md:h-9" onClick={() => openForm()}>
-            <Plus aria-hidden />
-            Add card
-          </Button>
-        </div>
-
-        <section aria-labelledby="credit-summary-title" className="rounded-xl border bg-card shadow-card">
-          <div className="flex items-start justify-between gap-3 p-4 md:p-5">
-            <div className="min-w-0">
-              <h2 id="credit-summary-title" className="text-sm text-muted-foreground">
-                Owed across {plural(cards.length, "card")}
-              </h2>
-              <p className="mt-1 text-metric wrap-anywhere">
-                <Amount value={sumMoney(cards.map((card) => card.outstanding))} show={showAmounts} />
-              </p>
-            </div>
+          <div className="flex min-w-0 items-center gap-1 max-sm:w-full max-sm:justify-between">
+            <p className="min-w-0 text-sm text-muted-foreground">
+              <Amount value={sumMoney(cards.map((card) => card.outstanding))} show={showAmounts} className="font-semibold text-foreground" /> owed across{" "}
+              {plural(cards.length, "card")}
+            </p>
             <Button
               variant="ghost"
               size="icon"
               aria-pressed={showAmounts}
               aria-label={showAmounts ? "Hide amounts" : "Show amounts"}
               onClick={toggleAmounts}
-              className="-mt-1 -mr-1 size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-9"
+              className="size-11 shrink-0 text-muted-foreground hover:text-foreground max-sm:-mr-2 md:size-9"
             >
               {showAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
             </Button>
+            <Button variant="outline" className="ml-2 h-11 px-3 max-md:hidden md:h-9" onClick={() => openForm()}>
+              <Plus aria-hidden />
+              Add card
+            </Button>
           </div>
-          <dl className="grid grid-cols-2 divide-x border-t">
-            <div className="min-w-0 px-4 py-3 md:px-5">
-              <dt className="text-xs text-muted-foreground">Available</dt>
-              <dd className="mt-0.5 truncate text-sm font-medium">
-                {totalLimit > 0 ? (
-                  <>
-                    <Amount value={totalAvailable} show={showAmounts} />
-                    <span className="font-normal text-muted-foreground max-sm:hidden">
-                      {" "}of <Amount value={totalLimit} show={showAmounts} />
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">No limits added</span>
-                )}
-              </dd>
-            </div>
-            <div className="min-w-0 px-4 py-3 md:px-5">
-              <dt className="text-xs text-muted-foreground">Payments</dt>
-              <dd className={cn("mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium", paymentsTone)}>
-                {overdue > 0 && <CircleAlert className="size-4 shrink-0" aria-hidden />}
-                {paymentsMeta}
-              </dd>
-            </div>
-          </dl>
-        </section>
+        </div>
 
         <section aria-label="Credit cards" className="min-w-0">
           <CreditCardCarousel cards={cards} selectedId={selected.id} revealedId={revealedId} onSelect={select} />
