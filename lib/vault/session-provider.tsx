@@ -12,6 +12,7 @@ import { notifySessionEnded } from "@/lib/auth/session-signal";
 import { QUERY_KEYS } from "@/lib/query/keys";
 import { invalidateQueries } from "@/lib/query/query-cache";
 import { createNativeBiometricStore } from "./biometric-store";
+import { createPasskeyBiometricStore } from "./passkey-store";
 import { createIdbDeviceKeyStore } from "./device-key-store";
 import { createSupabaseKeyringRepo, type KeyringRepo } from "./keyring";
 import { createIdbKeyringCache, isOfflineEnabled, type KeyringCache } from "./keyring-cache";
@@ -116,7 +117,7 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
           repo: repo ?? shareKeyringLoads(createSupabaseKeyringRepo(createClient())),
           cache: cache === undefined ? createIdbKeyringCache() : cache,
           deviceKeys: createIdbDeviceKeyStore(),
-          biometric: createNativeBiometricStore(),
+          biometric: createNativeBiometricStore() ?? createPasskeyBiometricStore(),
           wantsBiometric: readBiometricHint,
           isStayUnlocked: () => isStayUnlocked(),
           canRestoreDeviceKey: () => !isPasswordHandoffReady(),

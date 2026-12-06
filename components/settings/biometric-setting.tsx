@@ -58,7 +58,7 @@ function EnableOverlay({ onOpenChange, onEnabled }: { onOpenChange: (open: boole
       open
       onOpenChange={onOpenChange}
       title="Turn on biometric unlock"
-      description="Your vault key is sealed by this phone's secure hardware and opens only with your fingerprint or face."
+      description="Your vault key is sealed by this device's secure hardware and opens only with your fingerprint, face or screen lock."
       action={{ formId: FORM_ID, label: "Continue", pendingLabel: "Waiting…", pending }}
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -112,8 +112,8 @@ export function BiometricSetting() {
         label="Unlock with biometrics"
         description={
           state === "unavailable"
-            ? "Set up a fingerprint or face in your phone's settings to use this."
-            : "Open Vault with your fingerprint or face. Your master password stays as backup."
+            ? "Set up a fingerprint, face or screen lock on this device to use this."
+            : "Open Vault with your fingerprint, face or screen lock. Your master password stays as backup."
         }
       >
         <Switch
