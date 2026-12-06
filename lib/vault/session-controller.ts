@@ -30,6 +30,10 @@ export type VaultSessionController = {
   regenerateRecoveryKey: VaultSessionCore["regenerateRecoveryKey"];
   saveDeviceKey(): Promise<void>;
   forgetDeviceKey(): Promise<void>;
+  biometricStatus: VaultSessionCore["biometricStatus"];
+  enableBiometric: VaultSessionCore["enableBiometric"];
+  disableBiometric: VaultSessionCore["disableBiometric"];
+  unlockWithBiometric: VaultSessionCore["unlockWithBiometric"];
   lock(reason?: LockReason): void;
 };
 
@@ -170,6 +174,14 @@ export function createVaultSessionController(options: {
     async forgetDeviceKey() {
       await core?.forgetDeviceKey();
     },
+    async biometricStatus() {
+      return core ? core.biometricStatus() : "unsupported";
+    },
+    enableBiometric: (password) => requireCore().enableBiometric(password),
+    async disableBiometric() {
+      await core?.disableBiometric();
+    },
+    unlockWithBiometric: () => requireCore().unlockWithBiometric(),
     lock(reason = "manual") {
       core?.lock(reason);
     },

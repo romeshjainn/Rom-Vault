@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SmsReaderPlugin.class);
         registerPlugin(ShareInboxPlugin.class);
         registerPlugin(AppInfoPlugin.class);
+        registerPlugin(BiometricVaultPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

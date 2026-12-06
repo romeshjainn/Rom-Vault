@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { ChangeMasterPasswordDialog } from "@/components/settings/change-master-password-dialog";
 import { RegenerateRecoveryKeyDialog } from "@/components/settings/regenerate-recovery-key-dialog";
+import { BiometricSetting } from "@/components/settings/biometric-setting";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { graceLabel, minutesLabel } from "@/components/settings/settings-format";
@@ -138,6 +139,7 @@ export function MasterPasswordSection() {
             onCheckedChange={session.setStayUnlocked}
           />
         </SettingRow>
+        <BiometricSetting />
         <SettingRow label="Lock now" description="Lock Vault now in every open tab.">
           <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={session.lock}>
             <LockKeyhole aria-hidden />

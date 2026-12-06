@@ -155,7 +155,7 @@ describe("auto-lock", () => {
   it("asks first and only turns it on when confirmed", async () => {
     const setStay = vi.fn();
     const setMinutes = vi.fn();
-    session.current = { status: "unlocked", keyringSource: "server", hasRecoveryKey: true, autoLockMinutes: 5, setAutoLockMinutes: setMinutes, lockOnHide: false, stayUnlocked: false, setStayUnlocked: setStay, setLockOnHide: vi.fn(), lock: vi.fn() };
+    session.current = { status: "unlocked", keyringSource: "server", hasRecoveryKey: true, autoLockMinutes: 5, setAutoLockMinutes: setMinutes, lockOnHide: false, stayUnlocked: false, setStayUnlocked: setStay, setLockOnHide: vi.fn(), lock: vi.fn(), biometricStatus: vi.fn(async () => "unsupported") };
     await act(async () => root.render(<MasterPasswordSection />));
     await act(async () => container.querySelector<HTMLButtonElement>('[data-testid="choose-never"]')!.click());
     expect(setMinutes).toHaveBeenCalledWith(0);

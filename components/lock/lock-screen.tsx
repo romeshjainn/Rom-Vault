@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CloudOff, Loader2, Timer } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CloudOff, Fingerprint, Loader2, Timer } from "lucide-react";
+import { BiometricError, biometricMessage } from "@/lib/vault/biometric-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { vaultSessionMessage } from "@/lib/vault/errors";
 import { Button } from "@/components/ui/button";
@@ -22,13 +23,45 @@ type LockScreenProps = {
 };
 
 export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, onForgot }: LockScreenProps) {
-  const { unlock, unlockRetryAt, keyringSource, lockNotice } = useVaultSession();
+  const { unlock, unlockRetryAt, keyringSource, lockNotice, biometricStatus, unlockWithBiometric } = useVaultSession();
+  const [biometric, setBiometric] = useState(false);
+  const autoPrompted = useRef(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const seconds = useRetryCountdown(unlockRetryAt);
   const waiting = seconds > 0;
+
+  const tryBiometric = useCallback(async () => {
+    setError(null);
+    try {
+      await unlockWithBiometric();
+    } catch (caught) {
+      if (caught instanceof BiometricError) {
+        if (caught.code === "invalidated" || caught.code === "unavailable") setBiometric(false);
+        const message = biometricMessage(caught.code);
+        if (message) setError(message);
+      } else {
+        setError(vaultSessionMessage(caught));
+      }
+      inputRef.current?.focus();
+    }
+  }, [unlockWithBiometric]);
+
+  useEffect(() => {
+    let live = true;
+    void biometricStatus().then((status) => {
+      if (!live || status !== "on") return;
+      setBiometric(true);
+      if (autoPrompted.current) return;
+      autoPrompted.current = true;
+      void tryBiometric();
+    });
+    return () => {
+      live = false;
+    };
+  }, [biometricStatus, tryBiometric]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,6 +151,12 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
               "Unlock"
             )}
           </Button>
+          {biometric && (
+            <Button type="button" variant="outline" className="mt-2 h-11 w-full md:h-9" disabled={pending} onClick={() => void tryBiometric()}>
+              <Fingerprint aria-hidden />
+              Use biometrics
+            </Button>
+          )}
           <Button type="button" variant="link" className="mt-2 h-11 text-xs md:h-8" onClick={onForgot}>
             Forgot master password?
           </Button>

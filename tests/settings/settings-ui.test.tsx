@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => {
     lock: vi.fn(),
     changeMasterPassword: vi.fn(async () => undefined),
     regenerateRecoveryKey: vi.fn(async () => ({ recoveryKey: "AAAA-BBBB" })),
+    biometricStatus: vi.fn(async () => "unsupported"),
     getVaultKey: vi.fn(),
   };
   const devices = [

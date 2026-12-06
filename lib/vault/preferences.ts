@@ -2,6 +2,7 @@ export const AUTO_LOCK_MINUTES_KEY = "vault:auto-lock-minutes";
 export const LOCK_ON_HIDE_KEY = "vault:lock-on-hide";
 export const HIDE_GRACE_SECONDS_KEY = "vault:lock-on-hide-grace-seconds";
 export const STAY_UNLOCKED_KEY = "vault:stay-unlocked";
+export const BIOMETRIC_HINT_KEY = "vault:biometric";
 
 export const AUTO_LOCK_MINUTE_OPTIONS = [1, 5, 15, 30, 60, 0] as const;
 export const HIDE_GRACE_SECOND_OPTIONS = [0, 15, 30, 60, 300] as const;
@@ -117,6 +118,20 @@ export function setAutoLockMinutes(minutes: number) {
 
 export function setLockOnHide(enabled: boolean) {
   write(LOCK_ON_HIDE_KEY, enabled ? "1" : "0");
+}
+
+export function readBiometricHint(store: PrefStorage | null = storage()): boolean {
+  try {
+    return store?.getItem(BIOMETRIC_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setBiometricHint(enabled: boolean) {
+  try {
+    storage()?.setItem(BIOMETRIC_HINT_KEY, enabled ? "1" : "0");
+  } catch {}
 }
 
 export function setStayUnlocked(enabled: boolean) {

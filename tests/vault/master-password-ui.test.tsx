@@ -42,6 +42,7 @@ function baseSession(overrides: Record<string, unknown> = {}) {
     unlock: vi.fn(async () => undefined),
     changeMasterPassword: vi.fn(async () => undefined),
     regenerateRecoveryKey: vi.fn(async () => ({ recoveryKey: "AAAA-BBBB" })),
+    biometricStatus: vi.fn(async () => "unsupported"),
     ...overrides,
   };
 }

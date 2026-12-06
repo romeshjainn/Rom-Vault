@@ -11,6 +11,7 @@ import {
 } from "@/lib/crypto/keys";
 import type { Envelope, KdfParams } from "@/lib/crypto/types";
 import type { AttemptLimiter } from "./backoff";
+import { BiometricError, type BiometricStore } from "./biometric-store";
 import type { DeviceKey, DeviceKeyStore } from "./device-key-store";
 import { VaultSessionError, isVaultSessionError } from "./errors";
 import { parseKeyringRecord, type KeyringPatch, type KeyringRecord, type KeyringRepo } from "./keyring";
@@ -32,6 +33,7 @@ export type LockReason =
   | "key_changed";
 export type LockNotice = "password_changed" | "password_changed_elsewhere" | "keys_changed_elsewhere";
 export type KeyringCheck = "current" | "changed" | "signed_out" | "unavailable";
+export type BiometricStatus = "unsupported" | "unavailable" | "off" | "on";
 export type ChangePasswordStep = "verifying" | "encrypting" | "saving";
 export type VaultSecurityEvent = "master_password_changed" | "recovery_used" | "recovery_key_regenerated";
 
@@ -62,6 +64,10 @@ export type VaultSessionCore = {
   regenerateRecoveryKey(password: string): Promise<{ recoveryKey: string }>;
   saveDeviceKey(): Promise<void>;
   forgetDeviceKey(): Promise<void>;
+  biometricStatus(): Promise<BiometricStatus>;
+  enableBiometric(password: string): Promise<void>;
+  disableBiometric(): Promise<void>;
+  unlockWithBiometric(): Promise<void>;
   lock(reason?: LockReason): void;
   lockAndWipe(options?: { fromPeer?: boolean }): Promise<void>;
   handlePeerLock(reason: LockReason | null): void;
@@ -74,6 +80,8 @@ export type VaultSessionCoreOptions = {
   limiter: AttemptLimiter;
   cache?: KeyringCache | null;
   deviceKeys?: DeviceKeyStore | null;
+  biometric?: BiometricStore | null;
+  wantsBiometric?: () => boolean;
   isStayUnlocked?: () => boolean;
   canRestoreDeviceKey?: () => boolean;
   isOfflineEnabled?: () => boolean;
@@ -126,6 +134,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
   const { userId, repo, limiter } = options;
   const cache = options.cache ?? null;
   const deviceKeys = options.deviceKeys ?? null;
+  const biometric = options.biometric ?? null;
+  const wantsBiometric = options.wantsBiometric ?? (() => true);
   const isStayUnlocked = options.isStayUnlocked ?? (() => false);
   const canRestoreDeviceKey = options.canRestoreDeviceKey ?? (() => true);
   const isOfflineEnabled = options.isOfflineEnabled ?? (() => false);
@@ -326,6 +336,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       return false;
     }
     if (!state.lockNotice) setState({ lockNotice: noticeFor(change) });
+    void clearBiometric();
     if (material !== null || state.status === "unlocked") lock("key_changed");
     await replaceCache(next);
     return true;
@@ -333,6 +344,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
 
   async function wipe(reason: LockReason) {
     lock(reason);
+    await clearBiometric();
     loadToken++;
     keyring = null;
     keyringRevision++;
@@ -390,6 +402,27 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     } catch {}
   }
 
+  async function clearBiometric() {
+    try {
+      await biometric?.clear(userId);
+    } catch {}
+  }
+
+  async function restoreBiometricKeyring(token: number): Promise<boolean> {
+    if (keyring || !biometric || !wantsBiometric()) return false;
+    let saved: KeyringRecord | null;
+    try {
+      saved = await biometric.readKeyring(userId);
+    } catch {
+      return false;
+    }
+    if (!saved || stale(token) || keyring) return false;
+    setKeyring(saved, "cache");
+    setState({ status: "locked", loadError: null });
+    void verifyKeyring();
+    return true;
+  }
+
   async function restore(record: KeyringRecord, token: number): Promise<boolean> {
     if (!deviceKeys) return false;
     if (!isStayUnlocked()) {
@@ -445,6 +478,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
   function lock(reason: LockReason = "manual") {
     epoch++;
     if (reason !== "disposed") void forgetDeviceKey();
+    if (reason === "password_changed" || reason === "key_changed" || reason === "signed_out") void clearBiometric();
     const wasUnlocked = material !== null || state.status === "unlocked";
     material = null;
     if (!wasUnlocked) return;
@@ -465,6 +499,8 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (state.status === "unlocked") return;
     setState({ loadError: null });
     if (await restoreSaved(token)) return;
+    if (stale(token)) return;
+    if (await restoreBiometricKeyring(token)) return;
     if (stale(token)) return;
     try {
       const record = await loadKeyring();
@@ -682,6 +718,61 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
 
     saveDeviceKey,
     forgetDeviceKey,
+
+    async biometricStatus() {
+      if (!biometric) return "unsupported";
+      if (!(await biometric.isAvailable())) return "unavailable";
+      return (await biometric.isEnrolled(userId)) ? "on" : "off";
+    },
+
+    async enableBiometric(password) {
+      assertSecureContext();
+      if (!biometric) throw new BiometricError("unavailable");
+      requireUnlocked();
+      const held = requireKeyring();
+      assertAttemptAllowed();
+      const vaultKey = await unwrapWithPassword(password, held);
+      clearAttempts();
+      requireUnlocked();
+      const raw = new Uint8Array(await crypto.subtle.exportKey("raw", vaultKey));
+      try {
+        await biometric.enroll(userId, raw, held);
+      } finally {
+        raw.fill(0);
+      }
+    },
+
+    async disableBiometric() {
+      await clearBiometric();
+    },
+
+    async unlockWithBiometric() {
+      assertSecureContext();
+      if (state.status === "unlocked") return;
+      if (!biometric) throw new BiometricError("unavailable");
+      const held = requireKeyring();
+      const startEpoch = epoch;
+      const raw = await biometric.unlock(userId);
+      try {
+        const saved = await biometric.readKeyring(userId);
+        const change = saved ? keyringChange(saved, held) : "password";
+        if (!saved || change) {
+          await clearBiometric();
+          if (change) setState({ lockNotice: noticeFor(change) });
+          throw new BiometricError("invalidated");
+        }
+        const vaultKey = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, true, [
+          "encrypt",
+          "decrypt",
+          "wrapKey",
+          "unwrapKey",
+        ]);
+        await open(vaultKey, startEpoch);
+      } finally {
+        raw.fill(0);
+      }
+    },
+
     lock,
 
     lockAndWipe(wipeOptions) {

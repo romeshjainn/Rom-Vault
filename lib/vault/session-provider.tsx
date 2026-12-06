@@ -11,6 +11,7 @@ import { isPasswordHandoffReady } from "@/lib/auth/password-handoff";
 import { notifySessionEnded } from "@/lib/auth/session-signal";
 import { QUERY_KEYS } from "@/lib/query/keys";
 import { invalidateQueries } from "@/lib/query/query-cache";
+import { createNativeBiometricStore } from "./biometric-store";
 import { createIdbDeviceKeyStore } from "./device-key-store";
 import { createSupabaseKeyringRepo, type KeyringRepo } from "./keyring";
 import { createIdbKeyringCache, isOfflineEnabled, type KeyringCache } from "./keyring-cache";
@@ -20,7 +21,9 @@ import {
   getLockPreferencesSnapshot,
   getServerLockPreferences,
   isStayUnlocked,
+  readBiometricHint,
   readLockPreferences,
+  setBiometricHint,
   setAutoLockMinutes,
   setHideGraceSeconds,
   setLockOnHide,
@@ -40,8 +43,10 @@ import { createBroadcastLockChannel, createVaultSessionController, type LockChan
 export type VaultSession = VaultSessionState &
   Pick<
     VaultSessionCore,
-    "getVaultKey" | "deriveSubkey" | "setup" | "unlock" | "unlockWithRecovery" | "changeMasterPassword" | "regenerateRecoveryKey"
+    "getVaultKey" | "deriveSubkey" | "biometricStatus" | "unlockWithBiometric" | "setup" | "unlock" | "unlockWithRecovery" | "changeMasterPassword" | "regenerateRecoveryKey"
   > & {
+    enableBiometric: (password: string) => Promise<void>;
+    disableBiometric: () => Promise<void>;
     lock: () => void;
     lockAndWipe: () => Promise<void>;
     verifyKeyring: () => Promise<KeyringCheck>;
@@ -111,6 +116,8 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
           repo: repo ?? shareKeyringLoads(createSupabaseKeyringRepo(createClient())),
           cache: cache === undefined ? createIdbKeyringCache() : cache,
           deviceKeys: createIdbDeviceKeyStore(),
+          biometric: createNativeBiometricStore(),
+          wantsBiometric: readBiometricHint,
           isStayUnlocked: () => isStayUnlocked(),
           canRestoreDeviceKey: () => !isPasswordHandoffReady(),
           limiter: createAttemptLimiter({ storage: safeLocalStorage() }),
@@ -139,6 +146,7 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
       const offlineUser = readOfflineUser();
       if (active && offlineUser && !controller.getSnapshot().userId) controller.setUser(offlineUser);
     };
+    if (readBiometricHint()) applySavedUser();
     const slowSession = setTimeout(applySavedUser, navigator.onLine === false ? 0 : SESSION_WAIT_MS);
     supabase.auth
       .getSession()
@@ -226,6 +234,16 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
       setup: controller.setup,
       unlock: controller.unlock,
       unlockWithRecovery: controller.unlockWithRecovery,
+      biometricStatus: controller.biometricStatus,
+      unlockWithBiometric: controller.unlockWithBiometric,
+      enableBiometric: async (password) => {
+        await controller.enableBiometric(password);
+        setBiometricHint(true);
+      },
+      disableBiometric: async () => {
+        setBiometricHint(false);
+        await controller.disableBiometric();
+      },
       changeMasterPassword: controller.changeMasterPassword,
       regenerateRecoveryKey: controller.regenerateRecoveryKey,
       lock: () => controller.lock("manual"),
