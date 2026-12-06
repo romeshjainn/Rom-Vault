@@ -31,7 +31,7 @@ function Row({ href, icon, iconClass, title, detail, mono, status, statusClass }
   );
 }
 
-export function DueRemindersCard({ expiring }: { expiring: ExpiringItem[] }) {
+export function DueRemindersCard({ expiring, className }: { expiring: ExpiringItem[]; className?: string }) {
   const { reminders } = useVault();
   const now = useNow();
   const due = upcomingReminders(reminders, now, DUE_WINDOW_DAYS);
@@ -41,7 +41,7 @@ export function DueRemindersCard({ expiring }: { expiring: ExpiringItem[] }) {
     <DashboardSection
       id="home-dates"
       title="Coming up"
-      className="scroll-mt-20"
+      className={cn("scroll-mt-20", className)}
       action={
         <Link href={IMPORTANT_DATES_HREF} className={cn(dashboardLinkClass, "-mr-2")}>
           {due.length > LIMIT ? `All ${due.length}` : "Calendar"}

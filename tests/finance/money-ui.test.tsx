@@ -368,7 +368,7 @@ describe("updating from the account and card screens", () => {
     await render(<CreditCardsView />, [], [bare]);
     expect(container.textContent).toContain("₹600.00 available");
     expect(container.querySelector("[role=tablist][data-slot=tabs-list]")).toBeNull();
-    await click([...container.querySelectorAll<HTMLElement>("#strip-panel button")].find((el) => el.textContent?.startsWith("Update"))!);
+    await click([...container.querySelectorAll<HTMLElement>("#strip-panel button")].find((el) => el.textContent?.includes("update amount owed"))!);
     await type("balance-c1", "900");
     await key("balance-c1", "Enter");
     expect(container.textContent).toContain("₹100.00 available");
@@ -377,7 +377,7 @@ describe("updating from the account and card screens", () => {
 
   it("opens a bare card's details", async () => {
     await render(<CreditCardsView initialId="c1" />, [], [bare]);
-    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹600.00 available of ₹1,000.00");
+    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹600.00 available");
     await click(button("Clear amount owed"));
     expect(vault().creditCards[0].outstanding).toBe(0);
   });

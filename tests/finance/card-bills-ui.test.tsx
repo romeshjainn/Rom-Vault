@@ -105,7 +105,7 @@ describe("dashboard bills", () => {
 
     await click("Mark Rewards as paid");
     expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ id: "b1", paidOn: "2026-12-22" }] });
-    expect(container.textContent).toContain("No card bills to pay");
+    expect(billSection()).toBeUndefined();
 
     await act(async () => toast.success.mock.calls[0][1].action.onClick());
     expect(saved().outstanding).toBe(5000);

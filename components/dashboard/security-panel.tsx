@@ -10,13 +10,13 @@ function tone(score: number) {
   return { text: "text-success", bar: "fill-success", chip: "bg-success/10 text-success" };
 }
 
-export function SecurityPanel({ security }: { security: SecurityScore }) {
+export function SecurityPanel({ security, className }: { security: SecurityScore; className?: string }) {
   const { score, label, tips } = security;
   const colors = tone(score);
   const width = `${Math.min(Math.max(score, 0), 100)}%`;
 
   return (
-    <DashboardSection title="Security">
+    <DashboardSection title="Security" className={className}>
       <div className={dashboardPanelClass}>
         <Link href="/settings/security" className={cn(dashboardRowClass, "block space-y-3 py-3")}>
           <span className="flex items-center gap-3">

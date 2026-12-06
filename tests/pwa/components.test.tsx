@@ -68,9 +68,14 @@ describe("<SyncStatus />", () => {
     return { button: host.querySelector("button")!, onRetry };
   }
 
-  it("shows synced and syncs on click", () => {
-    const { button, onRetry } = render({ ...base, lastSyncAt: new Date().toISOString() });
-    expect(button.getAttribute("aria-label")).toBe("Sync status: Synced. Last synced just now. Select to sync now.");
+  it("renders nothing once synced", () => {
+    const { button } = render({ ...base, lastSyncAt: new Date().toISOString() });
+    expect(button).toBeNull();
+  });
+
+  it("syncs on click while changes are pending", () => {
+    const { button, onRetry } = render({ ...base, pending: 1, lastSyncAt: new Date().toISOString() });
+    expect(button.getAttribute("aria-label")).toBe("Sync status: 1 pending. Last synced just now. Select to sync now.");
     act(() => button.click());
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

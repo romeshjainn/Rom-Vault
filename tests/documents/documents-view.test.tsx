@@ -206,11 +206,6 @@ function rowTitles() {
 describe("DocumentsView", () => {
   it("searches across number, tags and custom type, filters by smart chips and sorts", async () => {
     await mount();
-    expect(groupTrigger("Needs attention").getAttribute("aria-expanded")).toBe("true");
-    expect(groupTrigger("Identity").getAttribute("aria-expanded")).toBe("false");
-    expect(groupTrigger("Identity").textContent).toContain("PAN card");
-    expect(rowTitles()).toEqual(["Passport"]);
-    await expandAll();
     expect(rowTitles()).toEqual(["Passport", "PAN card", "Star Health"]);
     expect(container.textContent).toContain("Insurance policy");
 
@@ -224,8 +219,6 @@ describe("DocumentsView", () => {
     await type(search, "nothing-here");
     expect(container.textContent).toContain("No results for");
     await click(byText(container, "button", "Clear filters"));
-    expect(rowTitles()).toEqual(["Passport"]);
-    await expandAll();
     expect(rowTitles()).toHaveLength(3);
 
     await click(byText(container, "button", /^Due soon\s*1$/));

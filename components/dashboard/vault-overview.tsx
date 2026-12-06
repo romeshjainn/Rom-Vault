@@ -7,10 +7,10 @@ export type OverviewStat = { label: string; value: number; href: string; icon: L
 
 const toneClass = { warning: "text-warning", destructive: "text-destructive" };
 
-export function VaultOverview({ stats }: { stats: OverviewStat[] }) {
+export function VaultOverview({ stats, className }: { stats: OverviewStat[]; className?: string }) {
   return (
-    <DashboardSection title="Overview">
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <DashboardSection title="Overview" className={className}>
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-2">
         {stats.map(({ label, value, href, icon: Icon, color, tone }) => (
           <li key={label} className="min-w-0">
             <Link
