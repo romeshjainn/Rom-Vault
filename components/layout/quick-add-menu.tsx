@@ -78,7 +78,7 @@ export function QuickAddMenu({ children, align = "end", side = "bottom" }: Quick
                 <Link
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="press flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl border bg-card p-2 text-center text-sm font-medium shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="press flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border bg-card p-2 text-center text-sm font-medium shadow-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ItemIcon item={item} className="size-12 rounded-2xl" />
                   {item.label}

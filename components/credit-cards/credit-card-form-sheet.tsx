@@ -10,7 +10,7 @@ import type { CardScan } from "@/lib/card-scan/parse";
 import { withOutstanding } from "@/lib/balances";
 import { newId, nowIso } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
-import { CREDIT_LIMIT_MAX, billingWarning, ordinal } from "@/lib/credit-cards";
+import { CREDIT_LIMIT_MAX, billingWarning, ordinal, suggestedDueDay } from "@/lib/credit-cards";
 import { moneyToInput, parseMoney, validateCvv, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { factsFor } from "@/lib/personal/details";
@@ -349,17 +349,17 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
         <div className="grid gap-4 sm:grid-cols-2">
           <DayField
             id={fieldIds.statementDay}
-            label="Bill date"
+            label="Bill day"
             value={draft.statementDay}
             error={errors.statementDay}
-            onChange={(statementDay) => update({ statementDay })}
+            onChange={(statementDay) => update(draft.dueDay === undefined ? { statementDay, dueDay: suggestedDueDay(statementDay) } : { statementDay })}
           />
           <DayField
             id={fieldIds.dueDay}
             label="Payment due day"
             value={draft.dueDay}
             error={errors.dueDay}
-            hint="Add both days to get payment reminders"
+            hint="Usually about 20 days after the bill day"
             onChange={(dueDay) => update({ dueDay })}
           />
         </div>

@@ -36,8 +36,32 @@ export function validateContact(kind: ContactKind, value: string) {
   return (kind === "email" ? validateEmail(value, { required: true }) : validatePhone(value, { required: true })) ?? undefined;
 }
 
+const PERSONAL_EMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "yahoo.co.in",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "icloud.com",
+  "me.com",
+  "proton.me",
+  "protonmail.com",
+  "rediffmail.com",
+  "zoho.com",
+]);
+
+export function suggestedContactLabel(kind: ContactKind, value: string) {
+  if (kind === "phone") return "Mobile";
+  const domain = normalizeEmail(value).split("@")[1] ?? "";
+  if (!domain || PERSONAL_EMAIL_DOMAINS.has(domain)) return "Personal";
+  const name = domain.split(".")[0];
+  return name ? (name[0].toUpperCase() + name.slice(1)).slice(0, CONTACT_LABEL_MAX) : "Personal";
+}
+
 export function validateContactLabel(value: string) {
-  return validateLength(value, CONTACT_LABEL_MAX, { required: true, label: "a label, like Personal or Work" }) ?? undefined;
+  return validateLength(value, CONTACT_LABEL_MAX) ?? undefined;
 }
 
 export function validateContactNote(value: string) {

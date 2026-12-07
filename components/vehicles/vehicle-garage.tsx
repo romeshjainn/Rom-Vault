@@ -9,10 +9,9 @@ import type { Vehicle } from "@/lib/types";
 import { plural } from "@/lib/format";
 import { getLicence } from "@/lib/selectors";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
-import { deleteVehicleDescription, getRenewals, isMissingPaper, needsAttention, vehicleName } from "@/lib/vehicles";
-import { useRelations } from "@/components/relations/use-relations";
+import { getRenewals, isMissingPaper, needsAttention, vehicleName } from "@/lib/vehicles";
 import { Button } from "@/components/ui/button";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { LicenceSheet } from "@/components/vehicles/licence-sheet";
 import { VehicleActions } from "@/components/vehicles/vehicle-actions";
@@ -30,8 +29,6 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   const [activeId, setActiveId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
   const [editingId, setEditingId] = useState<string>();
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<Vehicle>();
   const [prevParams, setPrevParams] = useState({ initialId, startAdding });
 
   if (prevParams.initialId !== initialId || prevParams.startAdding !== startAdding) {
@@ -58,7 +55,6 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
   const attention = renewals.filter(needsAttention).length;
   const missing = renewals.filter(isMissingPaper).length;
   const missingLink = Boolean(initialId) && activeId === initialId && foundIndex === -1;
-  const deleteRelations = useRelations(deleteTarget ? { collection: "vehicles", id: deleteTarget.id } : null);
 
   const missingNotice = missingLink && (
     <p role="status" className="flex items-center gap-2 rounded-lg bg-subtle px-3 py-2.5 text-sm text-muted-foreground">
@@ -86,22 +82,20 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
     toast.success(isNew ? `${vehicleName(vehicle)} added` : `${vehicleName(vehicle)} saved`);
   }
 
-  function confirmDelete() {
-    if (!deleteTarget) return;
-    const index = vehicles.findIndex((vehicle) => vehicle.id === deleteTarget.id);
+  function deleteVehicle(target: Vehicle) {
+    const index = vehicles.findIndex((vehicle) => vehicle.id === target.id);
     const neighbour = vehicles[index + 1] ?? vehicles[index - 1];
     setActiveId(neighbour?.id);
-    const undo = actions.remove("vehicles", deleteTarget.id);
-    setDeleteOpen(false);
-    toast(`${vehicleName(deleteTarget)} deleted`, {
-      action: {
-        label: "Undo",
-        onClick: () => {
-          undo();
-          setActiveId(deleteTarget.id);
-        },
+    const undo = actions.remove("vehicles", target.id);
+    const files = target.documents.length;
+    toastWithUndo(
+      `${vehicleName(target)} deleted`,
+      () => {
+        undo();
+        setActiveId(target.id);
       },
-    });
+      files > 0 ? `${plural(files, "attached file")} deleted with it` : undefined,
+    );
   }
 
   const overlays = (
@@ -112,14 +106,6 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
         vehicle={editing}
         nextIndex={vehicles.length}
         onSave={handleSave}
-      />
-      <ConfirmDeleteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={`Delete ${deleteTarget ? vehicleName(deleteTarget) : "vehicle"}?`}
-        description={deleteTarget ? deleteVehicleDescription(deleteTarget, deleteRelations.related.length) : ""}
-        confirmLabel="Delete vehicle"
-        onConfirm={confirmDelete}
       />
     </>
   );
@@ -149,7 +135,7 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your garage</h2>
+            <h2 className="text-base font-semibold tracking-tight md:text-lg">Your garage</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {plural(vehicles.length, "vehicle")}
               {attention > 0 ? ` · ${attention} ${attention === 1 ? "renewal needs" : "renewals need"} attention` : missing > 0 ? ` · ${plural(missing, "date")} not added` : " · all papers in order"}
@@ -169,14 +155,11 @@ export function VehicleGarage({ initialId, startAdding = false }: VehicleGarageP
 
       <div key={active.id} className="space-y-6 border-t pt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200 md:pt-8">
         <section aria-label={`${vehicleName(active)} summary`} className="flex items-center justify-between gap-3">
-          <h2 className="min-w-0 flex-1 truncate text-xl font-semibold tracking-tight">{vehicleName(active)}</h2>
+          <h2 className="min-w-0 flex-1 truncate text-base font-semibold tracking-tight md:text-lg">{vehicleName(active)}</h2>
           <VehicleActions
             vehicle={active}
             onEdit={openEdit}
-            onDelete={() => {
-              setDeleteTarget(active);
-              setDeleteOpen(true);
-            }}
+            onDelete={() => deleteVehicle(active)}
           />
         </section>
 

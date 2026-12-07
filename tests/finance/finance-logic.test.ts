@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BANK_DRAFT_ORDER,
+  bankFromIfsc,
   ifscMismatch,
   validateBankAccountDraft,
   type BankAccountDraft,
@@ -15,7 +16,7 @@ import {
   validateCardBasics,
   validateCustomFields,
 } from "@/lib/cards";
-import { billingWarning } from "@/lib/credit-cards";
+import { billingWarning, suggestedDueDay } from "@/lib/credit-cards";
 
 const TODAY = "2026-11-29";
 
@@ -131,6 +132,13 @@ describe("bank account validation", () => {
     expect(ifscMismatch("other", "SBIN0001234")).toBe(false);
     expect(ifscMismatch("hdfc", "SBIN")).toBe(false);
   });
+
+  it("recognises the bank from a complete IFSC", () => {
+    expect(bankFromIfsc("sbin0001234")).toBe("sbi");
+    expect(bankFromIfsc("HDFC0001234")).toBe("hdfc");
+    expect(bankFromIfsc("BARB0VJABCD")).toBeUndefined();
+    expect(bankFromIfsc("HDFC00")).toBeUndefined();
+  });
 });
 
 describe("credit card billing warning", () => {
@@ -147,5 +155,14 @@ describe("credit card billing warning", () => {
     expect(billingWarning({ creditLimit: 1000, outstanding: 1000, minimumDue: 1000 })).toBeNull();
     expect(billingWarning({})).toBeNull();
     expect(billingWarning({ creditLimit: 1000, minimumDue: 0 })).toBeNull();
+  });
+});
+
+describe("credit card due day", () => {
+  it("suggests a due day 20 days after the bill day, wrapping into next month", () => {
+    expect(suggestedDueDay(1)).toBe(21);
+    expect(suggestedDueDay(5)).toBe(25);
+    expect(suggestedDueDay(15)).toBe(4);
+    expect(suggestedDueDay(31)).toBe(20);
   });
 });

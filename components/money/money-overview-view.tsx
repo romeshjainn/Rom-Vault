@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Eye, EyeOff, Plus, Zap } from "lucide-react";
+import { Plus, Zap } from "lucide-react";
 import { formatRelative } from "@/lib/format";
 import { getMoneySummary, type MoneyCategory, type MoneyCategoryId } from "@/lib/money";
 import { useVault } from "@/lib/vault-store";
@@ -12,6 +12,7 @@ import { MoneySection } from "@/components/money/money-section";
 import { SmsSyncStatus } from "@/components/money/sms-sync-status";
 import { useMoneyEditor } from "@/components/money/use-money-editor";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type MoneyOverviewViewProps = { startAdding?: boolean };
 
@@ -25,7 +26,7 @@ const emptyText: Record<MoneyCategoryId, string> = {
 
 export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProps) {
   const state = useVault();
-  const [show, toggleShow] = useShowAmounts();
+  const [show] = useShowAmounts();
   const editor = useMoneyEditor(startAdding);
   const { categories, total, outstanding, net, updatedOn, count, hasCards } = getMoneySummary(state);
 
@@ -58,7 +59,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <section aria-label="Total money" className="rounded-xl border bg-card p-4 shadow-card md:p-6">
+      <section aria-label="Total money" className="rounded-xl border bg-card p-4 shadow-card md:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm text-muted-foreground">{hasCards ? "Left after paying your cards" : "You have"}</h2>
@@ -66,15 +67,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
               <Amount value={hasCards ? net : total} show={show} />
             </p>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mt-2 -mr-2 size-11 shrink-0 text-muted-foreground md:size-9"
-            aria-label={show ? "Hide amounts" : "Show amounts"}
-            onClick={toggleShow}
-          >
-            {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-          </Button>
+          <AmountsToggle className="-mt-2 -mr-2" />
         </div>
 
         {hasCards && (

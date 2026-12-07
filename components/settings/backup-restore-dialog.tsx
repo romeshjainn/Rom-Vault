@@ -24,7 +24,7 @@ import { PasswordInput } from "@/components/auth/password-input";
 import { BackupFailures } from "@/components/settings/backup-failures";
 import { BackupProgress } from "@/components/settings/backup-progress";
 import { BackupServiceError, restoreFromBackup } from "@/components/settings/backup-service";
-import { SegmentedChoice } from "@/components/settings/segmented-choice";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { SettingsOverlay } from "@/components/settings/settings-overlay";
 import { formatBytes } from "@/components/settings/settings-format";
 
@@ -207,7 +207,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
           </FormField>
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">When an item already exists</p>
-            <SegmentedChoice label="When an item already exists" options={MODES} value={mode} onValueChange={setMode} />
+            <SegmentedControl label="When an item already exists" options={MODES} value={mode} onValueChange={setMode} />
             <p className="text-xs text-muted-foreground">
               {mode === "skip-existing"
                 ? "Items already in your vault are left as they are."

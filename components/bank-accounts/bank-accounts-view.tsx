@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Landmark, Plus } from "lucide-react";
+import { Landmark, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BankAccount } from "@/lib/types";
 import { bankNameOf } from "@/lib/banks";
-import { endingOf, lastFour, plural } from "@/lib/format";
+import { plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { sumMoney } from "@/lib/money";
 import { byId, cardsForAccount } from "@/lib/selectors";
@@ -14,13 +14,14 @@ import { copyText } from "@/lib/use-copy";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { BankAccountCarousel } from "@/components/bank-accounts/bank-account-carousel";
 import { BankAccountDetails } from "@/components/bank-accounts/bank-account-details";
 import { BankAccountForm } from "@/components/bank-accounts/bank-account-form";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type BankAccountsViewProps = { initialId?: string; startAdding?: boolean };
 
@@ -40,15 +41,13 @@ function detailsText(account: BankAccount) {
 export function BankAccountsView({ initialId, startAdding = false }: BankAccountsViewProps) {
   const { bankAccounts, debitCards, creditCards, contacts, actions } = useVault();
   const router = useRouter();
-  const [showBalances, toggleBalances] = useShowAmounts();
+  const [showBalances] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
   const [formSession, setFormSession] = useState(0);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<BankAccount | undefined>();
-  const [deleting, setDeleting] = useState<BankAccount | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (initialId !== prevInitialId) {
     setPrevInitialId(initialId);
@@ -73,8 +72,6 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   useTrackAccess("bankAccounts", settledId === selected?.id ? settledId : undefined);
   const total = sumMoney(bankAccounts.map((account) => account.balance));
   const autopayFor = (id: string) => creditCards.filter((card) => card.autopayAccountId === id);
-  const deletingCards = deleting ? cardsForAccount({ debitCards }, deleting.id) : [];
-  const deletingAutopay = deleting ? autopayFor(deleting.id) : [];
 
   function openForm(account?: BankAccount) {
     setEditing(account);
@@ -109,61 +106,17 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   }
 
   function requestDelete(account: BankAccount) {
-    setDeleting(account);
-    setConfirmOpen(true);
-  }
-
-  function handleDelete() {
-    if (!deleting) return;
-    const undo = actions.remove("bankAccounts", deleting.id);
-    setConfirmOpen(false);
-    toast.success(`${bankNameOf(deleting.bank, deleting.bankName)} account deleted`, {
-      description: deletingCards.length > 0 ? `${plural(deletingCards.length, "debit card")} deleted with it` : undefined,
-      action: { label: "Undo", onClick: undo },
-    });
+    const cards = cardsForAccount({ debitCards }, account.id).length;
+    const autopay = autopayFor(account.id).length;
+    const undo = actions.remove("bankAccounts", account.id);
+    const description = [cards > 0 && `${plural(cards, "debit card")} deleted with it`, autopay > 0 && `Autopay turned off on ${plural(autopay, "credit card")}`]
+      .filter(Boolean)
+      .join(". ");
+    toastWithUndo(`${bankNameOf(account.bank, account.bankName)} account deleted`, undo, description || undefined);
   }
 
   const form = (
     <BankAccountForm key={formSession} open={formOpen} onOpenChange={setFormOpen} account={editing} onSave={handleSave} />
-  );
-
-  const confirm = (
-    <ConfirmDeleteDialog
-      open={confirmOpen}
-      onOpenChange={setConfirmOpen}
-      title={`Delete ${deleting ? bankNameOf(deleting.bank, deleting.bankName) : ""} account?`}
-      confirmLabel="Delete account"
-      onConfirm={handleDelete}
-      description={
-        deleting && (
-          <span className="block space-y-2">
-            <span className="block">
-              {[deleting.nickname, endingOf(deleting.accountNumber, "•••• ")].filter(Boolean).join(" ") || "This account"} will be removed from your
-              vault.
-            </span>
-            {deletingCards.length > 0 && (
-              <span className="block">
-                {deletingCards.length === 1 ? "Its debit card is" : `Its ${deletingCards.length} debit cards are`} deleted too, because a debit
-                card can&apos;t exist without its account:{" "}
-                <span className="font-medium text-foreground">
-                  {deletingCards.map((card) => `${card.nickname || "Debit card"} •••• ${lastFour(card.number)}`).join(", ")}
-                </span>
-              </span>
-            )}
-            {deletingAutopay.length > 0 && (
-              <span className="block">
-                Autopay turned off for:{" "}
-                <span className="font-medium text-foreground">
-                  {deletingAutopay.map((card) => `${card.nickname || "Credit card"}${endingOf(card.number, " •••• ")}`).join(", ")}
-                </span>
-                . The credit cards themselves stay.
-              </span>
-            )}
-            <span className="block">Links to documents and notes are removed. You can undo right after deleting.</span>
-          </span>
-        )
-      }
-    />
   );
 
   return (
@@ -183,21 +136,14 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your accounts</h2>
+          <h2 className="text-base font-semibold tracking-tight md:text-lg">Your accounts</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {plural(bankAccounts.length, "account")} · Total{" "}
             <Amount value={total} show={showBalances} className="font-medium text-foreground" />
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={toggleBalances}
-            className="h-11 px-3 md:h-9"
-          >
-            {showBalances ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-            {showBalances ? "Hide balances" : "Show balances"}
-          </Button>
+          <AmountsToggle noun="balances" withLabel />
           <Button className="max-md:hidden h-11 px-3 md:h-9" onClick={() => openForm()}>
             <Plus aria-hidden />
             <span className="sr-only sm:not-sr-only">Add account</span>
@@ -231,7 +177,6 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     </div>
       )}
       {form}
-      {confirm}
     </>
   );
 }

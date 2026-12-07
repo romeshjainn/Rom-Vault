@@ -12,7 +12,9 @@ import { moneyToInput, parseMoney, validateCvv, validateLength, validateMoney } 
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { SlidersHorizontal } from "lucide-react";
+import { Accordion } from "@/components/ui/accordion";
+import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
 import { MoneyInput } from "@/components/common/money-input";
@@ -94,6 +96,12 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       for (const key of Object.keys(patch) as ErrorKey[]) delete next[key];
       return next;
     });
+  }
+
+  function handleBasicsChange(patch: CardBasicsPatch) {
+    update(patch);
+    const unidentified = patch.number !== undefined && patch.number.replace(/\D/g, "").length >= 16 && !detectNetwork(patch.number) && !draft.network;
+    if (unidentified) setMore((current) => (current.includes("more") ? current : [...current, "more"]));
   }
 
   function applyScan({ number, expiry, tier }: CardScan) {
@@ -201,7 +209,7 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
         }
       </FormField>
 
-      <CardBasicsFields idPrefix={id} number={draft.number} expiry={draft.expiry} errors={errors} onChange={(patch: CardBasicsPatch) => update(patch)}>
+      <CardBasicsFields idPrefix={id} number={draft.number} expiry={draft.expiry} errors={errors} onChange={handleBasicsChange}>
         <FormField id={fieldIds.nickname} label="Nickname" optional error={errors.nickname}>
           {(control) => (
             <Input
@@ -216,15 +224,9 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
         </FormField>
       </CardBasicsFields>
 
-      <Accordion type="multiple" value={more} onValueChange={setMore} className="rounded-xl border px-4">
-        <AccordionItem value="more">
-          <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">
-            <span className="flex flex-1 items-center gap-2 pr-2">
-              More details
-              <span className="ml-auto text-xs font-normal text-muted-foreground">CVV, network, limits</span>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent className="space-y-5 pt-1 pb-4">
+      <Accordion type="multiple" value={more} onValueChange={setMore} className="rounded-xl border bg-card px-4">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, network, limits">
+          <div className="space-y-5 pt-1">
             <CardSecurityFields
               idPrefix={id}
               cvv={draft.cvv}
@@ -293,8 +295,8 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
                 </p>
               )}
             </div>
-          </AccordionContent>
-        </AccordionItem>
+          </div>
+        </DetailAccordionSection>
       </Accordion>
     </form>
   );

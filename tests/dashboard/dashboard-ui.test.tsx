@@ -8,6 +8,7 @@ import { vaultState } from "./fixtures";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
+  lock: vi.fn(),
   state: null as unknown as VaultState,
   meta: {} as Record<string, { createdAt: string; updatedAt: string; accessedAt?: string }>,
 }));
@@ -17,7 +18,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => ({ status: "unlocked", hasRecoveryKey: true, autoLockMinutes: 5, stayUnlocked: false }) }));
+vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => ({ lock: mocks.lock, status: "unlocked", hasRecoveryKey: true, autoLockMinutes: 5, stayUnlocked: false }) }));
 vi.mock("@/lib/vault-store", () => ({
   useVault: () => mocks.state,
   useItemMeta: () => mocks.meta,
@@ -135,6 +136,49 @@ describe("CommandSearch", () => {
     await act(async () => (add as HTMLElement).click());
     expect(mocks.push).toHaveBeenCalledWith("/notes?new=1");
   });
+
+  it("finds bills and dates and runs actions like locking the vault", async () => {
+    const rent = { id: "r1", title: "Rent", date: "2026-11-30", files: [], urls: [], notify: false, bill: { amount: 25000 }, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
+    mocks.state = vaultState({}, { reminders: [rent] } as unknown as Partial<VaultState>);
+    await render(<CommandSearch />);
+    await key(window, { key: "k", ctrlKey: true });
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const input = dialog.querySelector("input")!;
+
+    await typeInto(input, "rent");
+    expect(dialog.textContent).toContain("Bills & dates");
+    await key(input, { key: "Enter" });
+    expect(mocks.push).toHaveBeenCalledWith("/notes/dates?id=r1");
+
+    await key(window, { key: "k", ctrlKey: true });
+    const reopened = document.querySelector('[role="dialog"]')!;
+    await typeInto(reopened.querySelector("input")!, "lock");
+    const lock = [...reopened.querySelectorAll('[role="option"]')].find((option) => option.textContent?.includes("Lock vault"));
+    await act(async () => (lock as HTMLElement).click());
+    expect(mocks.lock).toHaveBeenCalled();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("copies a password from the results and jumps to a settings section", async () => {
+    const login = { id: "p1", name: "Netflix", url: "", username: "me@example.com", password: "s3cret!", category: "other", notes: "", customFields: [], updatedAt: "2026-11-01T00:00:00Z" };
+    mocks.state = vaultState({}, { credentials: [login] } as unknown as Partial<VaultState>);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await render(<CommandSearch />);
+    await key(window, { key: "k", ctrlKey: true });
+    const dialog = document.querySelector('[role="dialog"]')!;
+    await typeInto(dialog.querySelector("input")!, "netflix");
+    const options = [...dialog.querySelectorAll<HTMLElement>('[role="option"]')];
+    await act(async () => options.filter((option) => option.textContent?.includes("Netflix"))[1].click());
+    expect(writeText).toHaveBeenCalledWith("s3cret!");
+
+    await key(window, { key: "k", ctrlKey: true });
+    const reopened = document.querySelector('[role="dialog"]')!;
+    await typeInto(reopened.querySelector("input")!, "appearance");
+    const setting = [...reopened.querySelectorAll<HTMLElement>('[role="option"]')].find((option) => option.textContent?.includes("Settings: Appearance"));
+    await act(async () => setting!.click());
+    expect(mocks.push).toHaveBeenCalledWith("/settings/appearance");
+  });
 });
 
 describe("DashboardView", () => {
@@ -149,13 +193,29 @@ describe("DashboardView", () => {
     mocks.meta = { n1: { createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" } };
     await render(<DashboardView />);
 
-    for (const label of ["Items", "Documents", "Accounts", "Reminders", "Security", "Backup"]) expect(container.textContent).toContain(label);
-    expect(container.textContent).not.toContain("Renewals");
-    expect(container.textContent).not.toContain("Total money you own");
+    for (const label of ["Coming up", "Your money", "Your vault", "Security", "Backup"]) expect(container.textContent).toContain(label);
+    expect(container.textContent).toContain("2 items to renew");
+    expect(container.textContent).toContain("Passport");
+    expect(container.textContent).not.toContain("Search your vault");
+    expect(container.textContent).not.toContain("Generate password");
 
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain("/notes?id=n1");
+    expect(hrefs).toContain("/documents?id=d1");
     expect(container.textContent).toContain("Added · Notes");
+  });
+
+  it("marks a reminder due this week as done right from the dashboard", async () => {
+    const save = vi.fn();
+    const rent = { id: "r1", title: "Rent", date: "2026-11-30", files: [], urls: [], notify: false, bill: { amount: 25000 }, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
+    mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] }, { reminders: [rent], actions: { save } } as unknown as Partial<VaultState>);
+    await render(<DashboardView />);
+
+    expect(container.textContent).toContain("1 reminder this week");
+    const done = container.querySelector<HTMLButtonElement>('button[aria-label="Mark Rent paid"]');
+    expect(done).not.toBeNull();
+    await act(async () => done!.click());
+    expect(save).toHaveBeenCalledWith("reminders", expect.objectContaining({ id: "r1", completedAt: expect.any(String) }));
   });
 
   it("shows the empty state with an add action when the vault is empty", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { FilterChip } from "@/components/common/filter-chip";
 import { useEffect, useRef } from "react";
 import { Search, ShieldAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -102,22 +103,17 @@ export function PasswordsToolbar({ query, onQueryChange, filter, onFilterChange,
           const active = filter === chip.id;
           const Icon = chip.icon;
           return (
-            <button
+            <FilterChip
               key={chip.id}
-              type="button"
-              aria-pressed={active}
+              active={active}
               onClick={() => onFilterChange(chip.id)}
-              className={cn(
-                "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-8 md:px-3",
-                active ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
             >
               {Icon && <Icon className="size-3.5" aria-hidden />}
               {chip.label}
-              <span className={cn("font-mono text-xs tabular-nums", active ? "text-background/70" : "text-muted-foreground/70")}>
+              <span className={cn("font-mono text-xs tabular-nums", active ? "text-background/70" : "text-muted-foreground")}>
                 {counts[chip.id]}
               </span>
-            </button>
+            </FilterChip>
           );
         })}
       </div>

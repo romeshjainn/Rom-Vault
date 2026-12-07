@@ -161,7 +161,7 @@ export function SharedView({ initialId }: SharedViewProps) {
                 )}
               >
                 {label}
-                <span className={cn("font-mono text-xs tabular-nums", selected ? "text-background/70" : "text-muted-foreground/80")}>
+                <span className={cn("font-mono text-xs tabular-nums", selected ? "text-background/70" : "text-muted-foreground")}>
                   {counts[value]}
                 </span>
               </button>

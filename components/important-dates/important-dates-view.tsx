@@ -1,37 +1,45 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Plus, Search, SearchX, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Reminder } from "@/lib/types";
 import {
+  cardBillsInFilter,
+  expiringInFilter,
   groupReminders,
   IMPORTANT_DATES_HREF,
   inReminderFilter,
   matchesReminder,
-  reminderDate,
   reminderFilters,
   reminderStatusIds,
   withCompleted,
   type ReminderFilter,
 } from "@/lib/important-dates";
+import { getExpiringItems } from "@/lib/selectors";
+import { getOpenBills } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
-import { cn } from "@/lib/utils";
-import { formatDate, nowIso, plural } from "@/lib/format";
+import { localDateIso, nowIso, plural } from "@/lib/format";
 import { refreshReminderPermission, requestReminderPermission } from "@/lib/reminders/native";
 import { useTrackAccess, useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
+import { FilterChip } from "@/components/common/filter-chip";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { NotesTabs } from "@/components/notes/notes-tabs";
+import { BillAlerts } from "@/components/dashboard/bill-alerts";
+import { useBillActions } from "@/components/credit-cards/use-bill-actions";
+import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { NotificationNotice } from "@/components/important-dates/notification-notice";
 import { ReminderDetail } from "@/components/important-dates/reminder-detail";
 import { REMINDER_FORM_ID, ReminderForm } from "@/components/important-dates/reminder-form";
 import { ReminderSection } from "@/components/important-dates/reminder-section";
+import { ExpiringSection } from "@/components/important-dates/expiring-section";
+import { useToggleReminder } from "@/components/important-dates/use-toggle-reminder";
 import { useNow } from "@/components/important-dates/use-now";
 
 type ImportantDatesViewProps = { initialId?: string; startAdding?: boolean; startAsBill?: boolean };
@@ -41,14 +49,17 @@ async function askForPermission() {
 }
 
 export function ImportantDatesView({ initialId, startAdding, startAsBill = false }: ImportantDatesViewProps) {
-  const { reminders, actions } = useVault();
+  const state = useVault();
+  const { reminders, actions } = state;
+  const toggleReminder = useToggleReminder();
+  const billing = useBillActions();
+  const [showAmounts] = useShowAmounts();
   const router = useRouter();
   const now = useNow();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ReminderFilter>("all");
   const [selected, setSelected] = useState({ id: initialId ?? null, open: Boolean(initialId) });
   const [form, setForm] = useState<{ open: boolean; key: number; editingId?: string; bill?: boolean }>({ open: Boolean(startAdding), key: 0, bill: startAsBill });
-  const [deleting, setDeleting] = useState<{ open: boolean; reminder: Reminder | null }>({ open: false, reminder: null });
   const [link, setLink] = useState({ initialId, startAdding });
 
   if (link.initialId !== initialId || link.startAdding !== startAdding) {
@@ -79,14 +90,20 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
 
   const groups = useMemo(() => groupReminders(reminders.filter((reminder) => matchesReminder(reminder, query) && inReminderFilter(reminder, filter, now)), now), [reminders, query, filter, now]);
   const totals = useMemo(() => groupReminders(reminders, now), [reminders, now]);
+  const allExpiring = useMemo(() => getExpiringItems(state), [state]);
+  const expiring = expiringInFilter(allExpiring, filter, query);
+  const allCardBills = getOpenBills(state.creditCards, localDateIso(now));
+  const cardBills = cardBillsInFilter(allCardBills, filter, query);
   const trimmed = query.trim();
-  const isEmpty = reminders.length === 0;
-  const noResults = !isEmpty && reminderStatusIds.every((status) => groups[status].length === 0);
+  const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0;
+  const noResults = !isEmpty && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
   const allDone = !isEmpty && !trimmed && filter === "all" && totals.completed.length === reminders.length;
   const summary = [
     totals.overdue.length > 0 && `${totals.overdue.length} overdue`,
     totals.today.length > 0 && `${totals.today.length} today`,
     `${totals.upcoming.length} upcoming`,
+    allCardBills.length > 0 && plural(allCardBills.length, "card bill"),
+    allExpiring.length > 0 && `${allExpiring.length} expiring`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -117,17 +134,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   }
 
   function toggle(reminder: Reminder) {
-    const completing = !reminder.completedAt;
-    const at = nowIso();
-    const next = withCompleted(reminder, completing ? at : null, at);
-    actions.save("reminders", next);
-    haptic("success");
-    const moved = completing && reminder.repeat ? { description: `Next one is due ${formatDate(reminderDate(next, new Date(at)))}.` } : {};
-    if (completing) setSelected((current) => ({ ...current, open: false }));
-    toast.success(completing ? `“${reminder.title}” ${reminder.bill ? "paid" : "done"}` : `“${reminder.title}” is active again`, {
-      ...moved,
-      action: { label: "Undo", onClick: () => actions.save("reminders", withCompleted(reminder, reminder.completedAt ?? null, nowIso())) },
-    });
+    if (toggleReminder(reminder)) setSelected((current) => ({ ...current, open: false }));
   }
 
   function changeNotify(reminder: Reminder, notify: boolean) {
@@ -137,15 +144,8 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
 
   function requestDelete(reminder: Reminder) {
     setSelected((current) => ({ ...current, open: false }));
-    setDeleting({ open: true, reminder });
-  }
-
-  function confirmDelete() {
-    const { reminder } = deleting;
-    setDeleting((current) => ({ ...current, open: false }));
-    if (!reminder) return;
     const undo = actions.remove("reminders", reminder.id);
-    toast.success(`“${reminder.title}” deleted`, { action: { label: "Undo", onClick: undo } });
+    toastWithUndo(`“${reminder.title}” deleted`, undo);
   }
 
   return (
@@ -154,7 +154,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         <NotesTabs />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Bills & dates</h2>
+            <h2 className="text-base font-semibold tracking-tight md:text-lg">Bills & dates</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">{isEmpty ? "Nothing saved yet" : summary}</p>
           </div>
           {!isEmpty && (
@@ -194,15 +194,9 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         {!isEmpty && (
           <div role="group" aria-label="Filter" className="flex gap-2 overflow-x-auto pb-1">
             {(Object.keys(reminderFilters) as ReminderFilter[]).map((id) => (
-              <Button
-                key={id}
-                variant="outline"
-                aria-pressed={filter === id}
-                onClick={() => setFilter(id)}
-                className={cn("h-11 shrink-0 rounded-full px-4 md:h-8", filter === id && "border-primary bg-primary text-primary-foreground hover:text-primary-foreground")}
-              >
+              <FilterChip key={id} active={filter === id} onClick={() => setFilter(id)}>
                 {reminderFilters[id]}
-              </Button>
+              </FilterChip>
             ))}
           </div>
         )}
@@ -229,23 +223,27 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </EmptyState>
       ) : (
         <>
-          {allDone && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
+          {allDone && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
+          {cardBills.length > 0 && <BillAlerts bills={cardBills} show={showAmounts} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />}
           {reminderStatusIds.map((status) => (
-            <ReminderSection
-              key={status}
-              status={status}
-              reminders={groups[status]}
-              now={now}
-              forceOpen={Boolean(trimmed)}
-              onOpen={(reminder) => setSelected({ id: reminder.id, open: true })}
-              onToggle={toggle}
-              onEdit={(reminder) => openForm(reminder.id)}
-              onDelete={requestDelete}
-            />
+            <Fragment key={status}>
+              {status === "upcoming" && <ExpiringSection items={expiring} />}
+              <ReminderSection
+                status={status}
+                reminders={groups[status]}
+                now={now}
+                forceOpen={Boolean(trimmed)}
+                onOpen={(reminder) => setSelected({ id: reminder.id, open: true })}
+                onToggle={toggle}
+                onEdit={(reminder) => openForm(reminder.id)}
+                onDelete={requestDelete}
+              />
+            </Fragment>
           ))}
         </>
       )}
 
+      {billing.overlay}
       <ReminderDetail
         reminder={detail}
         now={now}
@@ -262,17 +260,10 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         onOpenChange={(open) => setForm((current) => ({ ...current, open }))}
         title={form.editingId ? (editing?.bill ? "Edit bill" : "Edit date") : "Add bill or date"}
         formId={REMINDER_FORM_ID}
-        submitLabel="Save"
+        submitLabel={form.editingId ? "Save changes" : "Add"}
       >
         <ReminderForm reminder={editing} startAsBill={form.bill} onSubmit={save} />
       </FormOverlay>
-      <ConfirmDeleteDialog
-        open={deleting.open}
-        onOpenChange={(open) => setDeleting((current) => ({ ...current, open }))}
-        title={`Delete “${deleting.reminder?.title ?? ""}”?`}
-        description="This reminder, its notification and its attachments will be removed from your vault. You can undo right after."
-        onConfirm={confirmDelete}
-      />
     </div>
   );
 }

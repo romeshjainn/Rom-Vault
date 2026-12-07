@@ -7,6 +7,7 @@ import type { BankAccount, BankAccountType, BankId, Contact, CustomField } from 
 import {
   BANK_DRAFT_ORDER,
   BANK_TEXT_LIMITS,
+  bankFromIfsc,
   bankIds,
   banks,
   ifscMismatch,
@@ -35,7 +36,9 @@ import {
 import { usePersonalDetails } from "@/lib/personal/context";
 import { factsFor, type PersonalFact } from "@/lib/personal/details";
 import { useVault } from "@/lib/vault-store";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { SlidersHorizontal } from "lucide-react";
+import { Accordion } from "@/components/ui/accordion";
+import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BankMark } from "@/components/cards/bank-mark";
@@ -62,7 +65,7 @@ const FORM_ID = "bank-account-form";
 const NONE = "none";
 const CUSTOM_ID = "bank-customFields";
 const accountTypes: BankAccountType[] = ["Savings", "Salary", "Current", "NRE", "NRO"];
-const MORE_KEYS: TextKey[] = ["customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn"];
+const MORE_KEYS: TextKey[] = ["jointHolder", "customerId", "branch", "micr", "branchAddress", "swift", "upiId", "nominee", "openedOn"];
 
 function initialDraft(account: BankAccount | undefined, holder: string): Draft {
   return {
@@ -71,7 +74,7 @@ function initialDraft(account: BankAccount | undefined, holder: string): Draft {
     holder: account?.holder ?? holder,
     accountNumber: account?.accountNumber ?? "",
     ifsc: account?.ifsc ?? "",
-    jointHolder: "",
+    jointHolder: account?.jointHolder ?? "",
     customerId: account?.customerId ?? "",
     branch: account?.branch ?? "",
     micr: account?.micr ?? "",
@@ -111,9 +114,9 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
     return {
       ...control,
       value: draft[key],
-      onChange: (event: React.ChangeEvent<HTMLInputElement>) => set(key, options.upper ? event.target.value.toUpperCase() : event.target.value),
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => set(key, event.target.value),
       maxLength: options.max,
-      className: cn(inputClass, options.mono && "font-mono tabular-nums"),
+      className: cn(inputClass, options.mono && "font-mono tabular-nums", options.upper && "uppercase placeholder:normal-case"),
     };
   }
 
@@ -164,6 +167,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
       branchAddress: optional("branchAddress"),
       customerId: optional("customerId"),
       upiId: normalizeUpiId(draft.upiId) || undefined,
+      jointHolder: optional("jointHolder"),
       nominee: optional("nominee"),
       openedOn: optional("openedOn"),
       mobileId: mobileId === NONE ? undefined : mobileId,
@@ -274,6 +278,14 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
             <Input
               {...ifscField.input}
               {...text("ifsc", control, { mono: true, upper: true })}
+              onChange={(event) => {
+                set("ifsc", event.target.value);
+                const detected = bank ? undefined : bankFromIfsc(event.target.value);
+                if (detected) {
+                  setBank(detected);
+                  setBankError(null);
+                }
+              }}
               maxLength={ifscField.input.maxLength}
               placeholder={meta.ifscPrefix ? `${meta.ifscPrefix}001234` : ifscField.input.placeholder}
             />
@@ -281,15 +293,8 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
         </FormField>
       </div>
 
-      <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border px-4">
-        <AccordionItem value="more">
-          <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">
-            <span className="flex flex-1 items-center gap-2 pr-2">
-              More details
-              <span className="ml-auto text-xs font-normal text-muted-foreground">Branch, UPI, nominee</span>
-            </span>
-          </AccordionTrigger>
-          <AccordionContent className="pb-4">
+      <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="Branch, UPI, nominee">
             <div className="grid gap-4 pt-1 sm:grid-cols-2">
               <FormField id="bank-customerId" label={meta.customerIdLabel} optional error={errors.customerId} className="sm:col-span-2">
                 {(control) => (
@@ -344,6 +349,11 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
                   />
                 )}
               </FormField>
+              <FormField id="bank-jointHolder" label="Joint holder" optional error={errors.jointHolder}>
+                {(control) => (
+                  <Input {...text("jointHolder", control, { max: BANK_TEXT_LIMITS.jointHolder + 20 })} placeholder="Second holder" autoComplete="off" />
+                )}
+              </FormField>
               <FormField id="bank-nominee" label="Nominee" optional error={errors.nominee}>
                 {(control) => (
                   <Input {...text("nominee", control, { max: BANK_TEXT_LIMITS.nominee + 20 })} placeholder="Name (relation)" autoComplete="off" />
@@ -385,8 +395,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
                 </p>
               )}
             </div>
-          </AccordionContent>
-        </AccordionItem>
+        </DetailAccordionSection>
       </Accordion>
     </form>
   );

@@ -5,6 +5,7 @@ import { Check, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/lib/use-copy";
+import { useBackHandler } from "@/lib/native/back-navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, inputClass } from "@/components/common/form-field";
@@ -73,6 +74,12 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
   const { copied, copy } = useCopy();
   const text = COPY[reason];
   const groupNumber = groupIndex + 1;
+
+  useBackHandler(phase === "confirm", () => {
+    setPhase("show");
+    setError(null);
+    return "handled";
+  });
 
   function handleConfirm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

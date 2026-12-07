@@ -53,7 +53,7 @@ export function ChecklistEditor({ id, items, onChange, error }: ChecklistEditorP
       <div className="flex min-h-8 items-center justify-between gap-2">
         <p id={`${id}-label`} className="text-xs font-medium text-muted-foreground">
           Checklist
-          <span className="font-normal text-muted-foreground/70"> · optional</span>
+          <span className="font-normal text-muted-foreground"> · optional</span>
         </p>
         {total > 0 && (
           <p className="font-mono text-xs text-muted-foreground tabular-nums">

@@ -22,7 +22,7 @@ export function VehicleDocumentFormOverlay({ open, onOpenChange, vehicle, docume
       title="Document details"
       description="Set the type and validity so renewals show up on time."
       formId={FORM_ID}
-      submitLabel="Save details"
+      submitLabel="Save changes"
     >
       {document && <VehicleDocumentForm key={document.id} id={FORM_ID} vehicle={vehicle} document={document} onSave={onSave} />}
     </FormOverlay>

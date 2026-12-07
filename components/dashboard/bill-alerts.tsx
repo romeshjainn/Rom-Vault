@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CircleCheck, Eye, EyeOff, Plus } from "lucide-react";
+import { CircleCheck, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { bankFace, bankInitials } from "@/lib/banks";
 import { billUrgency, daysLeftLabel, type BillTone, type BillUrgency, type CardBill } from "@/lib/card-bills";
@@ -9,11 +9,11 @@ import { endingOf, formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type BillAlertsProps = {
   bills: CardBill[];
   show: boolean;
-  onToggleShow: () => void;
   onMarkPaid: (bill: CardBill) => void;
   onAddBill: (bill: CardBill) => void;
 };
@@ -42,7 +42,7 @@ function sortAlerts(bills: CardBill[]) {
   );
 }
 
-export function BillAlerts({ bills, show, onToggleShow, onMarkPaid, onAddBill }: BillAlertsProps) {
+export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsProps) {
   const sorted = sortAlerts(bills);
   const overdue = sorted.filter((bill) => billUrgency(bill) === "overdue").length;
   const soon = sorted.filter((bill) => billUrgency(bill) === "warning").length;
@@ -57,16 +57,7 @@ export function BillAlerts({ bills, show, onToggleShow, onMarkPaid, onAddBill }:
       className="scroll-mt-20"
       action={
         sorted.some((bill) => bill.statement) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-mr-2 h-11 gap-1.5 text-[13px] text-muted-foreground md:h-8"
-            aria-pressed={show}
-            onClick={onToggleShow}
-          >
-            {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-            {show ? "Hide amounts" : "Show amounts"}
-          </Button>
+          <AmountsToggle className="-mr-2" />
         )
       }
     >
@@ -85,12 +76,12 @@ export function BillAlerts({ bills, show, onToggleShow, onMarkPaid, onAddBill }:
               return (
                 <li
                   key={bill.key}
-                  className={cn("relative w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border shadow-card md:w-[45%] xl:w-[31%]", colors.card)}
+                  className={cn("relative w-[85%] shrink-0 snap-start overflow-hidden rounded-xl border shadow-card md:w-[45%] xl:w-[31%]", colors.card)}
                 >
                   <Link
                     href={`/credit-cards?id=${card.id}`}
                     aria-label={`${card.nickname}, ${daysLeftLabel(bill)}`}
-                    className="flex flex-col gap-2.5 rounded-2xl px-4 pt-3 pb-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    className="flex flex-col gap-2.5 rounded-xl px-4 pt-3 pb-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                   >
                     <span className="flex min-w-0 items-baseline gap-2 pr-10 md:pr-8">
                       <span className="truncate text-sm font-bold tracking-tight">{card.bankName}</span>

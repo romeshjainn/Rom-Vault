@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { Button } from "@/components/ui/button";
 
 type SelectableStripProps<T> = {
@@ -55,7 +55,7 @@ export function SelectableStrip<T>({
   noun,
 }: SelectableStripProps<T>) {
   const scroller = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const frame = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const target = useRef<string | null>(null);

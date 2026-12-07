@@ -33,9 +33,9 @@ export function DocumentGroups({ groups, open, onOpenChange, children }: Documen
           <AccordionItem
             key={group.id}
             value={group.id}
-            className={cn("min-w-0 rounded-2xl border bg-card not-last:border-b", group.attention && "lg:col-span-2")}
+            className={cn("min-w-0 rounded-xl border bg-card not-last:border-b", group.attention && "lg:col-span-2")}
           >
-            <AccordionTrigger className="min-h-16 min-w-0 items-center gap-3 rounded-2xl px-3 py-3 hover:no-underline md:px-4 **:data-[slot=accordion-trigger-icon]:ml-0">
+            <AccordionTrigger className="min-h-16 min-w-0 items-center gap-3 rounded-xl px-3 py-3 hover:no-underline md:px-4 **:data-[slot=accordion-trigger-icon]:ml-0">
               <span
                 aria-hidden
                 className={cn(

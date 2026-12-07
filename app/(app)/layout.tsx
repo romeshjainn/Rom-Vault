@@ -2,6 +2,7 @@ import { VaultProvider } from "@/lib/vault-store";
 import { VaultGate } from "@/components/lock/vault-gate";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { BottomTabBar } from "@/components/layout/bottom-tab-bar";
+import { RouteFocus } from "@/components/layout/route-focus";
 import { TopBar } from "@/components/layout/top-bar";
 import { VaultContent } from "@/components/layout/vault-content";
 import { SmsSyncProvider } from "@/components/money/sms-sync-provider";
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           <ReminderSync />
           <ShareInboxSync />
           <ImportantDateNotifications />
+          <RouteFocus />
           <a
             href="#main-content"
             className="sr-only z-50 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

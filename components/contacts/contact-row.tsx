@@ -36,7 +36,7 @@ export function ContactRow({ contact, usedBy, onOpen }: ContactRowProps) {
             <span className="md:hidden"> · {usage}</span>
           </span>
         </span>
-        <span className={cn("hidden shrink-0 text-xs md:block", usedBy > 0 ? "text-muted-foreground" : "text-muted-foreground/70")}>
+        <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
           {usage}
         </span>
       </button>

@@ -27,6 +27,7 @@ import {
   normalizeVehicleCode,
   toneOrder,
   validateVehicleForm,
+  rtoCodeFromPlate,
   vehicleFieldOrder,
   vehicleFieldSections,
   vehicleFormValues,
@@ -244,6 +245,19 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
     return values;
   }
 
+  function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
+    const input: EventTarget = event.target;
+    if (!(input instanceof HTMLInputElement) || !input.value.trim()) return;
+    const name = input.name as VehicleFieldName;
+    const found = validateVehicleForm(readValues(new FormData(event.currentTarget)), {
+      original: v ? original : undefined,
+      electric,
+      today,
+      specKeys: specFields.map((spec) => spec.key),
+    })[name];
+    if (found) setErrors((current) => ({ ...current, [name]: found }));
+  }
+
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = readValues(new FormData(event.currentTarget));
@@ -330,14 +344,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
     });
   }
 
-  const hasSaved = (name: VehicleFieldName) => Boolean(v && original[name]);
-  const hasSavedSpec = (key: string) => Boolean(original.specs[key]);
-  const showSection = (section: VehicleFormSection) =>
-    vehicleFieldOrder.some((name) => vehicleFieldSections[name] === section && hasSaved(name)) ||
-    (section === "basics" && specFields.some((spec) => hasSavedSpec(spec.key)));
-
-  const field = (name: VehicleFieldName, props: Omit<FieldProps, "formId" | "name" | "error" | "defaultValue">) =>
-    vehicleFieldSections[name] !== "main" && !hasSaved(name) ? null : (
+  const field = (name: VehicleFieldName, props: Omit<FieldProps, "formId" | "name" | "error" | "defaultValue">) => (
     <Field
       formId={id}
       name={name}
@@ -360,6 +367,7 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
   return (
     <form
       ref={formRef}
+      onBlur={handleBlur}
       id={id}
       onSubmit={handleSubmit}
       onInput={(event) => {
@@ -414,7 +422,11 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
           attrs: registrationField.input,
           onBlur: (event) => {
             const input = event.currentTarget;
-            if (input.value.trim() && !validateRegistration(input.value)) input.value = formatRegistration(input.value);
+            if (!input.value.trim() || validateRegistration(input.value)) return;
+            input.value = formatRegistration(input.value);
+            const rto = input.form?.elements.namedItem("rto");
+            const code = rtoCodeFromPlate(input.value);
+            if (code && rto instanceof HTMLInputElement && !rto.value.trim()) rto.value = code;
           },
         })}
         <FormField id={fuelId} label="Fuel">
@@ -458,97 +470,85 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
       <section aria-label="More details" className="space-y-2">
         <h3 className="text-sm font-semibold">More details</h3>
         <Accordion type="multiple" value={openSections} onValueChange={setOpenSections} className="rounded-xl border bg-card px-4">
-          {showSection("basics") && (
-            <MoreSection value="basics" title="Vehicle" icon={Gauge} invalid={sectionInvalid("basics")}>
-              <div className={cn(grid, "pt-1")}>
-                {field("nickname", { label: "Nickname", optional: true, attrs: textAttrs("nickname", { placeholder: "Family car" }) })}
-                {field("variant", { label: "Variant", half: true, optional: true, attrs: textAttrs("variant", { placeholder: "SX(O) 1.5 Diesel AT" }) })}
-                {field("year", {
-                  label: "Model year",
-                  half: true,
-                  optional: true,
-                  mono: true,
-                  attrs: { type: "text", inputMode: "numeric", autoComplete: "off", maxLength: 4, placeholder: String(Number(today.slice(0, 4))) },
-                })}
-                {field("colour", { label: "Colour", half: true, optional: true, attrs: textAttrs("colour", { placeholder: "Abyss Black" }) })}
-                {specFields.filter((spec) => hasSavedSpec(spec.key)).map((spec) => (
-                  <Field
-                    key={`${type}-${fuel}-${spec.key}`}
-                    formId={id}
-                    name={`spec.${spec.key}`}
-                    label={spec.label}
-                    defaultValue={v?.specs[spec.key]}
-                    error={errors[`spec.${spec.key}`]}
-                    attrs={{ placeholder: spec.placeholder, autoComplete: "off", maxLength: 60 }}
-                    half={spec.half}
-                    optional
-                  />
-                ))}
-              </div>
-            </MoreSection>
-          )}
+          <MoreSection value="basics" title="Vehicle" icon={Gauge} invalid={sectionInvalid("basics")}>
+            <div className={cn(grid, "pt-1")}>
+              {field("nickname", { label: "Nickname", optional: true, attrs: textAttrs("nickname", { placeholder: "Family car" }) })}
+              {field("variant", { label: "Variant", half: true, optional: true, attrs: textAttrs("variant", { placeholder: "SX(O) 1.5 Diesel AT" }) })}
+              {field("year", {
+                label: "Model year",
+                half: true,
+                optional: true,
+                mono: true,
+                attrs: { type: "text", inputMode: "numeric", autoComplete: "off", maxLength: 4, placeholder: String(Number(today.slice(0, 4))) },
+              })}
+              {field("colour", { label: "Colour", half: true, optional: true, attrs: textAttrs("colour", { placeholder: "Abyss Black" }) })}
+              {specFields.map((spec) => (
+                <Field
+                  key={`${type}-${fuel}-${spec.key}`}
+                  formId={id}
+                  name={`spec.${spec.key}`}
+                  label={spec.label}
+                  defaultValue={v?.specs[spec.key]}
+                  error={errors[`spec.${spec.key}`]}
+                  attrs={{ placeholder: spec.placeholder, autoComplete: "off", maxLength: 60 }}
+                  half={spec.half}
+                  optional
+                />
+              ))}
+            </div>
+          </MoreSection>
 
-          {showSection("registration") && (
-            <MoreSection value="registration" title="Registration & ownership" icon={FileBadge} invalid={sectionInvalid("registration")}>
-              <div className={cn(grid, "pt-1")}>
-                {field("rto", { label: "Registering RTO", optional: true, attrs: textAttrs("rto", { placeholder: "RTO Thane (MH-04)" }) })}
-                {field("registeredOn", { label: "Registered on", type: "date", half: true, optional: true, max: today })}
-                {field("serial", { label: "Owner number", half: true, optional: true, attrs: textAttrs("serial", { placeholder: "1st owner" }) })}
-                {field("purchasedOn", { label: "Purchased on", type: "date", half: true, optional: true, max: today })}
-                {field("dealer", { label: "Dealer", half: true, optional: true, attrs: textAttrs("dealer", { placeholder: "Showroom, city" }) })}
-                {field("financer", { label: "Vehicle loan (hypothecation)", optional: true, attrs: textAttrs("financer", { placeholder: "Bank and loan status" }) })}
-              </div>
-            </MoreSection>
-          )}
+          <MoreSection value="registration" title="Registration & ownership" icon={FileBadge} invalid={sectionInvalid("registration")}>
+            <div className={cn(grid, "pt-1")}>
+              {field("rto", { label: "Registering RTO", optional: true, attrs: textAttrs("rto", { placeholder: "RTO Thane (MH-04)" }) })}
+              {field("registeredOn", { label: "Registered on", type: "date", half: true, optional: true, max: today })}
+              {field("serial", { label: "Owner number", half: true, optional: true, attrs: textAttrs("serial", { placeholder: "1st owner" }) })}
+              {field("purchasedOn", { label: "Purchased on", type: "date", half: true, optional: true, max: today })}
+              {field("dealer", { label: "Dealer", half: true, optional: true, attrs: textAttrs("dealer", { placeholder: "Showroom, city" }) })}
+              {field("financer", { label: "Vehicle loan (hypothecation)", optional: true, attrs: textAttrs("financer", { placeholder: "Bank and loan status" }) })}
+            </div>
+          </MoreSection>
 
-          {showSection("insurance") && (
-            <MoreSection value="insurance" title="Insurance" icon={ShieldCheck} invalid={sectionInvalid("insurance")}>
-              <div className={cn(grid, "pt-1")}>
-                {field("insuranceProvider", { label: "Insurer", half: true, optional: true, attrs: textAttrs("insuranceProvider", { placeholder: "ICICI Lombard" }) })}
-                {field("plan", { label: "Plan", optional: true, attrs: textAttrs("plan", { placeholder: "Comprehensive + zero dep" }) })}
-                {hasSaved("ncb") && (
-                <FormField id={ncbId} label="No-claim bonus" optional error={errors.ncb} hint="Discount earned for claim-free years" className="sm:col-span-2">
-                  {(control) => (
-                    <Select
-                      name="ncb"
-                      value={ncb || NO_NCB}
-                      onValueChange={(value) => {
-                        setNcb(value === NO_NCB ? "" : value);
-                        clearError("ncb");
-                      }}
-                    >
-                      <SelectTrigger {...control} className={cn(triggerClass, "font-mono tabular-nums")}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NO_NCB} className="font-sans">
-                          Not added
+          <MoreSection value="insurance" title="Insurance" icon={ShieldCheck} invalid={sectionInvalid("insurance")}>
+            <div className={cn(grid, "pt-1")}>
+              {field("insuranceProvider", { label: "Insurer", half: true, optional: true, attrs: textAttrs("insuranceProvider", { placeholder: "ICICI Lombard" }) })}
+              {field("plan", { label: "Plan", optional: true, attrs: textAttrs("plan", { placeholder: "Comprehensive + zero dep" }) })}
+              <FormField id={ncbId} label="No-claim bonus" optional error={errors.ncb} hint="Discount earned for claim-free years" className="sm:col-span-2">
+                {(control) => (
+                  <Select
+                    name="ncb"
+                    value={ncb || NO_NCB}
+                    onValueChange={(value) => {
+                      setNcb(value === NO_NCB ? "" : value);
+                      clearError("ncb");
+                    }}
+                  >
+                    <SelectTrigger {...control} className={cn(triggerClass, "font-mono tabular-nums")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NO_NCB} className="font-sans">
+                        Not added
+                      </SelectItem>
+                      {ncbOptions.map((slab) => (
+                        <SelectItem key={slab} value={slab} className="font-mono tabular-nums">
+                          {/^\d+$/.test(slab) ? formatNcb(slab) : slab}
                         </SelectItem>
-                        {ncbOptions.map((slab) => (
-                          <SelectItem key={slab} value={slab} className="font-mono tabular-nums">
-                            {/^\d+$/.test(slab) ? formatNcb(slab) : slab}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </FormField>
-              )}
-                {hasSaved("idv") && (
-                <FormField id={`${id}-idv`} label="Insured value (IDV)" optional error={errors.idv} hint="Printed on your policy">
-                  {(control) => <MoneyInput {...control} name="idv" value={idv} onValueChange={setIdv} placeholder="11,40,000" />}
-                </FormField>
-              )}
-                {hasSaved("premium") && (
-                <FormField id={`${id}-premium`} label="Premium" optional error={errors.premium} hint="Total paid for the year">
-                  {(control) => <MoneyInput {...control} name="premium" value={premium} onValueChange={setPremium} placeholder="24,860" />}
-                </FormField>
-              )}
-              </div>
-            </MoreSection>
-          )}
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </FormField>
+              <FormField id={`${id}-idv`} label="Insured value (IDV)" optional error={errors.idv} hint="Printed on your policy">
+                {(control) => <MoneyInput {...control} name="idv" value={idv} onValueChange={setIdv} placeholder="11,40,000" />}
+              </FormField>
+              <FormField id={`${id}-premium`} label="Premium" optional error={errors.premium} hint="Total paid for the year">
+                {(control) => <MoneyInput {...control} name="premium" value={premium} onValueChange={setPremium} placeholder="24,860" />}
+              </FormField>
+            </div>
+          </MoreSection>
 
-          {!electric && showSection("puc") && (
+          {!electric && (
             <MoreSection value="puc" title="PUC certificate" icon={ClipboardList} invalid={sectionInvalid("puc")}>
               <div className={cn(grid, "pt-1")}>
                 {field("pucNumber", {
@@ -563,26 +563,24 @@ export function VehicleForm({ id, vehicle: v, nextIndex = 0, onSave }: VehicleFo
             </MoreSection>
           )}
 
-          {showSection("service") && (
-            <MoreSection value="service" title="Service" icon={Wrench} invalid={sectionInvalid("service")}>
-              <div className={cn(grid, "pt-1")}>
-                {field("odometerKm", {
-                  label: "Odometer",
-                  mono: true,
-                  optional: true,
-                  hint: odometerField.hint,
-                  attrs: odometerField.input,
-                  onBlur: (event) => {
-                    const km = parseOdometer(event.currentTarget.value);
-                    if (km !== undefined) event.currentTarget.value = formatNumber(km);
-                  },
-                })}
-                {field("lastServiceOn", { label: "Last service", type: "date", half: true, optional: true, max: today })}
-                {field("nextServiceOn", { label: "Next service due", type: "date", half: true, optional: true })}
-                {field("workshop", { label: "Workshop", optional: true, attrs: textAttrs("workshop", { placeholder: "Service centre, area" }) })}
-              </div>
-            </MoreSection>
-          )}
+          <MoreSection value="service" title="Service" icon={Wrench} invalid={sectionInvalid("service")}>
+            <div className={cn(grid, "pt-1")}>
+              {field("odometerKm", {
+                label: "Odometer",
+                mono: true,
+                optional: true,
+                hint: odometerField.hint,
+                attrs: odometerField.input,
+                onBlur: (event) => {
+                  const km = parseOdometer(event.currentTarget.value);
+                  if (km !== undefined) event.currentTarget.value = formatNumber(km);
+                },
+              })}
+              {field("lastServiceOn", { label: "Last service", type: "date", half: true, optional: true, max: today })}
+              {field("nextServiceOn", { label: "Next service due", type: "date", half: true, optional: true })}
+              {field("workshop", { label: "Workshop", optional: true, attrs: textAttrs("workshop", { placeholder: "Service centre, area" }) })}
+            </div>
+          </MoreSection>
 
           <MoreSection value="custom" title="Custom fields" icon={ListPlus} invalid={sectionInvalid("custom")}>
             <CustomFieldsEditor

@@ -51,13 +51,20 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
 
   useEffect(() => {
     let live = true;
-    void biometricStatus().then((status) => {
-      if (!live || status !== "on") return;
+    const focusPassword = () => {
+      if (live) inputRef.current?.focus();
+    };
+    biometricStatus().then((status) => {
+      if (!live) return;
+      if (status !== "on") {
+        focusPassword();
+        return;
+      }
       setBiometric(true);
       if (autoPrompted.current) return;
       autoPrompted.current = true;
       void tryBiometric();
-    });
+    }, focusPassword);
     return () => {
       live = false;
     };
@@ -92,7 +99,7 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
       <section className="rounded-xl border bg-card p-5 shadow-card md:p-6" aria-labelledby="lock-title">
         <form onSubmit={handleSubmit} className="flex flex-col items-center text-center" noValidate>
           <BrandMark className="size-12 rounded-xl [&>svg]:size-6" />
-          <h1 id="lock-title" className="mt-4 text-lg font-semibold tracking-tight">
+          <h1 id="lock-title" className="mt-4 text-xl font-semibold tracking-tight">
             Vault is locked
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -124,7 +131,6 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
               name="master-password"
               placeholder="Master password"
               autoComplete="off"
-              autoFocus
               required
               value={password}
               readOnly={pending}

@@ -2,12 +2,6 @@ import type { LucideIcon } from "lucide-react";
 import type { Envelope } from "@/lib/crypto/types";
 import type { AttachmentMime } from "@/lib/files/sniff";
 
-export type SettingOption = {
-  value: string;
-  label: string;
-  icon?: LucideIcon;
-};
-
 export type SettingsSectionMeta = {
   id: string;
   label: string;

@@ -107,11 +107,11 @@ describe("VehicleForm", () => {
     expect(container.textContent).toContain("Needs a fix");
   });
 
-  it("asks a new vehicle only for the essentials", () => {
+  it("shows a new vehicle the essentials and keeps the rest in collapsed sections", () => {
     render(vi.fn());
-    const names = [...container.querySelectorAll<HTMLElement>("[id^='vf-']")].map((el) => el.id.slice(3));
-    for (const name of ["make", "model", "registrationNumber", "chassisNumber", "engineNumber", "owner", "registrationValidTill", "policyNumber", "insuranceValidTill", "pucValidTill"]) expect(names).toContain(name);
-    for (const name of ["nickname", "variant", "year", "rto", "dealer", "plan", "idv", "premium", "odometerKm", "workshop", "pucCentre"]) expect(names).not.toContain(name);
+    const section = (name: string) => input(name).closest("[data-slot='accordion-content']");
+    for (const name of ["make", "model", "registrationNumber", "chassisNumber", "engineNumber", "owner", "registrationValidTill", "policyNumber", "insuranceValidTill", "pucValidTill"]) expect(section(name)).toBeNull();
+    for (const name of ["nickname", "variant", "year", "rto", "dealer", "plan", "idv", "premium", "odometerKm", "workshop", "pucCentre"]) expect(section(name)?.getAttribute("data-state")).toBe("closed");
   });
 
   it("uses the right input attributes for codes, numbers and money", () => {

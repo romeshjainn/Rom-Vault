@@ -15,7 +15,7 @@ export function DashboardSection({ title, description, count, action, className,
     <section aria-labelledby={id} className={cn("space-y-3", className)} {...props}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 id={id} className="shrink-0 text-base leading-tight font-bold tracking-tight">
+          <h2 id={id} className="shrink-0 text-base leading-tight font-semibold tracking-tight">
             {title}
           </h2>
           {count !== undefined && (

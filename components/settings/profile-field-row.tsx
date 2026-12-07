@@ -82,7 +82,7 @@ export function ProfileFieldRow({
             {icon}
           </span>
           {label}
-          {optional && <span className="font-normal text-muted-foreground/70"> · optional</span>}
+          {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
         </label>
         {type === "date" ? (
           <DatePicker

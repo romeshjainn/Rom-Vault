@@ -31,6 +31,7 @@ type NoteFormProps = {
 };
 
 export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSubmit, attempt, status }: NoteFormProps) {
+  const [typedAt, setTypedAt] = useState<number | null>(null);
   const [tagInput, setTagInput] = useState("");
   const [tagError, setTagError] = useState<string | null>(null);
   const ids = {
@@ -118,13 +119,17 @@ export function NoteForm({ draft, errors, allTags, allCategories, onChange, onSu
 
       {isLink && (
         <div className="space-y-2">
-          <FormField id={ids.url} label="Link" required hint="Paste a web address" error={errors.url}>
+          <FormField id={ids.url} label="Link" required hint="Paste a web address" error={typedAt === attempt ? undefined : errors.url}>
             {(control) => (
               <Input
                 {...control}
                 {...urlField.input}
                 value={draft.url}
-                onChange={(event) => onChange({ url: event.target.value })}
+                onChange={(event) => {
+                  setTypedAt(attempt);
+                  onChange({ url: event.target.value });
+                }}
+                onBlur={() => setTypedAt(null)}
                 className={cn(inputClass, "font-mono")}
               />
             )}

@@ -9,6 +9,7 @@ import { CREDIT_LIMIT_MAX } from "@/lib/credit-cards";
 import { newId, nowIso } from "@/lib/format";
 import { CASH_ID, HOLDING_NAME_MAX, addKinds, type AddKind, type MoneySource } from "@/lib/money";
 import { moneyToInput, parseMoney, validateLength, validateMoney } from "@/lib/validation";
+import { useVault } from "@/lib/vault-store";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -37,6 +38,7 @@ const FORM_ID = "money-form";
 
 function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "holding" | "kinds" | "onSave">) {
   const [kind, setKind] = useState<AddKind>(holding?.kind ?? kinds[0]);
+  const ownerName = useVault().profile.name;
   const [bank, setBank] = useState<BankId | undefined>();
   const [draft, setDraft] = useState({
     bankName: "",
@@ -67,7 +69,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
         needsBank && bank === "other"
           ? validateLength(draft.bankName, BANK_TEXT_LIMITS.bankName, { required: true, label: "the bank's name" })
           : null,
-      name: isCash ? null : validateLength(draft.name, nameMax, { required: !isBank, label: "a name" }),
+      name: isCash ? null : validateLength(draft.name, nameMax, { required: !needsBank, label: "a name" }),
       amount: validateMoney(draft.amount, { required: true, max: isCard ? CREDIT_LIMIT_MAX : undefined }),
       limit: isCard ? validateMoney(draft.limit, { max: CREDIT_LIMIT_MAX }) : null,
       invested: isInvestment ? validateMoney(draft.invested) : null,
@@ -102,7 +104,7 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
           bankName,
           nickname: name,
           type: "Savings",
-          holder: "",
+          holder: ownerName,
           accountNumber: "",
           ifsc: "",
           branch: "",
@@ -116,10 +118,10 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
         type: "card",
         card: {
           id: newId("cc"),
-          nickname: name,
+          nickname: name || `${bankName} credit card`,
           bank,
           bankName,
-          holder: "",
+          holder: ownerName,
           number: "",
           expiry: "",
           cvv: "",
@@ -227,8 +229,8 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
         <FormField
           id="money-name"
           label={isBank ? "Nickname" : isCard ? "Card name" : "Name"}
-          required={!isBank}
-          optional={isBank}
+          required={!needsBank}
+          optional={needsBank}
           error={errors.name}
         >
           {(control) => (
@@ -278,7 +280,7 @@ export function MoneyItemForm({ open, onOpenChange, holding, kinds, onSave }: Mo
       onOpenChange={onOpenChange}
       title={`${holding ? "Edit" : "Add"} ${only ? addKinds[only].label.toLowerCase() : "money"}`}
       formId={FORM_ID}
-      submitLabel="Save"
+      submitLabel={holding ? "Save changes" : `Add ${only ? addKinds[only].label.toLowerCase() : "money"}`}
     >
       <MoneyItemFields holding={holding} kinds={kinds} onSave={onSave} />
     </FormOverlay>

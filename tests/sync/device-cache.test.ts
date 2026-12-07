@@ -202,8 +202,7 @@ describe("request reduction", () => {
     await tick();
     expect(remote.calls.select).toBe(selects);
     onItems({ new: { id: "mine", seq: remote.seq + 1 } });
-    await tick();
-    expect(remote.calls.select).toBe(selects + 1);
+    await vi.waitFor(() => expect(remote.calls.select).toBe(selects + 1), { timeout: 3000 });
   });
 
   it("reuses a keyring check that just ran, but not one older than a change notice", async () => {

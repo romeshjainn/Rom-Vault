@@ -172,7 +172,7 @@ export function BillForm({ open, onOpenChange, ...fields }: BillFormProps) {
       title={fields.statement ? "Edit bill" : "Add bill"}
       description={fields.card.nickname}
       formId={FORM_ID}
-      submitLabel="Save bill"
+      submitLabel={fields.statement ? "Save changes" : "Add bill"}
     >
       <BillFormFields {...fields} />
     </FormOverlay>

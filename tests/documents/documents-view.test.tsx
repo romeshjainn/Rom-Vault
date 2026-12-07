@@ -394,7 +394,7 @@ describe("DocumentsView", () => {
     expect(toastMock.success).toHaveBeenCalledWith("Semester 1 added", expect.anything());
 
     expect([input("title").value, input("number").value, input("set").value]).toEqual(["Semester 2", "", "B.Tech"]);
-    await click(byText(document, "button", "Save document"));
+    await click(byText(document, "button", "Add document"));
     await waitFor(() => !document.querySelector('[role="dialog"][data-state="open"]'));
 
     await expandAll();

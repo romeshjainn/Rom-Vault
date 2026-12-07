@@ -6,6 +6,7 @@ import {
   formatContactValue,
   normalizeContact,
   validateContact,
+  suggestedContactLabel,
   validateContactLabel,
 } from "@/components/contacts/contact-kinds";
 import { contact, credential } from "../relations/fixtures";
@@ -87,8 +88,15 @@ describe("contact kinds", () => {
     expect(validateContact("phone", "5876543210")).toMatch(/start with 6, 7, 8 or 9/);
     expect(validateContact("phone", "+91 98765 43210")).toBeUndefined();
     expect(validateContact("phone", "+44 20 7946 0958")).toBeUndefined();
-    expect(validateContactLabel(" ")).toMatch(/label/);
+    expect(validateContactLabel(" ")).toBeUndefined();
     expect(validateContactLabel("x".repeat(41))).toMatch(/40/);
+  });
+
+  it("suggests a label when none is typed", () => {
+    expect(suggestedContactLabel("email", "Asha@Gmail.com")).toBe("Personal");
+    expect(suggestedContactLabel("email", "asha@acme.co.in")).toBe("Acme");
+    expect(suggestedContactLabel("email", "")).toBe("Personal");
+    expect(suggestedContactLabel("phone", "98765 43210")).toBe("Mobile");
   });
 
   it("formats values for storage and keeps leading zeros meaningful", () => {

@@ -14,8 +14,8 @@ import { useRelationIndex } from "@/components/relations/use-relations";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/common/empty-state";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
-import { SegmentedControl } from "@/components/contacts/segmented-control";
+import { toastWithUndo } from "@/components/common/undo-toast";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { ContactGroup } from "@/components/contacts/contact-group";
 import { ContactRow } from "@/components/contacts/contact-row";
 import { ContactDetail } from "@/components/contacts/contact-detail";
@@ -41,8 +41,6 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<Contact | undefined>();
   const [defaultKind, setDefaultKind] = useState<ContactKind>("email");
-  const [deleting, setDeleting] = useState<Contact | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [prevLink, setPrevLink] = useState({ initialId, startAdding });
   const [pendingId, setPendingId] = useState(linked ? undefined : initialId);
 
@@ -149,31 +147,18 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
 
   function requestDelete(contact: Contact) {
     setDetailOpen(false);
-    setDeleting(contact);
-    setDeleteOpen(true);
+    const uses = usage.get(contact.id) ?? [];
+    const links = relatedOf(relationIndex, { collection: "contacts", id: contact.id }).filter((r) => r.linked && r.reasons.length === 0).length;
+    const description = [
+      uses.length > 0 && `Removed from ${uses.map((use) => use.label).join(", ")}`,
+      links > 0 && `${plural(links, "linked item")} unlinked`,
+      contact.primary && `No primary ${contactKinds[contact.kind].short} until you pick another`,
+    ]
+      .filter(Boolean)
+      .join(". ");
+    const undo = actions.remove("contacts", contact.id);
+    toastWithUndo(`${contactKinds[contact.kind].label} deleted`, undo, description || undefined);
   }
-
-  function confirmDelete() {
-    if (!deleting) return;
-    const undo = actions.remove("contacts", deleting.id);
-    setDeleteOpen(false);
-    toast.success(`${contactKinds[deleting.kind].label} deleted`, { action: { label: "Undo", onClick: undo } });
-  }
-
-  const deletingUsage = deleting ? (usage.get(deleting.id) ?? []) : [];
-  const deletingLinks = deleting
-    ? relatedOf(relationIndex, { collection: "contacts", id: deleting.id }).filter((r) => r.linked && r.reasons.length === 0).length
-    : 0;
-  const deleteDescription = deleting
-    ? [
-        deletingUsage.length > 0 &&
-          `${deletingUsage.map((use) => use.label).join(", ")} ${deletingUsage.length === 1 ? "uses" : "use"} it. ${deletingUsage.length === 1 ? "That item stays" : "Those items stay"} in your vault without it.`,
-        deletingLinks > 0 && `${plural(deletingLinks, "linked item")} will be unlinked.`,
-        deleting.primary && `You won't have a primary ${contactKinds[deleting.kind].short} until you pick another.`,
-      ]
-        .filter(Boolean)
-        .join(" ") || "It isn't used anywhere else in your vault."
-    : "";
 
   const overlays = (
     <>
@@ -194,14 +179,6 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
         contacts={contacts}
         defaultKind={defaultKind}
         onSubmit={submit}
-      />
-      <ConfirmDeleteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={deleting ? `Delete ${deleting.value}?` : "Delete"}
-        description={deleteDescription}
-        confirmLabel={deleting ? `Delete ${contactKinds[deleting.kind].short}` : "Delete"}
-        onConfirm={confirmDelete}
       />
     </>
   );
@@ -233,7 +210,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
       <div className="space-y-4">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Emails & mobile numbers</h2>
+            <h2 className="text-base font-semibold tracking-tight md:text-lg">Emails & mobile numbers</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {plural(counts.email, "email")} · {plural(counts.phone, "mobile number")}
             </p>

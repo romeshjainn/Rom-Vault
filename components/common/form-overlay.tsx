@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { LoaderCircle } from "lucide-react";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,6 +13,7 @@ export const DISCARD_DESCRIPTION = "What you've entered here hasn't been saved y
 const TEXT_INPUTS = ["text", "email", "tel", "url", "password", "number"];
 
 const UnsavedReporter = createContext<((message: string | null) => void) | null>(null);
+const BusyReporter = createContext<((label: string | null) => void) | null>(null);
 
 export function useChangedSinceMount(values: unknown) {
   const snapshot = JSON.stringify(values);
@@ -33,6 +35,14 @@ export function useReportUnsaved(dirty: boolean, description = DISCARD_DESCRIPTI
   useEffect(() => () => report?.(null), [report]);
 }
 
+export function useReportBusy(label: string | null) {
+  const report = useContext(BusyReporter);
+  useEffect(() => {
+    report?.(label);
+  }, [report, label]);
+  useEffect(() => () => report?.(null), [report]);
+}
+
 type FormOverlayProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -49,6 +59,7 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
   const isDesktop = useIsDesktop();
   const [reported, setReported] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
   const discardMessage = reported ?? (dirty ? DISCARD_DESCRIPTION : null);
   const guarded = open && discardMessage !== null;
 
@@ -95,7 +106,20 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
     next.focus();
   }
 
-  const body = <UnsavedReporter.Provider value={setReported}>{children}</UnsavedReporter.Provider>;
+  const body = (
+    <UnsavedReporter.Provider value={setReported}>
+      <BusyReporter.Provider value={setBusyLabel}>{children}</BusyReporter.Provider>
+    </UnsavedReporter.Provider>
+  );
+
+  const submitContent = busyLabel ? (
+    <>
+      <LoaderCircle className="motion-safe:animate-spin" aria-hidden />
+      {busyLabel}
+    </>
+  ) : (
+    submitLabel
+  );
 
   const confirm = (
     <ConfirmDeleteDialog
@@ -126,8 +150,8 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
               <Button variant="ghost" onClick={requestClose}>
                 {cancelLabel}
               </Button>
-              <Button type="submit" form={formId} disabled={!open}>
-                {submitLabel}
+              <Button type="submit" form={formId} disabled={!open || busyLabel !== null}>
+                {submitContent}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -150,8 +174,8 @@ export function FormOverlay({ open, onOpenChange, title, description, formId, su
             <Button variant="outline" className="h-11 flex-1" onClick={requestClose}>
               {cancelLabel}
             </Button>
-            <Button type="submit" form={formId} disabled={!open} className="h-11 flex-1">
-              {submitLabel}
+            <Button type="submit" form={formId} disabled={!open || busyLabel !== null} className="h-11 flex-1">
+              {submitContent}
             </Button>
           </DrawerFooter>
         </DrawerContent>

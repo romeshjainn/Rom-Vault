@@ -101,7 +101,7 @@ describe("dashboard bills", () => {
     expect(section.querySelector("a")?.getAttribute("aria-label")).toContain("3 days left");
     expect(section.textContent).toContain("₹1,200");
     expect(section.textContent).not.toContain("₹5,000");
-    expect(container.textContent).toContain("Overview");
+    expect(container.textContent).toContain("After card dues");
 
     await click("Mark Rewards as paid");
     expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ id: "b1", paidOn: "2026-12-22" }] });
@@ -118,13 +118,13 @@ describe("dashboard bills", () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     const [amount, statementDate, dueDate] = [...dialog.querySelectorAll("input")];
     expect([statementDate.value, dueDate.value]).toEqual(["05-12-2026", "25-12-2026"]);
-    await click("Save bill");
+    await click("Add bill");
     expect(amount.getAttribute("aria-invalid")).toBe("true");
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(amount, "2400");
       amount.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await click("Save bill");
+    await click("Add bill");
     expect(saved()).toMatchObject({ outstanding: 5000, statements: [{ statementDate: "2026-12-05", dueDate: "2026-12-25", amount: 2400 }] });
   });
 

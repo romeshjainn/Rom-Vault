@@ -253,8 +253,8 @@ export function offlinePageHtml(pathname: string): string {
   return (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
-    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc">' +
-    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0d12">' +
+    '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7f8">' +
+    '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0d0e11">' +
     '<meta name="robots" content="noindex"><title>Offline · Vault</title><style>' +
     ":root{color-scheme:light dark;--bg:oklch(0.982 0.004 255);--fg:oklch(0.19 0.02 262);--card:oklch(1 0 0);" +
     "--muted:oklch(0.5 0.016 260);--border:oklch(0.918 0.007 258);--primary:oklch(0.47 0.18 277);--primary-fg:oklch(0.985 0.004 250)}" +

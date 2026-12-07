@@ -68,7 +68,7 @@ export function DocumentCategories({ filter, counts, onFilterChange, className }
                 >
                   <Icon aria-hidden className={cn("size-4 shrink-0", !active && entry.tint, active && "lg:text-foreground")} />
                   <span className="lg:flex-1 lg:text-left">{entry.label}</span>
-                  <span className={cn("text-xs tabular-nums", active ? "opacity-70 lg:opacity-100 lg:text-muted-foreground" : "text-muted-foreground/80")}>
+                  <span className={cn("text-xs tabular-nums", active ? "opacity-70 lg:opacity-100 lg:text-muted-foreground" : "text-muted-foreground")}>
                     {counts[entry.id]}
                   </span>
                 </button>

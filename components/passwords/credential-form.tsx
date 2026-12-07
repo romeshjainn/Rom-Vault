@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
+import { SlidersHorizontal, AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Contact, Credential, CredentialCategory, CustomField } from "@/lib/types";
@@ -27,7 +27,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Accordion } from "@/components/ui/accordion";
+import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, triggerClass } from "@/components/common/form-field";
 import { SecretInput } from "@/components/common/secret-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
@@ -326,10 +327,9 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         </div>
       )}
 
-      <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border px-4">
-        <AccordionItem value="more">
-          <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">More details</AccordionTrigger>
-          <AccordionContent className="space-y-4 pt-1 pb-4">
+      <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal}>
+          <div className="space-y-4 pt-1">
             <FormField id="credential-category" label="Category">
               <Select value={category} onValueChange={(value) => {
                   setCategory(value as CredentialCategory);
@@ -428,8 +428,8 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
                 </p>
               )}
             </div>
-          </AccordionContent>
-        </AccordionItem>
+          </div>
+        </DetailAccordionSection>
       </Accordion>
     </form>
   );

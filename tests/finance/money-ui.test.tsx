@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
+import { resetShownAmounts } from "@/lib/show-amounts";
 import type { BankAccount, CreditCard } from "@/lib/types";
 import { account, creditCard } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID, type FakeEngine } from "../store/fake-engine";
@@ -62,6 +63,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   document.body.innerHTML = "";
+  resetShownAmounts();
 });
 
 function Probe({ onVault }: { onVault: (value: ReturnType<typeof useVault>) => void }) {
@@ -135,7 +137,7 @@ const press = (el: HTMLElement) =>
 
 async function choose(triggerId: string, option: string) {
   await press(document.getElementById(triggerId)!);
-  const item = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.trim() === option);
+  const item = [...document.querySelectorAll<HTMLElement>("[role=option]")].find((el) => el.textContent?.trim() === option || el.textContent?.trim().startsWith(`${option}₹`));
   if (!item) throw new Error(`No option "${option}"`);
   await press(item);
 }
@@ -167,7 +169,7 @@ describe("total money overview", () => {
 
     await press(button("Actions for Infosys"));
     await click(button("Delete"));
-    await click(button("Delete", document.querySelector("[role=alertdialog]")!));
+    expect(document.querySelector("[role=alertdialog]")).toBeNull();
     expect(total()).toContain("₹1,000");
 
     const undo = toast.success.mock.lastCall![1].action.onClick as () => void;
@@ -335,7 +337,7 @@ describe("quick update", () => {
     await choose("move-to", "Cash");
     await type("move-amount", "1000.01");
     await submit("move-money-form");
-    expect(document.getElementById("move-amount-error")?.textContent).toContain("doesn't have that much");
+    expect(document.getElementById("move-amount-error")?.textContent).toMatch(/has only ₹1,000/);
     await type("move-amount", "250.25");
     await submit("move-money-form");
     expect(vault().bankAccounts[0].balance).toBe(749.75);

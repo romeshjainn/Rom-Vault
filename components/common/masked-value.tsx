@@ -23,21 +23,24 @@ type MaskedValueProps = {
   value: string;
   label: string;
   sensitive?: boolean;
+  requireReveal?: boolean;
+  mask?: (value: string) => string;
 } & VariantProps<typeof valueVariants> &
   React.ComponentProps<"div">;
 
-export function MaskedValue({ value, label, sensitive = true, size, className, ...props }: MaskedValueProps) {
+export function MaskedValue({ value, label, sensitive = true, requireReveal = false, mask = maskNumber, size, className, ...props }: MaskedValueProps) {
   const { preferences } = useVault();
   const [revealed, setRevealed] = useState(false);
   const { copied, copy } = useCopy();
-  const masked = sensitive && preferences.maskByDefault && !revealed;
+  const hideable = sensitive && (requireReveal || preferences.maskByDefault);
+  const masked = hideable && !revealed;
 
   return (
     <div className={cn("flex min-w-0 items-center gap-1", className)} {...props}>
       <span key={String(masked)} className={cn(valueVariants({ size }), "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200")}>
-        {masked ? maskNumber(value) : value}
+        {masked ? mask(value) : value}
       </span>
-      {sensitive && preferences.maskByDefault && (
+      {hideable && (
         <Button
           type="button"
           variant="ghost"

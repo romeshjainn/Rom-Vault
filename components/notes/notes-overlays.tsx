@@ -1,13 +1,10 @@
 "use client";
 
 import type { NoteItem } from "@/lib/types";
-import { noteTypes } from "@/lib/notes";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
 import { NoteDetail } from "@/components/notes/note-detail";
 import { NoteEditor } from "@/components/notes/note-editor";
 
 export type FormState = { open: boolean; key: number; editingId?: string; seed?: Partial<NoteItem> };
-export type DeleteState = { open: boolean; note: NoteItem | null };
 
 type NotesOverlaysProps = {
   detail: NoteItem | null;
@@ -28,9 +25,6 @@ type NotesOverlaysProps = {
   onFormOpenChange: (open: boolean) => void;
   onCreate: (note: NoteItem) => void;
   onUpdate: (note: NoteItem) => void;
-  deleting: DeleteState;
-  onDeleteOpenChange: (open: boolean) => void;
-  onConfirmDelete: () => void;
 };
 
 export function NotesOverlays({
@@ -52,12 +46,7 @@ export function NotesOverlays({
   onFormOpenChange,
   onCreate,
   onUpdate,
-  deleting,
-  onDeleteOpenChange,
-  onConfirmDelete,
 }: NotesOverlaysProps) {
-  const label = deleting.note ? noteTypes[deleting.note.type].label.toLowerCase() : "note";
-
   return (
     <>
       <NoteDetail
@@ -84,13 +73,6 @@ export function NotesOverlays({
         allCategories={allCategories}
         onCreate={onCreate}
         onUpdate={onUpdate}
-      />
-      <ConfirmDeleteDialog
-        open={deleting.open}
-        onOpenChange={onDeleteOpenChange}
-        title={`Delete “${deleting.note?.title ?? ""}”?`}
-        description={`This ${label}, its tags and its links to other items will be removed from your vault. You can undo right after.`}
-        onConfirm={onConfirmDelete}
       />
     </>
   );

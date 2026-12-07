@@ -23,6 +23,7 @@ import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
 import { hasLink } from "@/lib/relations";
 import { byId, isShareLive } from "@/lib/selectors";
+import { vehiclePapers } from "@/lib/vehicles";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
@@ -39,6 +40,7 @@ import { storedFileRef } from "@/components/files/attachment-ref";
 import { useDownloadFiles } from "@/components/files/use-download-files";
 import { ShareDocumentSheet } from "@/components/documents/share-document-sheet";
 import { SelectionBar } from "@/components/documents/selection-bar";
+import { VehiclePapers } from "@/components/documents/vehicle-papers";
 
 type DocumentsViewProps = {
   initialId?: string;
@@ -87,7 +89,7 @@ function panelFor(initialId: string | undefined, startAdding: boolean | undefine
 }
 
 export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
-  const { documents, shares, profile, actions } = useVault();
+  const { documents, vehicles, shares, profile, actions } = useVault();
   const router = useRouter();
   const downloadFiles = useDownloadFiles();
   const [query, setQuery] = useState("");
@@ -150,6 +152,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     return sortDocuments(matched, sort);
   }, [documents, query, filter, activeTag, sort]);
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
+
+  const papers = filter === "all" && activeTag === ALL_TAGS && !selecting ? vehiclePapers(vehicles, query) : [];
 
   const visiblePicked = picked.filter((id) => visible.some((doc) => doc.id === id));
 
@@ -406,7 +410,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
                 )}
               </div>
 
-              {visible.length === 0 ? (
+              {visible.length === 0 && query.trim() && papers.length > 0 ? null : visible.length === 0 ? (
                 query.trim() || activeTag !== ALL_TAGS || !emptyFilterCopy[filter] ? (
                   <EmptyState
                     icon={SearchX}
@@ -437,6 +441,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
             </section>
           </>
         )}
+
+        <VehiclePapers papers={papers} />
 
         {selecting && (
           <SelectionBar
@@ -473,7 +479,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         title={editing && subject ? `Edit ${subject.title}` : "Add document"}
         description={editing ? undefined : "Add a photo or file, then choose the type."}
         formId={FORM_ID}
-        submitLabel={editing ? "Save changes" : "Save document"}
+        submitLabel={editing ? "Save changes" : "Add document"}
       >
         <DocumentForm
           key={form.key}

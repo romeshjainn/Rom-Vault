@@ -12,7 +12,7 @@ import { FormField, inputClass } from "@/components/common/form-field";
 import { FormOverlay, useChangedSinceMount } from "@/components/common/form-overlay";
 import { Accordion } from "@/components/ui/accordion";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
-import { SegmentedControl } from "@/components/contacts/segmented-control";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import {
   CONTACT_LABEL_MAX,
   CONTACT_NOTE_MAX,
@@ -20,6 +20,7 @@ import {
   formatContactValue,
   normalizeContact,
   validateContact,
+  suggestedContactLabel,
   validateContactLabel,
   validateContactNote,
 } from "@/components/contacts/contact-kinds";
@@ -42,6 +43,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
   const [primaryChoice, setPrimaryChoice] = useState<boolean | undefined>(contact ? Boolean(contact.primary) : undefined);
   const [note, setNote] = useState(contact?.note ?? "");
   const [submitted, setSubmitted] = useState(false);
+  const [valueLeft, setValueLeft] = useState(false);
   const [sections, setSections] = useState<string[]>(contact?.note ? ["more"] : []);
   const dirty = useChangedSinceMount({ kind, value, label, primaryChoice, note });
 
@@ -49,7 +51,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
   const firstOfKind = !contacts.some((c) => c.kind === kind && c.id !== contact?.id);
   const primary = primaryChoice ?? firstOfKind;
   const errors = {
-    value: submitted ? validateContact(kind, value) : undefined,
+    value: submitted || valueLeft ? validateContact(kind, value) : undefined,
     label: submitted ? validateContactLabel(label) : undefined,
     note: submitted ? validateContactNote(note) : undefined,
   };
@@ -77,7 +79,7 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
       id: contact?.id ?? newId("ct"),
       kind,
       value: formatContactValue(kind, value),
-      label: label.trim(),
+      label: label.trim() || suggestedContactLabel(kind, value),
       primary: primary || undefined,
       note: note.trim() || undefined,
       addedOn: contact?.addedOn ?? todayIso(),
@@ -124,8 +126,12 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
               {...meta.field.input}
               {...control}
               value={value}
-              onChange={(event) => setValue(event.target.value)}
+              onChange={(event) => {
+                setValue(event.target.value);
+                setValueLeft(false);
+              }}
               onBlur={() => {
+                setValueLeft(Boolean(value.trim()));
                 if (!validateContact(kind, value)) setValue(formatContactValue(kind, value));
               }}
               className={cn(inputClass, "font-mono tabular-nums")}
@@ -139,11 +145,11 @@ export function ContactForm({ open, onOpenChange, contact, contacts, defaultKind
           </p>
         )}
 
-        <FormField id="contact-label" label="Label" required hint="How you'll recognise it, like Personal, Work or Jio" error={errors.label}>
+        <FormField id="contact-label" label="Label" optional hint="How you'll recognise it, like Personal, Work or Jio" error={errors.label}>
           {(control) => (
             <Input
               {...control}
-              placeholder={kind === "email" ? "Personal" : "Personal · Jio"}
+              placeholder={suggestedContactLabel(kind, value)}
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               maxLength={CONTACT_LABEL_MAX}

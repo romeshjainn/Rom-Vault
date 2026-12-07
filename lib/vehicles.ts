@@ -175,6 +175,28 @@ export function formatKm(km: number) {
   return `${formatNumber(km)} km`;
 }
 
+export function rtoCodeFromPlate(plate: string) {
+  const match = /^([A-Z]{2})(\d{2}|\d(?=[A-Z]))/.exec(plate.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+  return match ? `${match[1]}-${match[2].padStart(2, "0")}` : undefined;
+}
+
+export type VehiclePaper = { paper: VehicleDocument; vehicleId: string; vehicle: string };
+
+export function vehiclePapers(vehicles: Vehicle[], query: string): VehiclePaper[] {
+  const needle = query.trim().toLowerCase();
+  return vehicles.flatMap((vehicle) =>
+    (vehicle.documents ?? [])
+      .filter(
+        (paper) =>
+          !needle ||
+          [paper.title, documentKinds[paper.kind].label, vehicleName(vehicle), vehicle.registrationNumber].some((text) =>
+            text?.toLowerCase().includes(needle)
+          )
+      )
+      .map((paper) => ({ paper, vehicleId: vehicle.id, vehicle: vehicleName(vehicle) }))
+  );
+}
+
 export function urgentRenewal(renewals: Renewal[]) {
   return renewals.filter((renewal) => renewal.date && needsAttention(renewal)).sort((a, b) => a.date!.localeCompare(b.date!))[0];
 }
@@ -465,19 +487,4 @@ const kindPatterns: [VehicleDocumentKind, RegExp][] = [
 export function guessDocumentKind(fileName: string): VehicleDocumentKind {
   const name = fileName.replace(/\.[^.]+$/, "").replace(/[_\-.]+/g, " ");
   return kindPatterns.find(([, pattern]) => pattern.test(name))?.[0] ?? "other";
-}
-
-export function deleteVehicleDescription(vehicle: Pick<Vehicle, "documents">, linkedCount: number) {
-  const files = vehicle.documents.length;
-  return [
-    files > 0
-      ? `Its details and ${plural(files, "attached file")} will be deleted from your vault.`
-      : "Its details will be deleted from your vault.",
-    linkedCount > 0
-      ? `${plural(linkedCount, "linked item")} will stay in your vault, only the ${linkedCount === 1 ? "link is" : "links are"} removed.`
-      : "",
-    "You can undo right after deleting.",
-  ]
-    .filter(Boolean)
-    .join(" ");
 }

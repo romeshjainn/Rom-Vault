@@ -54,7 +54,7 @@ export default function GlobalError({ error, retry }: GlobalErrorProps) {
           <span className="flex size-12 items-center justify-center rounded-xl border bg-subtle text-muted-foreground">
             <TriangleAlert className="size-6" aria-hidden />
           </span>
-          <h1 className="mt-4 text-base font-semibold tracking-tight">Vault hit an unexpected error</h1>
+          <h1 className="mt-4 text-xl font-semibold tracking-tight">Vault hit an unexpected error</h1>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">
             Your encrypted data is unaffected. Try again, or reload the page.
           </p>

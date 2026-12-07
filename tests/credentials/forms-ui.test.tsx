@@ -222,20 +222,25 @@ describe("ContactForm", () => {
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ kind: "phone", value: "+91 98765 43210", label: "Personal", primary: true });
   });
 
-  it("uses email attributes, lowercases, requires a label and defaults primary off when one exists", async () => {
+  it("uses email attributes, lowercases, suggests a label and defaults primary off when one exists", async () => {
     const existing = contact("c1", { value: "work@example.com", primary: true, label: "Work" });
     const onSubmit = await renderContactForm({ contacts: [existing] });
     const input = el("#contact-value");
     expect(input.type).toBe("email");
     expect(input.inputMode).toBe("email");
     await type(input, " Me@Example.COM ");
+    expect(el("#contact-label").placeholder).toBe("Example");
     await submit("contact-form");
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(el("#contact-label"));
-    await type(el("#contact-label"), "Personal");
-    await submit("contact-form");
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ value: "me@example.com", label: "Personal" });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ value: "me@example.com", label: "Example" });
     expect(onSubmit.mock.calls[0][0].primary).toBeUndefined();
+  });
+
+  it("keeps a typed label", async () => {
+    const onSubmit = await renderContactForm({ contacts: [] });
+    await type(el("#contact-value"), "asha@gmail.com");
+    await type(el("#contact-label"), "Old school");
+    await submit("contact-form");
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ label: "Old school" });
   });
 
   it("warns about duplicates across formats", async () => {

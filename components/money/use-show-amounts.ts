@@ -1,17 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useSyncExternalStore } from "react";
+import { getShownAmountsOverride, setShownAmounts, shownAmounts, subscribeShownAmounts } from "@/lib/show-amounts";
 import { useVault } from "@/lib/vault-store";
+
+const noOverride = () => null;
 
 export function useShowAmounts() {
   const masked = useVault().preferences.maskByDefault;
-  const [show, setShow] = useState(!masked);
-  const [prevMasked, setPrevMasked] = useState(masked);
-
-  if (masked !== prevMasked) {
-    setPrevMasked(masked);
-    setShow(!masked);
-  }
-
-  return [show, () => setShow((value) => !value)] as const;
+  const current = useSyncExternalStore(subscribeShownAmounts, getShownAmountsOverride, noOverride);
+  const show = shownAmounts(masked, current);
+  return [show, () => setShownAmounts(masked, !show)] as const;
 }

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { FileText } from "lucide-react";
 import type { Reminder } from "@/lib/types";
+import type { ExpiringItem } from "@/lib/selectors";
 import { diffNotifications, type PendingNotification } from "@/lib/reminders/diff";
 import {
   applyReminderDraft,
+  expiringInFilter,
   groupReminders,
   MAX_SCHEDULED_REMINDERS,
   matchesReminder,
@@ -147,5 +150,32 @@ describe("notifications", () => {
     const { planned } = planReminderNotifications([...many].reverse(), now);
     expect(planned).toHaveLength(MAX_SCHEDULED_REMINDERS);
     expect(planned[0].group.startsWith("r0:")).toBe(true);
+  });
+});
+
+describe("expiring items in Bills & dates", () => {
+  const item = (id: string, title: string, tone: ExpiringItem["status"]["tone"]): ExpiringItem => ({
+    id,
+    title,
+    subtitle: "Document",
+    date: "2026-12-10",
+    status: { tone, days: tone === "expired" ? -2 : 9, label: tone },
+    href: `/documents?id=${id}`,
+    icon: FileText,
+  });
+  const items = [item("passport", "Passport", "upcoming"), item("puc", "Car PUC", "expired")];
+
+  it("shows them with all and due-soon filters, only expired ones under overdue, none for bills or birthdays", () => {
+    expect(expiringInFilter(items, "all", "").map((entry) => entry.id)).toEqual(["passport", "puc"]);
+    expect(expiringInFilter(items, "soon", "")).toHaveLength(2);
+    expect(expiringInFilter(items, "overdue", "").map((entry) => entry.id)).toEqual(["puc"]);
+    expect(expiringInFilter(items, "bills", "")).toEqual([]);
+    expect(expiringInFilter(items, "birthdays", "")).toEqual([]);
+  });
+
+  it("matches the search on title and subtitle", () => {
+    expect(expiringInFilter(items, "all", "  pass ").map((entry) => entry.id)).toEqual(["passport"]);
+    expect(expiringInFilter(items, "all", "document")).toHaveLength(2);
+    expect(expiringInFilter(items, "all", "insurance")).toEqual([]);
   });
 });

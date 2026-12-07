@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { canMove, getMoveSources, getMoveTargets, type MoneyEntry } from "@/lib/money";
+import { formatInr } from "@/lib/format";
 import { parseMoney, validateMoney } from "@/lib/validation";
 import { useVault } from "@/lib/vault-store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -10,6 +11,8 @@ import { focusField } from "@/components/cards/focus-field";
 import { FormField, triggerClass, type FieldControlProps } from "@/components/common/form-field";
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
+import { Amount } from "@/components/money/amount";
+import { useShowAmounts } from "@/components/money/use-show-amounts";
 
 type MoveMoneyFormProps = {
   open: boolean;
@@ -24,12 +27,17 @@ const FORM_ID = "move-money-form";
 function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
   const state = useVault();
   const sources = getMoveSources(state);
-  const [fromId, setFromId] = useState("");
-  const [toId, setToId] = useState("");
+  const allTargets = getMoveTargets(state);
+  const [show] = useShowAmounts();
+  const [fromId, setFromId] = useState(() => (sources.length === 1 ? sources[0].id : ""));
+  const [toId, setToId] = useState(() => {
+    const options = allTargets.filter((entry) => entry.id !== fromId);
+    return options.length === 1 ? options[0].id : "";
+  });
   const [amount, setAmount] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   useUnsavedChanges({ fromId, toId, amount });
-  const targets = getMoveTargets(state).filter((entry) => entry.id !== fromId);
+  const targets = allTargets.filter((entry) => entry.id !== fromId);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +50,7 @@ function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
       amount: validateMoney(amount, { required: true }),
     };
     if (!found.amount && value === 0) found.amount = "Enter an amount above 0";
-    else if (!found.amount && from && value !== undefined && !canMove(from, value)) found.amount = `${from.title} doesn't have that much`;
+    else if (!found.amount && from && value !== undefined && !canMove(from, value)) found.amount = show ? `${from.title} has only ${formatInr(from.amount ?? 0)}` : `${from.title} doesn't have that much`;
     if (!from || !to || value === undefined || found.amount) {
       flushSync(() => setErrors(found));
       focusField(found.from ? "move-from" : found.to ? "move-to" : "move-amount");
@@ -61,6 +69,7 @@ function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
           {options.map((entry) => (
             <SelectItem key={entry.id} value={entry.id} className="min-h-11 md:min-h-8">
               <span className="truncate">{entry.title}</span>
+              {entry.amount !== undefined && <Amount value={entry.amount} show={show} className="ml-auto pl-3 text-xs text-muted-foreground" />}
             </SelectItem>
           ))}
         </SelectContent>
@@ -111,7 +120,7 @@ export function MoveMoneyForm({ open, onOpenChange, onMove }: MoveMoneyFormProps
       title="Move money"
       description="Both balances change. Your total stays the same."
       formId={FORM_ID}
-      submitLabel="Move"
+      submitLabel="Move money"
     >
       <MoveFields onMove={onMove} />
     </FormOverlay>

@@ -59,7 +59,7 @@ export function VaultUnavailable({ error, onRetry }: VaultUnavailableProps) {
         <span className="flex size-12 items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <Icon className="size-5" aria-hidden />
         </span>
-        <h1 id="vault-unavailable-title" className="mt-4 text-lg font-semibold tracking-tight">
+        <h1 id="vault-unavailable-title" className="mt-4 text-xl font-semibold tracking-tight">
           {title}
         </h1>
         <p className="mt-1 text-sm text-pretty text-muted-foreground">{description}</p>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { cn } from "@/lib/utils";
+import { useModifierLabel } from "@/lib/use-apple-platform";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
@@ -43,10 +44,13 @@ export function AppSidebar() {
     () => false
   );
   const toggle = () => setCollapsed(!collapsed);
+  const modifier = useModifierLabel();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b") {
+      const target = event.target;
+      const typing = target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select"));
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "b" && !typing) {
         event.preventDefault();
         setCollapsed(!readCollapsed());
       }
@@ -57,7 +61,7 @@ export function AppSidebar() {
 
   const shortcut = (
     <kbd data-slot="kbd" className="rounded-sm bg-background/15 px-1 font-mono text-xs">
-      ⌘B
+      {modifier}B
     </kbd>
   );
 

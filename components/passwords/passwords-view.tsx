@@ -14,7 +14,6 @@ import {
   categoryIds,
   credentialCategories,
   groupByPlatform,
-  hostOf,
   matchesQuery,
   sortCredentials,
   type CredentialSort,
@@ -23,7 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { PasswordsToolbar, type PasswordFilter } from "@/components/passwords/passwords-toolbar";
 import { PinnedStrip } from "@/components/passwords/pinned-strip";
 import { CredentialRow } from "@/components/passwords/credential-row";
@@ -60,7 +59,6 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   const [formOpen, setFormOpen] = useState(startAdding);
   const [editingId, setEditingId] = useState<string | undefined>();
   const [returnToDetail, setReturnToDetail] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | undefined>();
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [generated, setGenerated] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -112,7 +110,6 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   useTrackAccess("credentials", selected?.id, detailOpen);
   if (selected && selected !== shown) setShown(selected);
   const editing = byId(credentials, editingId);
-  const deleting = byId(credentials, deletingId);
 
   const counts = useMemo(() => {
     const result = { all: credentials.length, attention: health.attention } as Record<PasswordFilter, number>;
@@ -171,7 +168,8 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
 
   function requestDelete(credential: Credential) {
     setDetailOpen(false);
-    setDeletingId(credential.id);
+    const undo = actions.remove("credentials", credential.id);
+    toastWithUndo(`${credential.name} deleted`, undo);
   }
 
   function handleSave(credential: Credential) {
@@ -180,13 +178,6 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
     toast.success(editing ? `${credential.name} saved` : `${credential.name} added`);
     if (!editing) setSelectedId(credential.id);
     handleFormOpenChange(false);
-  }
-
-  function handleDelete() {
-    if (!deleting) return;
-    const undo = actions.remove("credentials", deleting.id);
-    toast.success(`${deleting.name} deleted`, { action: { label: "Undo", onClick: undo } });
-    setDeletingId(undefined);
   }
 
   function changeQuery(value: string) {
@@ -276,7 +267,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
         title={editing ? `Edit ${editing.name}` : "Add password"}
         description={editing ? "Change only what you need." : "Enter the website and we'll suggest the name. Only a name and password are required."}
         formId={CREDENTIAL_FORM_ID}
-        submitLabel={editing ? "Save changes" : "Save password"}
+        submitLabel={editing ? "Save changes" : "Add password"}
       >
         <CredentialForm key={editing?.id ?? `new-${generated}`} initialPassword={generated} credential={editing} contacts={contacts} credentials={credentials} onSave={handleSave} />
       </FormOverlay>
@@ -293,14 +284,6 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
           onUsed={() => selected && touch(selected)}
         />
       )}
-      <ConfirmDeleteDialog
-        open={Boolean(deleting)}
-        onOpenChange={(open) => !open && setDeletingId(undefined)}
-        title={`Delete ${deleting?.name ?? "password"}?`}
-        description={`The login${deleting && (deleting.username || deleting.url) ? ` for ${deleting.username || hostOf(deleting.url)}` : ""} will be removed from your vault. Your account on the site isn't affected.`}
-        confirmLabel="Delete login"
-        onConfirm={handleDelete}
-      />
     </>
   );
 
@@ -331,7 +314,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
       <div className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your passwords</h2>
+            <h2 className="text-base font-semibold tracking-tight md:text-lg">Your passwords</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
               <span className="tabular-nums">{credentials.length}</span> saved
               {health.weak > 0 && <span className="text-destructive"> · {health.weak} weak</span>}

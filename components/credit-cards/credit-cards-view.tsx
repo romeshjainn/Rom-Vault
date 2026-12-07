@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard as CardIcon, Eye, EyeOff, Plus } from "lucide-react";
+import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { CreditCard } from "@/lib/types";
-import { endingOf, plural } from "@/lib/format";
-import { creditCardFace } from "@/lib/cards";
+import { plural } from "@/lib/format";
 import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { withBillingDays } from "@/lib/card-bills";
@@ -14,7 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { CreditCardCarousel } from "@/components/credit-cards/credit-card-carousel";
 import { CreditCardDetails } from "@/components/credit-cards/credit-card-details";
@@ -23,22 +22,21 @@ import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
-  const { creditCards: cards, bankAccounts, actions } = useVault();
+  const { creditCards: cards, bankAccounts, actions, preferences } = useVault();
   const router = useRouter();
   const billing = useBillActions();
-  const [showAmounts, toggleAmounts] = useShowAmounts();
+  const [showAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [revealedId, setRevealedId] = useState<string | undefined>();
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<CreditCard | undefined>();
-  const [deleting, setDeleting] = useState<CreditCard | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   if (initialId !== prevInitialId) {
     setPrevInitialId(initialId);
@@ -79,32 +77,14 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   }
 
   function requestDelete(card: CreditCard) {
-    setDeleting(card);
-    setConfirmOpen(true);
-  }
-
-  function handleDelete() {
-    if (!deleting) return;
-    const undo = actions.remove("creditCards", deleting.id);
-    toast.success(`${deleting.nickname} deleted`, { action: { label: "Undo", onClick: undo } });
-    setConfirmOpen(false);
+    const undo = actions.remove("creditCards", card.id);
+    toastWithUndo(`${card.nickname} deleted`, undo);
   }
 
   const overlays = (
     <>
       {billing.overlay}
       <CreditCardFormSheet open={formOpen} onOpenChange={setFormOpen} card={editing} onSave={handleSave} />
-      <ConfirmDeleteDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={`Delete ${deleting?.nickname ?? "card"}?`}
-        description={
-          deleting &&
-          `The ${creditCardFace(deleting).bankName} credit card${endingOf(deleting.number, " ending ")} and its details will be removed from your vault. Your actual card isn't affected.`
-        }
-        confirmLabel="Delete card"
-        onConfirm={handleDelete}
-      />
     </>
   );
 
@@ -139,16 +119,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
               <Amount value={sumMoney(cards.map((card) => card.outstanding))} show={showAmounts} className="font-semibold text-foreground" /> owed across{" "}
               {plural(cards.length, "card")}
             </p>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-pressed={showAmounts}
-              aria-label={showAmounts ? "Hide amounts" : "Show amounts"}
-              onClick={toggleAmounts}
-              className="size-11 shrink-0 text-muted-foreground hover:text-foreground max-sm:-mr-2 md:size-9"
-            >
-              {showAmounts ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-            </Button>
+            <AmountsToggle className="max-sm:-mr-2" />
             <Button variant="outline" className="ml-2 h-11 px-3 max-md:hidden md:h-9" onClick={() => openForm()}>
               <Plus aria-hidden />
               Add card
@@ -157,7 +128,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
         </div>
 
         <section aria-label="Credit cards" className="min-w-0">
-          <CreditCardCarousel cards={cards} selectedId={selected.id} revealedId={revealedId} onSelect={select} />
+          <CreditCardCarousel cards={cards} selectedId={selected.id} revealedId={revealedId} revealAll={!preferences.maskByDefault} onSelect={select} />
         </section>
 
         <CreditCardDetails

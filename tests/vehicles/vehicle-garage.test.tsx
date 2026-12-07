@@ -6,7 +6,8 @@ import { generateVaultKey } from "@/lib/crypto/keys";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 import { doc, vehicle } from "../relations/fixtures";
 
-vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), loading: vi.fn() }) }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), loading: vi.fn() }));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toast) }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/vehicle",
   useRouter: () => ({ push: () => undefined, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
@@ -87,7 +88,7 @@ describe("VehicleGarage", () => {
     expect(container.textContent).toContain("Family car");
   });
 
-  it("explains what deleting a vehicle does to its files and links", async () => {
+  it("deletes a vehicle straight away with an undo", async () => {
     await renderGarage("v1");
     const more = container.querySelector<HTMLButtonElement>('[aria-label="More actions for Family car"]')!;
     await act(async () => {
@@ -95,8 +96,9 @@ describe("VehicleGarage", () => {
     });
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes("Delete vehicle"))!;
     await act(async () => item.click());
-    const dialog = document.querySelector('[role="alertdialog"]');
-    expect(dialog?.textContent).toContain("Delete Family car?");
-    expect(dialog?.textContent).toContain("1 linked item will stay in your vault, only the link is removed.");
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    const [message, options] = toast.success.mock.lastCall!;
+    expect(message).toBe("Family car deleted");
+    expect(options.action.label).toBe("Undo");
   });
 });

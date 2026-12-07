@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Vehicle } from "@/lib/types";
 import {
-  deleteVehicleDescription,
   documentExpiry,
   documentSlots,
   formatMoneyText,
@@ -187,16 +186,5 @@ describe("document slots and expiry", () => {
     expect(guessDocumentKind("job card 40k service.pdf")).toBe("service");
     expect(guessDocumentKind("scan0001.pdf")).toBe("other");
     expect(guessDocumentKind("circus.pdf")).toBe("other");
-  });
-});
-
-describe("deleteVehicleDescription", () => {
-  it("explains what happens to files and links", () => {
-    const file = { id: "f", name: "rc.pdf", kind: "pdf", sizeKb: 10 } as Vehicle["documents"][number]["file"];
-    const docs = [{ id: "d1", kind: "rc" as const, title: "RC", file, addedOn: TODAY }];
-    expect(deleteVehicleDescription({ documents: [] }, 0)).toBe("Its details will be deleted from your vault. You can undo right after deleting.");
-    expect(deleteVehicleDescription({ documents: docs }, 2)).toBe(
-      "Its details and 1 attached file will be deleted from your vault. 2 linked items will stay in your vault, only the links are removed. You can undo right after deleting."
-    );
   });
 });

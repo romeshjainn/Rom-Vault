@@ -13,6 +13,7 @@ import { recentKeyringLoad } from "@/lib/vault/keyring-signal";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { notifySessionEnded } from "@/lib/auth/session-signal";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { resetShownAmounts } from "@/lib/show-amounts";
 import { PersonalDetailsContext } from "@/lib/personal/context";
 import { buildPersonalDetails } from "@/lib/personal/details";
 import { createShareLink, revokeShareLink, ShareRequestError } from "@/lib/sharing/client";
@@ -194,6 +195,7 @@ function useDefaultDeps(): VaultProviderDeps {
 export function VaultProvider({ children }: { children: React.ReactNode }) {
   const deps = useDefaultDeps();
   const { onLock } = useVaultSession();
+  useEffect(() => onLock(resetShownAmounts), [onLock]);
   return (
     <VaultStoreProvider deps={deps} onLock={onLock}>
       {children}

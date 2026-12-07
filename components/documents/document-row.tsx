@@ -57,13 +57,13 @@ export function DocumentRow({ document, selection, onOpen, onOpenDocument, onAct
   return (
     <li
       className={cn(
-        "min-w-0 overflow-hidden rounded-2xl border bg-card shadow-card transition-[border-color,box-shadow] duration-200 hover:border-foreground/15",
+        "min-w-0 overflow-hidden rounded-xl border bg-card shadow-card transition-[border-color,box-shadow] duration-200 hover:border-foreground/15",
         open && "shadow-popover",
         selected && "border-primary ring-1 ring-primary"
       )}
     >
       <div className="relative flex min-w-0 items-center gap-3 py-3 pl-3 md:gap-4 md:pl-4">
-        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl text-white shadow-card", typeEdge[document.type] ?? typeEdge.custom)}>
+        <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-xl text-card shadow-card", typeEdge[document.type] ?? typeEdge.custom)}>
           <TypeIcon className="size-5" aria-hidden />
         </span>
 
@@ -75,7 +75,7 @@ export function DocumentRow({ document, selection, onOpen, onOpenDocument, onAct
           aria-controls={selection ? undefined : panelId}
           aria-label={selection ? `Select ${document.title}` : undefined}
           aria-pressed={selection ? selected : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           <span className="min-w-0">
             <span data-slot="document-title" className="block truncate text-sm font-semibold">
@@ -172,7 +172,7 @@ export function DocumentRow({ document, selection, onOpen, onOpenDocument, onAct
                 return (
                   <li key={item.id} className="min-w-0">
                     <button type="button" onClick={() => onOpenDocument(item.id)} aria-label={`Open linked ${item.title}`} className={chipClass}>
-                      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg text-white", typeEdge[item.type] ?? typeEdge.custom)}>
+                      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg text-card", typeEdge[item.type] ?? typeEdge.custom)}>
                         <ItemIcon className="size-4" aria-hidden />
                       </span>
                       <span className="min-w-0 flex-1 truncate">{item.title}</span>

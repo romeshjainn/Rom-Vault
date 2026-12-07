@@ -31,9 +31,6 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-urgent: var(--urgent);
-  --color-hero-from: var(--hero-from);
-  --color-hero-to: var(--hero-to);
-  --color-hero-foreground: var(--hero-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -140,12 +137,9 @@
   --accent-foreground: oklch(0.3 0.06 178);
   --destructive: oklch(0.53 0.2 27);
   --success: oklch(0.52 0.1 165);
-  --warning: oklch(0.56 0.13 65);
+  --warning: oklch(0.53 0.125 65);
   --info: oklch(0.5 0.14 250);
   --urgent: oklch(0.53 0.15 48);
-  --hero-from: oklch(0.24 0.012 260);
-  --hero-to: oklch(0.3 0.014 260);
-  --hero-foreground: oklch(0.985 0.002 250);
   --border: oklch(0.918 0.004 250);
   --input: oklch(0.88 0.006 250);
   --ring: oklch(0.52 0.1 178);
@@ -242,9 +236,6 @@
   --warning: oklch(0.84 0.13 88);
   --info: oklch(0.76 0.11 250);
   --urgent: oklch(0.77 0.14 52);
-  --hero-from: oklch(0.26 0.008 260);
-  --hero-to: oklch(0.31 0.01 260);
-  --hero-foreground: oklch(0.97 0.003 250);
   --border: oklch(1 0 0 / 8%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.74 0.1 175);
@@ -335,6 +326,9 @@
   body:has([data-bottom-tab-bar]) {
     --toast-mobile-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
+  body:has([data-mobile-add]) {
+    --toast-mobile-bottom: calc(8.75rem + env(safe-area-inset-bottom));
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
     cursor: pointer;
@@ -392,24 +386,6 @@
   &:active { scale: 0.98; }
 }
 
-@utility card-scroll {
-  @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      animation: card-scroll linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 90%;
-    }
-  }
-}
-
-@keyframes card-scroll {
-  from {
-    opacity: 0.35;
-    scale: 0.92;
-    translate: 0 1.5rem;
-  }
-}
-
 @keyframes list-in {
   from {
     opacity: 0;
@@ -425,5 +401,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  svg.lucide-loader-circle {
+    animation: pulse 1.5s ease-in-out infinite !important;
   }
 }

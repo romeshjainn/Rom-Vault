@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowLeftRight, Eye, EyeOff, Plus } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getMoneySummary, getMoveSources, newCashEntry } from "@/lib/money";
 import { useVault } from "@/lib/vault-store";
@@ -11,10 +11,11 @@ import { Amount } from "@/components/money/amount";
 import { QuickUpdateRow } from "@/components/money/quick-update-row";
 import { useMoneyEditor } from "@/components/money/use-money-editor";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 export function QuickUpdateView() {
   const state = useVault();
-  const [show, toggleShow] = useShowAmounts();
+  const [show] = useShowAmounts();
   const editor = useMoneyEditor();
   const list = useRef<HTMLDivElement>(null);
   const summary = getMoneySummary(state);
@@ -38,18 +39,10 @@ export function QuickUpdateView() {
           </Link>
         </Button>
         <div className="min-w-0 flex-1 pt-2 md:pt-1">
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Quick update</h2>
+          <h2 className="text-base font-semibold tracking-tight md:text-lg">Quick update</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">Type the latest amounts. Each one saves as you move on.</p>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="-mr-2 size-11 shrink-0 text-muted-foreground md:size-9"
-          aria-label={show ? "Hide amounts" : "Show amounts"}
-          onClick={toggleShow}
-        >
-          {show ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-        </Button>
+        <AmountsToggle className="-mr-2" />
       </div>
 
       <div ref={list} className="space-y-3">

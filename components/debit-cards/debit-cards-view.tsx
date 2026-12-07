@@ -15,7 +15,7 @@ import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { SelectableStrip } from "@/components/common/selectable-strip";
 import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { PaymentCard } from "@/components/cards/payment-card";
@@ -39,8 +39,6 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
   const [formOpen, setFormOpen] = useState(startAdding);
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<DebitCard | undefined>();
-  const [deleting, setDeleting] = useState<DebitCard | undefined>();
-  const [deleteOpen, setDeleteOpen] = useState(false);
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
 
@@ -86,23 +84,19 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     toast.success(editing ? "Card saved" : "Card added");
   }
 
-  function handleDelete() {
-    if (!deleting) return;
+  function handleDelete(deleting: DebitCard) {
     const index = cards.findIndex((card) => card.id === deleting.id);
     const next = cards[index + 1] ?? cards[index - 1];
     const undo = actions.remove("debitCards", deleting.id);
     if (selected?.id === deleting.id) setSelectedId(next?.id ?? "");
-    setDeleteOpen(false);
-    toast.success("Card deleted", {
-      description: nameOf(deleting, accounts),
-      action: {
-        label: "Undo",
-        onClick: () => {
-          undo();
-          setSelectedId(deleting.id);
-        },
+    toastWithUndo(
+      "Card deleted",
+      () => {
+        undo();
+        setSelectedId(deleting.id);
       },
-    });
+      nameOf(deleting, accounts),
+    );
   }
 
   const overlays = (
@@ -123,18 +117,6 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
           onSave={handleSave}
         />
       </FormOverlay>
-      <ConfirmDeleteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        title={deleting ? `Delete ${nameOf(deleting, accounts)}?` : "Delete card?"}
-        description={
-          deleting
-            ? `The ${faceOf(deleting, accounts).bankName} card ending ${lastFour(deleting.number)} will be removed from your vault. Its bank account isn't affected.`
-            : ""
-        }
-        confirmLabel="Delete card"
-        onConfirm={handleDelete}
-      />
     </>
   );
 
@@ -164,7 +146,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
       <CardKindSwitch />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight md:text-xl">Your debit cards</h2>
+          <h2 className="text-base font-semibold tracking-tight md:text-lg">Your debit cards</h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {plural(cards.length, "card")} · {status.length > 0 ? status.join(" · ") : "all valid"}
           </p>
@@ -212,10 +194,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         name={nameOf(selected, accounts)}
         account={byId(accounts, selected.accountId)}
         onEdit={() => openForm(selected)}
-        onDelete={() => {
-          setDeleting(selected);
-          setDeleteOpen(true);
-        }}
+        onDelete={() => handleDelete(selected)}
       />
       {overlays}
     </div>

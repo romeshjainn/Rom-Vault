@@ -5,6 +5,8 @@ import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation/money"
 import { validateNotes, validateTitle } from "@/lib/validation/text";
 import { domainOf } from "@/lib/notes";
 import type { ReminderPlan } from "@/lib/reminders/plan";
+import type { ExpiringItem } from "@/lib/selectors";
+import { billUrgency, type CardBill } from "@/lib/card-bills";
 
 export const IMPORTANT_DATES_HREF = "/notes/dates";
 export const DEFAULT_REMINDER_TIME = "09:00";
@@ -48,6 +50,27 @@ export function inReminderFilter(reminder: Reminder, filter: ReminderFilter, now
   if (filter === "overdue") return status === "overdue";
   if (status !== "today" && status !== "upcoming") return false;
   return daysUntil(reminderDate(reminder, now), localDateIso(now)) <= DUE_SOON_FILTER_DAYS;
+}
+
+export function expiringInFilter(items: ExpiringItem[], filter: ReminderFilter, query: string) {
+  if (filter === "bills" || filter === "birthdays") return [];
+  const needle = query.trim().toLowerCase();
+  return items.filter(
+    (item) =>
+      (filter !== "overdue" || item.status.tone === "expired") &&
+      (!needle || `${item.title} ${item.subtitle}`.toLowerCase().includes(needle))
+  );
+}
+
+export function cardBillsInFilter(bills: CardBill[], filter: ReminderFilter, query: string) {
+  if (filter === "birthdays") return [];
+  const needle = query.trim().toLowerCase();
+  return bills.filter((bill) => {
+    const { daysLeft, card } = bill;
+    if (filter === "overdue" && billUrgency(bill) !== "overdue") return false;
+    if (filter === "soon" && (daysLeft === undefined || daysLeft < 0 || daysLeft > DUE_SOON_FILTER_DAYS)) return false;
+    return !needle || `${card.nickname} ${card.bankName} ${card.number.slice(-4)}`.toLowerCase().includes(needle);
+  });
 }
 
 export function upcomingReminders(reminders: Reminder[], now: Date, days: number) {

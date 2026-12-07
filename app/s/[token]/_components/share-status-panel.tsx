@@ -80,7 +80,7 @@ export function ShareStatusPanel({ problem, onRetry }: ShareStatusPanelProps) {
       <span className="flex size-12 items-center justify-center rounded-xl border bg-card text-muted-foreground shadow-card">
         <Icon className="size-5" aria-hidden />
       </span>
-      <h1 id="share-status-title" className="mt-4 text-base font-semibold tracking-tight">
+      <h1 id="share-status-title" className="mt-4 text-xl font-semibold tracking-tight">
         {title}
       </h1>
       <p className="mt-1 max-w-sm text-sm text-pretty text-muted-foreground">{description}</p>

@@ -15,7 +15,6 @@ const eslintConfig = defineConfig([
     "public/ocr/**",
     "public/pdfjs/**",
     "android/**",
-    "src/**",
   ]),
 ]);
 

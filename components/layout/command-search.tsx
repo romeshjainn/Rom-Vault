@@ -1,13 +1,21 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, type LucideIcon } from "lucide-react";
+import { CalendarClock, Copy, Eye, EyeOff, Lock, Moon, ReceiptText, Search, Sun, type LucideIcon } from "lucide-react";
+import { useTheme } from "next-themes";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { allNavItems } from "@/lib/nav";
+import { allNavItems, settingsItem } from "@/lib/nav";
+import { copyText } from "@/lib/use-copy";
+import { refKey } from "@/lib/relations";
+import { settingsSections } from "@/components/settings/settings-sections";
 import { useItemMeta, useVault } from "@/lib/vault-store";
 import { getRecentItems } from "@/lib/selectors";
 import { formatRelative } from "@/lib/format";
+import { reminderHref, reminderWhen } from "@/lib/important-dates";
+import { useVaultSession } from "@/lib/vault/session-provider";
+import { useModifierLabel } from "@/lib/use-apple-platform";
 import { countResults, normalizeSearch, searchTokens, searchVault } from "@/components/layout/vault-search";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,10 +35,12 @@ function matchesLabel(label: string, tokens: string[]) {
   return tokens.every((token) => text.includes(token));
 }
 
-const noopSubscribe = () => () => undefined;
-const isApplePlatform = () => /mac|iphone|ipad/i.test(navigator.userAgent);
+const settingsLinks = settingsSections.map((section) => ({ ...section, href: `${settingsItem.href}/${section.id}`, label: `Settings: ${section.label}` }));
 
+const COPY_LIMIT = 3;
 const itemClass = "min-h-11 gap-3 md:min-h-10";
+const REMINDER_LIMIT = 5;
+const reminderTint = "text-cat-bill";
 
 function ItemChip({ icon: Icon, tint }: { icon: LucideIcon; tint: string }) {
   return (
@@ -44,7 +54,9 @@ export function CommandSearch({ className }: { className?: string }) {
   const router = useRouter();
   const state = useVault();
   const meta = useItemMeta();
-  const apple = useSyncExternalStore(noopSubscribe, isApplePlatform, () => true);
+  const modifier = useModifierLabel();
+  const { lock } = useVaultSession();
+  const { resolvedTheme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -74,8 +86,37 @@ export function CommandSearch({ className }: { className?: string }) {
   const groups = open && searching ? searchVault(state, query, { masked: state.preferences.maskByDefault }) : [];
   const recent = open && !searching ? getRecentItems(state, meta, 5) : [];
   const navMatches = searching ? allNavItems.filter((item) => matchesLabel(item.label, tokens)) : allNavItems;
+  const settingMatches = searching ? settingsLinks.filter((item) => matchesLabel(`${item.label} ${item.description}`, tokens)) : [];
+  const passwordKeys = new Set(groups.find((group) => group.collection === "credentials")?.results.map((result) => result.key));
+  const copyable = state.credentials
+    .filter((credential) => credential.password && passwordKeys.has(refKey({ collection: "credentials", id: credential.id })))
+    .slice(0, COPY_LIMIT);
   const addMatches = searching ? addActions.filter((item) => matchesLabel(item.addLabel ?? "", tokens)) : addActions;
-  const total = countResults(groups);
+  const reminders = searching
+    ? state.reminders.filter((reminder) => matchesLabel(reminder.title, tokens)).slice(0, REMINDER_LIMIT)
+    : [];
+  const masked = state.preferences.maskByDefault;
+  const dark = resolvedTheme === "dark";
+  const actions = [
+    { id: "lock", label: "Lock vault", icon: Lock, run: () => lock() },
+    { id: "theme", label: dark ? "Switch to light theme" : "Switch to dark theme", icon: dark ? Sun : Moon, run: () => setTheme(dark ? "light" : "dark") },
+    {
+      id: "privacy",
+      label: masked ? "Show sensitive values" : "Hide sensitive values",
+      icon: masked ? Eye : EyeOff,
+      run: () => {
+        state.actions.setPreference("maskByDefault", !masked);
+        toast(masked ? "Sensitive values shown" : "Sensitive values hidden");
+      },
+    },
+  ];
+  const actionMatches = searching ? actions.filter((action) => matchesLabel(action.label, tokens)) : actions;
+  const total = countResults(groups) + reminders.length;
+
+  const run = (action: () => void) => {
+    changeOpen(false);
+    action();
+  };
 
   return (
     <>
@@ -89,7 +130,7 @@ export function CommandSearch({ className }: { className?: string }) {
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="flex-1 text-left">Search your vault</span>
-        <kbd className="rounded-md border bg-background px-1.5 font-mono text-xs leading-5">{apple ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="rounded-md border bg-background px-1.5 font-mono text-xs leading-5">{modifier}K</kbd>
       </button>
 
       <Button
@@ -106,7 +147,7 @@ export function CommandSearch({ className }: { className?: string }) {
         open={open}
         onOpenChange={changeOpen}
         title="Search your vault"
-        description="Find documents, vehicles, cards, accounts, passwords, notes and contacts"
+        description="Find items, bills and dates, or run an action like locking the vault"
         className="top-4 max-w-[calc(100%-2rem)] sm:max-w-lg md:top-1/4"
       >
         <Command shouldFilter={false} loop>
@@ -152,6 +193,32 @@ export function CommandSearch({ className }: { className?: string }) {
                 ))}
               </CommandGroup>
             ))}
+            {copyable.length > 0 && (
+              <CommandGroup heading="Copy password">
+                {copyable.map((credential) => (
+                  <CommandItem key={credential.id} value={`copy:${credential.id}`} onSelect={() => run(() => void copyText(credential.password, "Password"))} className={itemClass}>
+                    <ItemChip icon={Copy} tint="text-cat-password" />
+                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                      <span className="truncate text-sm font-medium">{credential.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">{credential.username}</span>
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {reminders.length > 0 && (
+              <CommandGroup heading="Bills & dates">
+                {reminders.map((reminder) => (
+                  <CommandItem key={reminder.id} value={`reminder:${reminder.id}`} onSelect={() => go(reminderHref(reminder.id))} className={itemClass}>
+                    <ItemChip icon={reminder.bill ? ReceiptText : CalendarClock} tint={reminderTint} />
+                    <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                      <span className="truncate text-sm font-medium">{reminder.title}</span>
+                      <span className="truncate text-xs text-muted-foreground tabular-nums">{reminderWhen(reminder)}</span>
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
             {addMatches.length > 0 && (
               <CommandGroup heading="Add">
                 {addMatches.map((item) => (
@@ -168,6 +235,28 @@ export function CommandSearch({ className }: { className?: string }) {
                   <CommandItem key={item.href} value={`nav:${item.href}`} onSelect={() => go(item.href)} className={itemClass}>
                     <ItemChip icon={item.icon} tint={item.tint} />
                     <span className="truncate text-sm">{item.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {settingMatches.length > 0 && (
+              <CommandGroup heading="Settings">
+                {settingMatches.map((item) => (
+                  <CommandItem key={item.href} value={`setting:${item.id}`} onSelect={() => go(item.href)} className={itemClass}>
+                    <ItemChip icon={item.icon} tint={item.tint} />
+                    <span className="truncate text-sm">{item.label}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {actionMatches.length > 0 && (
+              <CommandGroup heading="Actions">
+                {actionMatches.map((action) => (
+                  <CommandItem key={action.id} value={`action:${action.id}`} onSelect={() => run(action.run)} className={itemClass}>
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+                      <action.icon className="size-4" aria-hidden />
+                    </span>
+                    <span className="truncate text-sm">{action.label}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>

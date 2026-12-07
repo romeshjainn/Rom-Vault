@@ -38,7 +38,7 @@ export function DocumentTagsInput({ id, tags, suggestions, onChange, error }: Do
   return (
     <div className="space-y-2">
       <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        Tags <span className="font-normal text-muted-foreground/70"> · optional</span>
+        Tags <span className="font-normal text-muted-foreground"> · optional</span>
       </label>
 
       {tags.length > 0 && (

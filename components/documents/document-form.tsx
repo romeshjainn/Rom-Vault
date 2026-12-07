@@ -42,7 +42,7 @@ import { FormattedInput } from "@/components/common/formatted-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
-import { DISCARD_DESCRIPTION, useUnsavedChanges } from "@/components/common/form-overlay";
+import { DISCARD_DESCRIPTION, useReportBusy, useUnsavedChanges } from "@/components/common/form-overlay";
 import { DocumentLinksField } from "@/components/documents/document-links-field";
 import { DocumentTagsInput } from "@/components/documents/document-tags-input";
 import { FileDropzone } from "@/components/documents/file-dropzone";
@@ -95,6 +95,7 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
   );
   const [tags, setTags] = useState<string[]>(document?.tags ?? []);
   const [uploading, setUploading] = useState(false);
+  useReportBusy(uploading ? "Uploading…" : null);
   const [errors, setErrors] = useState<Errors>({});
   const [sections, setSections] = useState<string[]>([]);
   const [fileTitle, setFileTitle] = useState("");
@@ -432,34 +433,19 @@ export function DocumentForm({ id, document, holder, tagSuggestions = [], templa
         >
           {(control) => (
             <>
-              {config.id === "aadhaar" ? (
-                <FormattedInput
-                  {...control}
-                  {...rule.input}
-                  onBlur={() => checkField("number", number)}
-                  enterKeyHint="next"
-                  value={number}
-                  format={rule.format}
-                  onValueChange={(next) => {
-                    setNumber(next);
-                    clearError("number");
-                  }}
-                  className={numberClass}
-                />
-              ) : (
-                <Input
-                  {...control}
-                  {...rule.input}
-                  onBlur={() => checkField("number", number)}
-                  enterKeyHint="next"
-                  value={number}
-                  onChange={(event) => {
-                    setNumber(rule.format(event.target.value));
-                    clearError("number");
-                  }}
-                  className={numberClass}
-                />
-              )}
+              <FormattedInput
+                {...control}
+                {...rule.input}
+                onBlur={() => checkField("number", number)}
+                enterKeyHint="next"
+                value={number}
+                format={rule.format}
+                onValueChange={(next) => {
+                  setNumber(next);
+                  clearError("number");
+                }}
+                className={numberClass}
+              />
               <PersonalSuggestions
                 facts={forOwner && !document ? factsFor(details, documentNumberKey(config.id)) : []}
                 value={number}

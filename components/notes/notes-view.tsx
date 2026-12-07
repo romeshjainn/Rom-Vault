@@ -27,7 +27,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { NotesList } from "@/components/notes/notes-list";
 import { NotesTabs } from "@/components/notes/notes-tabs";
-import { NotesOverlays, type DeleteState, type FormState } from "@/components/notes/notes-overlays";
+import { NotesOverlays, type FormState } from "@/components/notes/notes-overlays";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { NotesToolbar } from "@/components/notes/notes-toolbar";
 import { NotesViewEmpty } from "@/components/notes/notes-view-empty";
 import { QuickCapture } from "@/components/notes/quick-capture";
@@ -51,7 +52,6 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   const [category, setCategory] = useState<string | null>(null);
   const [selected, setSelected] = useState({ id: initialId ?? null, open: Boolean(initialId) });
   const [form, setForm] = useState<FormState>({ open: Boolean(startAdding), key: 0 });
-  const [deleting, setDeleting] = useState<DeleteState>({ open: false, note: null });
   const [link, setLink] = useState({ initialId, startAdding });
 
   if (link.initialId !== initialId || link.startAdding !== startAdding) {
@@ -180,15 +180,8 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
 
   function requestDelete(note: NoteItem) {
     setSelected((current) => ({ ...current, open: false }));
-    setDeleting({ open: true, note });
-  }
-
-  function confirmDelete() {
-    const note = deleting.note && findNote(deleting.note.id);
-    setDeleting((current) => ({ ...current, open: false }));
-    if (!note) return;
     const undo = actions.remove("notes", note.id);
-    toast.success(`“${note.title}” deleted`, { action: { label: "Undo", onClick: undo } });
+    toastWithUndo(`“${note.title}” deleted`, undo);
   }
 
   function resetFilters() {
@@ -213,7 +206,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
         <NotesTabs />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold tracking-tight md:text-xl">Notes & links</h2>
+            <h2 className="text-base font-semibold tracking-tight md:text-lg">Notes & links</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">{summary}</p>
           </div>
           {!isEmpty && (
@@ -316,9 +309,6 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
         onFormOpenChange={(open) => setForm((current) => ({ ...current, open }))}
         onCreate={handleCreate}
         onUpdate={handleUpdate}
-        deleting={deleting}
-        onDeleteOpenChange={(open) => setDeleting((current) => ({ ...current, open }))}
-        onConfirmDelete={confirmDelete}
       />
     </div>
   );

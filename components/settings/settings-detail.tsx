@@ -102,7 +102,7 @@ export function SettingsDetail({ section, className }: SettingsDetailProps) {
           <Icon className="size-5" aria-hidden />
         </span>
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-semibold tracking-tight md:text-2xl">{section.label}</h2>
+          <h2 className="truncate text-base font-semibold tracking-tight md:text-lg">{section.label}</h2>
           <p className="truncate text-sm text-muted-foreground">{section.description}</p>
         </div>
       </header>

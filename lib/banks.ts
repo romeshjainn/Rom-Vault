@@ -163,6 +163,12 @@ export const BANK_DRAFT_ORDER: BankAccountDraftKey[] = [
   "openedOn",
 ];
 
+export function bankFromIfsc(ifsc: string): BankId | undefined {
+  const code = ifscBankCode(ifsc);
+  if (!code) return undefined;
+  return bankIds.find((id) => banks[id].ifscPrefix && banks[id].ifscPrefix.slice(0, 4) === code);
+}
+
 export function ifscMismatch(bank: BankId, ifsc: string) {
   const code = ifscBankCode(ifsc);
   const prefix = banks[bank].ifscPrefix.slice(0, 4);

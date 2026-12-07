@@ -19,7 +19,7 @@ const tabClass =
   "flex min-h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
 
 const addClass =
-  "press flex size-14 items-center justify-center rounded-full bg-linear-to-br from-hero-from to-hero-to text-hero-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "press flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -44,13 +44,14 @@ export function BottomTabBar() {
     );
   };
 
+  const moreActive = !tabs.some((tab) => tab.match.some((href) => isActivePath(pathname, href)));
   const sectionAdd = sectionAddItem(pathname);
   const hideAdd = pathname.startsWith("/settings") || pathname.startsWith("/money/update");
 
   return (
     <>
     {!hideAdd && (
-      <div className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
+      <div data-mobile-add className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
         {sectionAdd ? (
           <Link href={sectionAdd.href} scroll={false} aria-label={sectionAdd.label} className={addClass}>
             <Plus className="size-6" aria-hidden />
@@ -73,8 +74,8 @@ export function BottomTabBar() {
         {tabs.map(renderTab)}
         <li>
           <MobileNavSheet>
-            <button type="button" className={tabClass}>
-              <span className="flex h-7 w-12 items-center justify-center rounded-full">
+            <button type="button" className={cn(tabClass, moreActive && "font-semibold text-foreground")}>
+              <span className={cn("flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150", moreActive && "bg-primary/10 text-primary")}>
                 <Menu className="size-5" aria-hidden />
               </span>
               More

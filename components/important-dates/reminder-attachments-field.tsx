@@ -95,7 +95,7 @@ export function ReminderAttachmentsField({
   return (
     <fieldset className="space-y-2">
       <legend className="text-xs font-medium text-muted-foreground">
-        Attachments<span className="font-normal text-muted-foreground/70"> · optional</span>
+        Attachments<span className="font-normal text-muted-foreground"> · optional</span>
       </legend>
 
       {(files.length > 0 || urls.length > 0 || queue.entries.length > 0) && (

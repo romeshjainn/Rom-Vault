@@ -32,7 +32,7 @@ export function DocumentLinksField({ documents, linkedIds, onChange }: DocumentL
   return (
     <fieldset className="space-y-2">
       <legend className="text-xs font-medium text-muted-foreground">
-        Linked documents<span className="font-normal text-muted-foreground/70"> · optional</span>
+        Linked documents<span className="font-normal text-muted-foreground"> · optional</span>
       </legend>
 
       {linked.length > 0 && (

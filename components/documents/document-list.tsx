@@ -43,7 +43,7 @@ export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction
       if (!set) return row(members[0]);
       const open = openSets.includes(set);
       return (
-        <li key={`set:${set}`} className="min-w-0 overflow-hidden rounded-2xl border bg-card shadow-card">
+        <li key={`set:${set}`} className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-card">
           <div className="relative flex min-w-0 items-center gap-3 py-3 pl-3 md:gap-4 md:pl-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
               <Layers className="size-5" aria-hidden />
@@ -53,7 +53,7 @@ export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction
               aria-expanded={open}
               aria-label={open ? `Close set ${set}` : `Open set ${set}, ${plural(members.length, "document")}`}
               onClick={() => toggle(set)}
-              className="min-w-0 flex-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="min-w-0 flex-1 text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               <span className="block truncate text-sm font-medium">{set}</span>
               <span className="mt-0.5 block truncate text-sm text-muted-foreground">{plural(members.length, "document")} in this set</span>

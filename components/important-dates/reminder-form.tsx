@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Cake, CalendarDays, ChevronDown, ReceiptText } from "lucide-react";
+import { Cake, CalendarDays, ChevronDown, ReceiptText, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import type { Reminder, ReminderRepeat } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { useIsDesktop } from "@/lib/use-media-query";
 import { localDateIso, newId, nowIso, plural, todayIso } from "@/lib/format";
 import { ALERT_OPTIONS, applyReminderDraft, MAX_REMINDER_LINKS, missesNotification, reminderDraft, validateReminder, type ReminderDraft, type ReminderErrors } from "@/lib/important-dates";
 import { isYearlessDate } from "@/lib/validation/date";
@@ -57,6 +58,7 @@ function dateIn(days: number) {
 type ReminderFormProps = { reminder?: Reminder; startAsBill?: boolean; onSubmit: (reminder: Reminder) => void };
 
 export function ReminderForm({ reminder, startAsBill = false, onSubmit }: ReminderFormProps) {
+  const isDesktop = useIsDesktop();
   const [draft, setDraft] = useState<ReminderDraft>(() => reminderDraft(reminder, startAsBill));
   const [more, setMore] = useState(() => Boolean(reminder?.note || reminder?.time || reminder?.files.length || reminder?.urls.length));
   const [link, setLink] = useState("");
@@ -219,7 +221,7 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
         {(control) => (
           <Input
             {...control}
-            autoFocus={!reminder}
+            autoFocus={!reminder && isDesktop}
             value={draft.title}
             onChange={(event) => update({ title: event.target.value })}
             onBlur={() => checkField("title")}
@@ -310,7 +312,10 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
         onClick={() => setMore((value) => !value)}
         className="flex min-h-12 w-full items-center justify-between rounded-xl px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        More details
+        <span className="flex items-center gap-2.5">
+          <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
+          More details
+        </span>
         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none", more && "rotate-180")} aria-hidden />
       </button>
       <div id="reminder-more" hidden={!more} className="space-y-4 px-4 pb-4">

@@ -34,6 +34,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useVault } from "@/lib/vault-store";
 import { CvvValue } from "@/components/cards/cvv-value";
 import { CopyField } from "@/components/common/copy-field";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
@@ -73,6 +74,7 @@ export function CreditCardDetails({
   const digits = card.number.replace(/\D/g, "");
   const summary = cardDetailsText(face, card.nickname);
   const { copied, copy } = useCopy();
+  const { maskByDefault } = useVault().preferences;
 
   async function share() {
     if (navigator.share) {
@@ -92,16 +94,18 @@ export function CreditCardDetails({
       <section aria-label={`${card.nickname} quick access`} className="overflow-hidden rounded-xl border bg-card shadow-card">
         <div className="flex flex-wrap items-center gap-2 p-2">
           <div className="grid basis-full grid-cols-2 gap-2 sm:flex sm:basis-auto">
-            <Button
-              variant="secondary"
-              className="h-11 px-3 md:h-9"
-              aria-pressed={revealed}
-              disabled={!digits}
-              onClick={() => onRevealedChange(!revealed)}
-            >
-              {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              {revealed ? "Hide number" : "Show number"}
-            </Button>
+            {maskByDefault && (
+              <Button
+                variant="secondary"
+                className="h-11 px-3 md:h-9"
+                aria-pressed={revealed}
+                disabled={!digits}
+                onClick={() => onRevealedChange(!revealed)}
+              >
+                {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                {revealed ? "Hide number" : "Show number"}
+              </Button>
+            )}
             <Button variant="secondary" className="h-11 px-3 md:h-9" disabled={!digits} onClick={() => copy(digits, "Card number")}>
               {copied ? <Check className="text-success" aria-hidden /> : <Copy aria-hidden />}
               Copy number

@@ -120,3 +120,9 @@ export function billingWarning({ creditLimit, outstanding, minimumDue }: Billing
   }
   return null;
 }
+
+const DUE_GAP_DAYS = 20;
+
+export function suggestedDueDay(statementDay: number) {
+  return ((statementDay - 1 + DUE_GAP_DAYS) % 31) + 1;
+}

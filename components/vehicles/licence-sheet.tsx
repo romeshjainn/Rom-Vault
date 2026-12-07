@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { IdCard } from "lucide-react";
+import { IdCard, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import { getExpiryStatus, lastFour } from "@/lib/format";
@@ -18,6 +18,7 @@ export function LicenceSheet({ licence }: LicenceSheetProps) {
   const status = getExpiryStatus(licence.expiresOn);
   const tone = renewalToneStyles[status?.tone ?? "missing"];
   const ending = lastFour(licence.number);
+  const needsRenewal = status?.tone === "expired" || status?.tone === "urgent" || status?.tone === "soon";
 
   return (
     <>
@@ -30,7 +31,7 @@ export function LicenceSheet({ licence }: LicenceSheetProps) {
         <IdCard aria-hidden />
         Licence
         <span className="font-mono text-xs text-muted-foreground tabular-nums">••{ending}</span>
-        <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
+        {needsRenewal && <TriangleAlert className={cn("size-3.5", tone.text)} aria-hidden />}
       </Button>
       <DocumentDetailSheet
         document={licence}

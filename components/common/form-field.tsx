@@ -42,7 +42,7 @@ export function FormField({ id, label, optional, required, hint, error, describe
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={id} className="text-xs font-medium text-muted-foreground">
         {label}
-        {optional && <span className="font-normal text-muted-foreground/70"> · optional</span>}
+        {optional && <span className="font-normal text-muted-foreground"> · optional</span>}
       </Label>
       {typeof children === "function" ? children(fieldControlProps(id, { error, hint, required, describedBy })) : children}
       {error ? (

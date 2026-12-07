@@ -2,8 +2,15 @@
 
 import { useEffect } from "react";
 import { useTheme } from "next-themes";
+import { isNativeAndroid } from "@/lib/sms/native";
 
-const themeColors = { light: "#f7f9fc", dark: "#0b0d12" };
+const themeColors = { light: "#f6f7f8", dark: "#0d0e11" };
+
+async function syncSystemBars(theme: "light" | "dark") {
+  const { Capacitor, SystemBars, SystemBarsStyle } = await import("@capacitor/core");
+  if (!Capacitor.isPluginAvailable("SystemBars")) return;
+  await SystemBars.setStyle({ style: theme === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light });
+}
 
 export function ThemeColorSync() {
   const { resolvedTheme } = useTheme();
@@ -16,6 +23,7 @@ export function ThemeColorSync() {
       }
     };
     apply();
+    if (isNativeAndroid()) void syncSystemBars(resolvedTheme);
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { childList: true });
     return () => observer.disconnect();

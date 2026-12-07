@@ -8,7 +8,7 @@ import { haptic } from "@/lib/haptics";
 import { ADD_KINDS, sumMoney, type AddKind, type MoneyEntry, type MoneySource } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
-import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { MoneyItemForm } from "@/components/money/money-item-form";
 import { MoveMoneyForm } from "@/components/money/move-money-form";
 import { useUpdateBalance } from "@/components/money/use-update-balance";
@@ -27,8 +27,6 @@ export function useMoneyEditor(startAdding = false) {
   const [open, setOpen] = useState(startAdding);
   const [session, setSession] = useState(0);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
-  const [deleting, setDeleting] = useState<Holding | undefined>();
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => () => void toast.dismiss(MOVE_TOAST_ID), []);
 
@@ -83,26 +81,12 @@ export function useMoneyEditor(startAdding = false) {
     });
   }
 
-  function handleDelete() {
-    if (!deleting) return;
-    const undo = actions.remove("holdings", deleting.id);
-    setConfirmOpen(false);
-    toast.success(`${deleting.name} deleted`, { action: { label: "Undo", onClick: undo } });
-  }
-
   const overlays = (
     <>
       {form.type === "item" && (
         <MoneyItemForm key={session} open={open} onOpenChange={setOpen} holding={form.holding} kinds={form.kinds} onSave={saveItem} />
       )}
       {form.type === "move" && <MoveMoneyForm key={session} open={open} onOpenChange={setOpen} onMove={move} />}
-      <ConfirmDeleteDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={`Delete ${deleting?.name ?? ""}?`}
-        description="It will be removed from your total. You can undo right after deleting."
-        onConfirm={handleDelete}
-      />
     </>
   );
 
@@ -115,8 +99,8 @@ export function useMoneyEditor(startAdding = false) {
     },
     requestDelete: ({ source }: MoneyEntry) => {
       if (source.type !== "holding") return;
-      setDeleting(source.holding);
-      setConfirmOpen(true);
+      const undo = actions.remove("holdings", source.holding.id);
+      toastWithUndo(`${source.holding.name} deleted`, undo);
     },
   };
 }

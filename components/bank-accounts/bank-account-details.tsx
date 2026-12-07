@@ -186,6 +186,7 @@ export function BankAccountDetails({
               </div>
               <CopyField label="IFSC (branch code)" value={account.ifsc} mono />
               <CopyField label="Account holder" value={account.holder} />
+              {account.jointHolder && <CopyField label="Joint holder" value={account.jointHolder} />}
               {account.upiId && <CopyField label="UPI ID" value={account.upiId} mono />}
             </dl>
           </div>
