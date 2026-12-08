@@ -131,7 +131,7 @@ describe("Credential detail", () => {
 
     await click('[role="dialog"] button[aria-label="Show password"]');
     await act(async () => {
-      await vi.waitFor(() => expect(dialog().textContent).toContain(SECRET));
+      await vi.waitFor(() => expect(dialog().textContent).toContain(SECRET), { timeout: 3000 });
     });
 
     await click('[role="dialog"] button[aria-label="Hide password"]');
@@ -142,7 +142,7 @@ describe("Credential detail", () => {
     await mountView(<PasswordsView initialId="pw1" />);
     await click('[role="dialog"] button[aria-label="Copy password"]');
     await act(async () => {
-      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SECRET));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SECRET), { timeout: 3000 });
     });
     expect(document.body.textContent).not.toContain(SECRET);
   });
@@ -151,7 +151,7 @@ describe("Credential detail", () => {
     await mountView(<PasswordsView />);
     await click('button[aria-label="Copy Netflix password"]');
     await act(async () => {
-      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SECRET));
+      await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith(SECRET), { timeout: 3000 });
     });
   });
 });

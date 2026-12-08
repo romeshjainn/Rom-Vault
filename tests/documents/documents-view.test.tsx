@@ -195,10 +195,6 @@ async function expandAll() {
   for (const trigger of container.querySelectorAll("[data-slot=accordion-trigger][aria-expanded=false]")) await click(trigger);
 }
 
-function groupTrigger(label: string) {
-  return byText(container, "[data-slot=accordion-trigger]", new RegExp(`^${label}`));
-}
-
 function rowTitles() {
   return [...container.querySelectorAll("[data-slot=document-title]")].map((el) => el.textContent);
 }
