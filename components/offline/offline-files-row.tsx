@@ -8,6 +8,7 @@ import { plural } from "@/lib/format";
 import { downloadAttachmentCiphertext } from "@/lib/files/attachments";
 import { createClient } from "@/lib/supabase/client";
 import type { SyncEngine } from "@/lib/sync/engine";
+import { setOfflineCopy } from "@/lib/sync/offline-copy";
 import {
   checkSpace,
   downloadOfflineFiles,
@@ -79,7 +80,9 @@ export function OfflineFilesRow({ engine, userId, online, onChanged }: OfflineFi
       ([rows, cachedIds]) => {
         if (!active) return;
         const files = rows.filter((row) => !row.deleted).map((row) => ({ id: row.id, sha256: row.sha256, sizeBytes: row.size_bytes }));
-        setLoad({ status: "ready", files, summary: summarizeOfflineFiles(files, cachedIds) });
+        const summary = summarizeOfflineFiles(files, cachedIds);
+        if (summary.cached === summary.total) setOfflineCopy({ filesSaved: true, filesFailed: false });
+        setLoad({ status: "ready", files, summary });
       },
       () => active && setLoad({ status: "error" }),
     );
@@ -112,9 +115,11 @@ export function OfflineFilesRow({ engine, userId, online, onChanged }: OfflineFi
         fetchCiphertext: (file, signal) =>
           downloadAttachmentCiphertext({ attachment: { id: file.id, sha256: file.sha256, sizeBytes: file.sizeBytes }, userId, supabase, cache: null, signal }),
       });
+      if (result.aborted || result.stoppedForQuota || result.failures.length) setOfflineCopy({ filesSaved: false, filesFailed: true });
       const message = offlineFilesMessage(result);
       toast[message.tone](message.title, message.description ? { description: message.description } : undefined);
     } catch {
+      setOfflineCopy({ filesSaved: false, filesFailed: true });
       toast.error("Couldn't save files offline", { description: "Try again in a moment." });
     } finally {
       controller.current = null;

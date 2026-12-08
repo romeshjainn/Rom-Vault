@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 export const CLIPBOARD_CLEAR_MS = 30_000;
+export const CLIPBOARD_BLIND_CLEAR_MS = 120_000;
 
 export type CopyOptions = {
   clearAfterMs?: number | null;
@@ -11,7 +12,9 @@ export type CopyOptions = {
 
 type PendingClear = {
   value: string;
-  dirty: boolean;
+  copiedAt: number;
+  replaced: boolean;
+  left: boolean;
   timer: number | undefined;
   dispose: () => void;
 };
@@ -45,7 +48,7 @@ async function clearIfUnchanged(entry: PendingClear) {
       return false;
     }
   }
-  if (entry.dirty) return true;
+  if (entry.replaced || (entry.left && Date.now() - entry.copiedAt > CLIPBOARD_BLIND_CLEAR_MS)) return true;
   try {
     await navigator.clipboard.writeText("");
     return true;
@@ -57,26 +60,31 @@ async function clearIfUnchanged(entry: PendingClear) {
 function scheduleClipboardClear(value: string, delay: number) {
   cancelClipboardClear();
 
-  const markDirty = () => {
-    entry.dirty = true;
+  const markReplaced = () => {
+    entry.replaced = true;
+  };
+  const markLeft = () => {
+    entry.left = true;
   };
   const onFocus = () => {
     if (entry.timer !== undefined || pending !== entry) return;
     void finish();
   };
   const onVisibility = () => {
-    if (document.visibilityState === "hidden") markDirty();
+    if (document.visibilityState === "hidden") markLeft();
   };
 
   const entry: PendingClear = {
     value,
-    dirty: false,
+    copiedAt: Date.now(),
+    replaced: false,
+    left: false,
     timer: undefined,
     dispose: () => {
-      document.removeEventListener("copy", markDirty, true);
-      document.removeEventListener("cut", markDirty, true);
+      document.removeEventListener("copy", markReplaced, true);
+      document.removeEventListener("cut", markReplaced, true);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("blur", markDirty);
+      window.removeEventListener("blur", markLeft);
       window.removeEventListener("focus", onFocus);
     },
   };
@@ -87,10 +95,10 @@ function scheduleClipboardClear(value: string, delay: number) {
     if (done && pending === entry) cancelClipboardClear();
   }
 
-  document.addEventListener("copy", markDirty, true);
-  document.addEventListener("cut", markDirty, true);
+  document.addEventListener("copy", markReplaced, true);
+  document.addEventListener("cut", markReplaced, true);
   document.addEventListener("visibilitychange", onVisibility);
-  window.addEventListener("blur", markDirty);
+  window.addEventListener("blur", markLeft);
   window.addEventListener("focus", onFocus);
 
   entry.timer = window.setTimeout(() => {

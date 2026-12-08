@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { toast } from "sonner";
-import { CLIPBOARD_CLEAR_MS, cancelClipboardClear, copyText } from "@/lib/use-copy";
+import { CLIPBOARD_BLIND_CLEAR_MS, CLIPBOARD_CLEAR_MS, cancelClipboardClear, copyText } from "@/lib/use-copy";
 
 let clipboard = "";
 let readState: PermissionState = "granted";
@@ -60,7 +60,7 @@ describe("copyText clipboard auto-clear", () => {
     expect(clipboard).toBe("something else");
   });
 
-  it("without read permission, clears only if no copy/blur happened", async () => {
+  it("without read permission, skips the clear only after an in-app copy", async () => {
     readState = "prompt";
     await copyText("s3cret", "Password");
     await vi.advanceTimersByTimeAsync(CLIPBOARD_CLEAR_MS);
@@ -79,7 +79,34 @@ describe("copyText clipboard auto-clear", () => {
     window.dispatchEvent(new Event("blur"));
     await vi.advanceTimersByTimeAsync(CLIPBOARD_CLEAR_MS);
     await flush();
-    expect(clipboard).toBe("third");
+    expect(clipboard).toBe("");
+  });
+
+  it("without read permission, still clears a recent copy after the user switched apps", async () => {
+    readState = "prompt";
+    await copyText("s3cret", "Password");
+    window.dispatchEvent(new Event("blur"));
+    focused = false;
+    await vi.advanceTimersByTimeAsync(CLIPBOARD_CLEAR_MS);
+    await flush();
+    expect(clipboard).toBe("s3cret");
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    await flush();
+    expect(clipboard).toBe("");
+  });
+
+  it("without read permission, leaves the clipboard alone when the user returns much later", async () => {
+    readState = "prompt";
+    await copyText("s3cret", "Password");
+    window.dispatchEvent(new Event("blur"));
+    focused = false;
+    clipboard = "copied in another app";
+    await vi.advanceTimersByTimeAsync(CLIPBOARD_BLIND_CLEAR_MS + 1);
+    focused = true;
+    window.dispatchEvent(new Event("focus"));
+    await flush();
+    expect(clipboard).toBe("copied in another app");
   });
 
   it("defers until focus returns, then verifies before clearing", async () => {

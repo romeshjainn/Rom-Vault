@@ -40,7 +40,11 @@ const mocks = vi.hoisted(() => {
     { id: "", label: "Chrome on Windows", created_at: "2026-11-01T00:00:00Z", last_seen_at: new Date().toISOString(), offline_enabled: false },
     { id: "99999999-2222-4333-8444-555555555555", label: "Safari on iOS", created_at: "2026-11-01T00:00:00Z", last_seen_at: "2026-11-20T00:00:00Z", offline_enabled: true },
   ];
-  return { engine, session, devices, pwa: { register: vi.fn(async () => null), disable: vi.fn(async () => ({ unregistered: 0, cleared: 0 })) } };
+  const attachments: Record<string, unknown>[] = [];
+  const download = vi.fn(async (): Promise<Uint8Array> => {
+    throw new Error("network");
+  });
+  return { engine, session, devices, attachments, download, pwa: { register: vi.fn(async () => null), disable: vi.fn(async () => ({ unregistered: 0, cleared: 0 })) } };
 });
 
 vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => mocks.session }));
@@ -59,12 +63,17 @@ vi.mock("@/lib/pwa/register", () => ({
   disableOfflineShell: mocks.pwa.disable,
   warmAppShell: () => true,
 }));
+vi.mock("@/lib/files/attachments", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/files/attachments")>()),
+  downloadAttachmentCiphertext: mocks.download,
+}));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => {
-    const result = (table: string) => (table === "devices" ? { data: mocks.devices, error: null } : { data: [], error: null });
+    const result = (table: string) =>
+      table === "devices" ? { data: mocks.devices, error: null } : table === "attachments" ? { data: mocks.attachments, error: null } : { data: [], error: null };
     const from = (table: string) => {
       const builder: Record<string, unknown> = {};
-      for (const method of ["upsert", "update", "delete", "select", "order", "limit", "eq", "neq", "is", "not", "or"]) {
+      for (const method of ["upsert", "update", "delete", "select", "order", "limit", "eq", "neq", "is", "not", "or", "range"]) {
         builder[method] = () => builder;
       }
       builder.then = (resolve: (value: unknown) => void) => resolve(result(table));
@@ -94,6 +103,9 @@ vi.mock("@/lib/supabase/client", () => ({
 const { SecuritySettings } = await import("@/components/settings/security-settings");
 const { OfflineSettings } = await import("@/components/settings/offline-settings");
 const { DEVICE_ID_KEY_PREFIX } = await import("@/components/account/device-registry");
+const { OfflineFilesRow } = await import("@/components/offline/offline-files-row");
+const { getOfflineCopy, resetOfflineCopy, setOfflineCopy } = await import("@/lib/sync/offline-copy");
+const { syncSummary } = await import("@/components/settings/offline-status");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -221,5 +233,50 @@ describe("OfflineSettings", () => {
     await act(async () => button("Discard and clear").click());
     await flush();
     expect(mocks.engine.clearLocal).toHaveBeenLastCalledWith({ force: true });
+  });
+});
+
+describe("Offline files row", () => {
+  const file = { id: "f1", item_id: null, size_bytes: 2048, sha256: "a".repeat(64), wrapped_key: null, deleted: false };
+
+  function filesEngine(cached: string[]) {
+    return {
+      cachedAttachmentIds: vi.fn(async () => new Set(cached)),
+      cacheAttachment: vi.fn(async () => true),
+      getCachedAttachment: vi.fn(async () => null),
+      removeCachedAttachment: vi.fn(async () => undefined),
+    };
+  }
+
+  afterEach(() => {
+    mocks.attachments.length = 0;
+    resetOfflineCopy();
+  });
+
+  it("clears the files-missing status once every file is saved on this device", async () => {
+    mocks.attachments.push(file);
+    setOfflineCopy({ filesSaved: false, filesFailed: true });
+    await act(async () => root.render(<OfflineFilesRow engine={filesEngine(["f1"]) as never} userId={USER} online />));
+    await flush();
+    expect(byText(/All 1 file .* saved on this device/)).toBeTruthy();
+    expect(getOfflineCopy()).toMatchObject({ filesSaved: true, filesFailed: false });
+  });
+
+  it("keeps a download action and reports missing files when a download fails", async () => {
+    mocks.attachments.push(file);
+    await act(async () => root.render(<OfflineFilesRow engine={filesEngine([]) as never} userId={USER} online />));
+    await flush();
+    await act(async () => button(/^Download/).click());
+    await flush();
+    expect(mocks.download).toHaveBeenCalledTimes(1);
+    expect(getOfflineCopy()).toMatchObject({ filesSaved: false, filesFailed: true });
+    expect(button(/^Download/)).toBeTruthy();
+  });
+
+  it("keeps the last-synced time visible while offline or after an error", () => {
+    const status = { state: "idle", pending: 0, failed: 0, offlineReady: true, lastSyncAt: new Date().toISOString() } as SyncStatus;
+    expect(syncSummary(status, false)).toMatch(/^Offline\..*Last synced just now\.$/);
+    expect(syncSummary({ ...status, state: "error", errorCode: "network" }, true)).toMatch(/Last synced just now\.$/);
+    expect(syncSummary({ ...status, lastSyncAt: undefined }, false)).toMatch(/Not synced yet\.$/);
   });
 });

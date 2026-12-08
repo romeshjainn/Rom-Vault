@@ -15,6 +15,7 @@ import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { LinkPreview } from "@/components/notes/link-preview";
 import { LinkedText } from "@/components/notes/linked-text";
 import { ReminderFile } from "@/components/important-dates/reminder-file";
+import { normalizeUrl } from "@/lib/validation/url";
 
 type ReminderDetailProps = {
   reminder: Reminder | null;
@@ -128,7 +129,7 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
               {reminder.urls.map((url) => (
                 <li key={url}>
                   <a
-                    href={url}
+                    href={normalizeUrl(url) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="group relative block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"

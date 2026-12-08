@@ -42,8 +42,9 @@ export const OFFLINE_TONES: Record<Readiness["tone"], string> = {
 
 export function syncSummary(status: SyncStatus | null, online: boolean) {
   if (!status) return "Sync starts after your vault is unlocked.";
-  if (!online || status.state === "offline") return "Offline. Changes are saved here and sync when you reconnect.";
+  const last = status.lastSyncAt ? `Last synced ${formatRelative(status.lastSyncAt)}` : "Not synced yet";
+  if (!online || status.state === "offline") return `Offline. Changes are saved here and sync when you reconnect. ${last}.`;
   if (status.state === "syncing") return "Syncing…";
-  if (status.state === "error") return status.errorCode ? syncErrorMessage(status.errorCode) : "Last sync failed.";
-  return status.lastSyncAt ? `Last synced ${formatRelative(status.lastSyncAt)}` : "Not synced yet";
+  if (status.state === "error") return `${status.errorCode ? syncErrorMessage(status.errorCode) : "Last sync failed."} ${last}.`;
+  return last;
 }

@@ -31,6 +31,7 @@ import { ChecklistView } from "@/components/notes/checklist-view";
 import { LinkPreview } from "@/components/notes/link-preview";
 import { LinkedText } from "@/components/notes/linked-text";
 import { NoteTypeChip } from "@/components/notes/note-type-chip";
+import { normalizeUrl } from "@/lib/validation/url";
 
 type NoteDetailProps = {
   note: NoteItem | null;
@@ -141,7 +142,7 @@ export function NoteDetail({
             <LinkPreview note={note} size="lg" className="bg-card" />
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" className="h-11 md:h-9" asChild>
-                <a href={note.url} target="_blank" rel="noopener noreferrer">
+                <a href={normalizeUrl(note.url ?? "") ?? undefined} target="_blank" rel="noopener noreferrer">
                   <ExternalLink aria-hidden />
                   Open link
                 </a>

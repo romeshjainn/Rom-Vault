@@ -1,12 +1,15 @@
+import { openUploadStore } from "@/lib/files/upload-store";
 import { disableOfflineShell } from "@/lib/pwa/register";
 import { clearShareInbox } from "@/lib/share-inbox/native";
 import { clearSmsState } from "@/lib/sms/state-store";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { localDbName } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
+import { clearSavedBiometric } from "@/lib/sync/sign-out-cleanup";
 import { cancelAllNotifications } from "@/lib/reminders/native";
 import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
+import { forgetOfflineUser } from "@/lib/vault/offline-identity";
 import { DEVICE_ID_KEY_PREFIX } from "@/components/account/device-registry";
 
 function deleteDatabase(name: string): Promise<void> {
@@ -23,8 +26,17 @@ function deleteDatabase(name: string): Promise<void> {
   });
 }
 
-export async function wipeDeviceData({ userId, engine }: { userId: string; engine: SyncEngine | null }): Promise<void> {
+export async function wipeDeviceData({
+  userId,
+  engine,
+  clearBiometric = clearSavedBiometric,
+}: {
+  userId: string;
+  engine: SyncEngine | null;
+  clearBiometric?: (userId: string) => Promise<void>;
+}): Promise<void> {
   await clearDeviceKey(userId).catch(() => undefined);
+  await clearBiometric(userId).catch(() => undefined);
   await cancelAllNotifications().catch(() => undefined);
   await clearSmsState(userId).catch(() => undefined);
   await clearShareInbox().catch(() => undefined);
@@ -35,8 +47,12 @@ export async function wipeDeviceData({ userId, engine }: { userId: string; engin
   try {
     await deleteDatabase(localDbName(userId));
   } catch {}
+  await openUploadStore(userId)
+    .destroy()
+    .catch(() => undefined);
   await clearCachedKeyring(userId).catch(() => undefined);
   setOfflineEnabled(false);
+  forgetOfflineUser();
   await disableOfflineShell().catch(() => undefined);
   try {
     localStorage.removeItem(`${DEVICE_ID_KEY_PREFIX}${userId}`);

@@ -2,12 +2,15 @@ import { disableOfflineShell } from "@/lib/pwa/register";
 import { createSyncEngine, type SyncEngine, type SyncSupabaseClient } from "@/lib/sync/engine";
 import { openLocalDb } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
+import { clearShareInbox } from "@/lib/share-inbox/native";
 import { clearSmsState } from "@/lib/sms/state-store";
 import { createLogger } from "@/lib/security/logger";
 import { cancelAllNotifications } from "@/lib/reminders/native";
+import { createNativeBiometricStore } from "@/lib/vault/biometric-store";
 import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { forgetOfflineUser } from "@/lib/vault/offline-identity";
+import { createPasskeyBiometricStore } from "@/lib/vault/passkey-store";
 
 export const SIGN_OUT_FLUSH_TIMEOUT_MS = 5_000;
 
@@ -19,11 +22,16 @@ export type SignOutCleanupOptions = {
   isOnline?: () => boolean;
   clearKeyring?: (userId: string) => Promise<void>;
   disableShell?: () => Promise<unknown>;
+  clearBiometric?: (userId: string) => Promise<void>;
 };
 
 export type SignOutCleanupResult = { removed: boolean; keptPendingChanges: number };
 
 const log = createLogger("sync");
+
+export async function clearSavedBiometric(userId: string): Promise<void> {
+  await (createNativeBiometricStore() ?? createPasskeyBiometricStore())?.clear(userId);
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
@@ -45,11 +53,14 @@ export async function clearLocalDataOnSignOut(options: SignOutCleanupOptions): P
   const { userId, supabase } = options;
   const clearKeyring = options.clearKeyring ?? clearCachedKeyring;
   const disableShell = options.disableShell ?? disableOfflineShell;
+  const clearBiometric = options.clearBiometric ?? clearSavedBiometric;
   let result: SignOutCleanupResult = { removed: false, keptPendingChanges: 0 };
 
   await clearDeviceKey(userId).catch(() => undefined);
   await cancelAllNotifications().catch(() => undefined);
   await clearSmsState(userId).catch(() => undefined);
+  await clearShareInbox().catch(() => undefined);
+  await clearBiometric(userId).catch(() => undefined);
   if (options.engine) await options.engine.stop().catch(() => undefined);
 
   const flusher = createSyncEngine({
