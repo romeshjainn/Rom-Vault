@@ -126,8 +126,6 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
     void onRetry();
   };
 
-  if (state === "synced") return null;
-
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>

@@ -58,7 +58,7 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
         <HealthIndicator health={health} display="text" />
       </div>
 
-      <p className="hidden w-24 shrink-0 text-right text-xs text-muted-foreground tabular-nums lg:block">
+      <p className="hidden w-24 shrink-0 truncate text-right text-xs text-muted-foreground tabular-nums lg:block">
         {lastUsedLabel(credential.lastUsedAt)}
       </p>
 

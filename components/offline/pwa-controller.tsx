@@ -49,7 +49,8 @@ function showUpdateToast(worker: ServiceWorker) {
 export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabledInDevelopment = false }: PwaControllerProps) {
   useEffect(() => {
     if (!isServiceWorkerSupported()) return;
-    const allowed = enabledInDevelopment || process.env.NODE_ENV === "production";
+    const localHost = ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+    const allowed = enabledInDevelopment || (process.env.NODE_ENV === "production" && !localHost);
     let disposed = false;
     let stopWatching: (() => void) | null = null;
     let queue: Promise<void> = Promise.resolve();
@@ -60,10 +61,8 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
         stopWatching?.();
         stopWatching = null;
         if (!allowed) {
-          if (!enabled) {
-            await unregisterServiceWorkers();
-            await clearPwaCaches();
-          }
+          await unregisterServiceWorkers();
+          await clearPwaCaches();
           return;
         }
         if (!enabled) await clearShellCaches();

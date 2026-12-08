@@ -36,7 +36,7 @@ export function safeHref(url: string | undefined) {
 }
 
 export function lastUsedLabel(iso?: string) {
-  if (!iso) return "Not opened from Vault";
+  if (!iso) return "Never used";
   const label = formatRelative(iso);
   return label.charAt(0).toUpperCase() + label.slice(1);
 }

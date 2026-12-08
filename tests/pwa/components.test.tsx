@@ -68,9 +68,9 @@ describe("<SyncStatus />", () => {
     return { button: host.querySelector("button")!, onRetry };
   }
 
-  it("renders nothing once synced", () => {
+  it("stays visible once synced", () => {
     const { button } = render({ ...base, lastSyncAt: new Date().toISOString() });
-    expect(button).toBeNull();
+    expect(button?.getAttribute("data-state-sync")).toBe("synced");
   });
 
   it("syncs on click while changes are pending", () => {

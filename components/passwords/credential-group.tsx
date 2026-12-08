@@ -42,17 +42,16 @@ export function CredentialGroup({ group, health, open, onOpenChange, children }:
                 {pinned && <Pin className="size-3.5 shrink-0 text-primary" role="img" aria-label="Has pinned account" />}
                 <HealthIndicator health={health} display="compact" group className="md:hidden" />
               </span>
-              <span className="block truncate text-xs font-normal text-muted-foreground">
-                {group.credentials.map((credential) => credential.username || "No username").join(", ")}
-              </span>
+              <span className="block truncate text-xs font-normal text-muted-foreground md:hidden">{count} accounts</span>
             </span>
             <span className="hidden w-36 shrink-0 font-normal md:block">
               <span className="block text-sm text-muted-foreground">{count} accounts</span>
               <HealthIndicator health={health} display="text" />
             </span>
-            <span className="hidden w-24 shrink-0 text-right text-xs font-normal text-muted-foreground tabular-nums lg:block">
+            <span className="hidden w-24 shrink-0 truncate text-right text-xs font-normal text-muted-foreground tabular-nums lg:block">
               {lastUsedLabel(lastUsed)}
             </span>
+            <span aria-hidden className="w-12 shrink-0 md:w-16" />
           </AccordionTrigger>
           <AccordionContent className="pb-0 [&_p]:mb-0!">
             <ul aria-label={`${group.name} accounts`} className="divide-y border-t bg-subtle">
