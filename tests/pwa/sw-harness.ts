@@ -126,7 +126,7 @@ export function loadServiceWorker(fetchImpl: FetchHandler) {
     calls.push(keyOf(input));
     return fetchImpl(input, init);
   };
-  const context = vm.createContext({ self, caches, fetch: trackedFetch, Response, Headers, URL, Promise, Array, Set, console, crypto, setTimeout });
+  const context = vm.createContext({ self, caches, fetch: trackedFetch, Response, Headers, URL, Promise, Array, Set, console, crypto, setTimeout, clearTimeout });
   vm.runInContext(readFileSync(SW_FILE, "utf8"), context, { filename: "sw.js" });
 
   function dispatch(type: string, extra: Record<string, unknown>) {

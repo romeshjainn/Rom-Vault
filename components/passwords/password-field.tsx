@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptics";
+import { useAutoHide } from "@/lib/use-auto-hide";
 import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
@@ -14,6 +15,7 @@ const iconButton = "size-11 shrink-0 text-muted-foreground hover:text-foreground
 
 export function PasswordField({ password, onCopied }: PasswordFieldProps) {
   const [revealed, setRevealed] = useState(false);
+  useAutoHide(revealed, () => setRevealed(false));
   const { copied, copy } = useCopy();
 
   return (

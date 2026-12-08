@@ -5,6 +5,7 @@ import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { maskNumber } from "@/lib/format";
+import { useAutoHide } from "@/lib/use-auto-hide";
 import { useCopy } from "@/lib/use-copy";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function MaskedValue({ value, label, sensitive = true, requireReveal = fa
   const { copied, copy } = useCopy();
   const hideable = sensitive && (requireReveal || preferences.maskByDefault);
   const masked = hideable && !revealed;
+  useAutoHide(hideable && revealed, () => setRevealed(false));
 
   return (
     <div className={cn("flex min-w-0 items-center gap-1", className)} {...props}>

@@ -7,6 +7,7 @@ export const SHELL_CACHE_PREFIX = CACHE_PREFIX + "shell-";
 export const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAYLOAD_CACHE];
 export const MAX_SHELL_ENTRIES = 40;
 export const MAX_STATIC_ENTRIES = 300;
+export const NAVIGATION_TIMEOUT_MS = 3000;
 
 export type SwStrategy = "navigation" | "network" | "static" | "bypass";
 

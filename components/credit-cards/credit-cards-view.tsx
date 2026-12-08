@@ -10,6 +10,7 @@ import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { withBillingDays } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
+import { useAutoHide } from "@/lib/use-auto-hide";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [revealedId, setRevealedId] = useState<string | undefined>();
+  useAutoHide(revealedId !== undefined, () => setRevealedId(undefined));
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<CreditCard | undefined>();

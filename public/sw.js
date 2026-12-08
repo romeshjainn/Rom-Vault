@@ -11,6 +11,7 @@ const SHELL_CACHE_PREFIX = CACHE_PREFIX + "shell-";
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAYLOAD_CACHE];
 const MAX_SHELL_ENTRIES = 40;
 const MAX_STATIC_ENTRIES = 300;
+const NAVIGATION_TIMEOUT_MS = 3000;
 const NEVER_CACHE_PREFIXES = ["/api", "/s", "/login"];
 const OFFLINE_FALLBACK_PREFIXES = ["/login"];
 const NEVER_CACHE_EXACT = ["/sw.js", "/manifest.webmanifest", "/ota/manifest.json"];
@@ -638,27 +639,49 @@ async function handleNetworkNavigation(event) {
   }
 }
 
+async function networkNavigation(event) {
+  const response = await fetchNavigation(event);
+  const gated = await gateNavigation(event, response).catch(() => response);
+  if (gated === response && isCacheableResponse(response, "navigation")) {
+    event.waitUntil(storeShell(event.request.url, response.clone()));
+  }
+  return gated;
+}
+
+async function savedShell(url) {
+  if (!(await isShellEnabled())) return undefined;
+  const bundled = await readOtaState()
+    .then((state) => confirmedShell(state, url))
+    .catch(() => undefined);
+  if (bundled) return bundled;
+  const cache = await caches.open(SHELL_CACHE);
+  return (await cache.match(shellCacheKey(url))) || undefined;
+}
+
 async function handleNavigation(event) {
   const request = event.request;
-  try {
-    const response = await fetchNavigation(event);
-    const gated = await gateNavigation(event, response).catch(() => response);
-    if (gated === response && isCacheableResponse(response, "navigation")) {
-      event.waitUntil(storeShell(request.url, response.clone()));
+  const network = networkNavigation(event);
+  event.waitUntil(network.catch(() => undefined));
+  const saved = await savedShell(request.url).catch(() => undefined);
+  if (!saved) {
+    try {
+      return await network;
+    } catch {
+      return offlineResponse(request);
     }
-    return gated;
-  } catch {
-    if (await isShellEnabled()) {
-      const bundled = await readOtaState()
-        .then((state) => confirmedShell(state, request.url))
-        .catch(() => undefined);
-      if (bundled) return bundled;
-      const cache = await caches.open(SHELL_CACHE);
-      const cached = await cache.match(shellCacheKey(request.url));
-      if (cached) return cached;
-    }
-    return offlineResponse(request);
   }
+  let timer;
+  const outcome = await Promise.race([
+    network.then(
+      (response) => response,
+      () => saved,
+    ),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(saved), NAVIGATION_TIMEOUT_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  return outcome;
 }
 
 async function handleStatic(event) {

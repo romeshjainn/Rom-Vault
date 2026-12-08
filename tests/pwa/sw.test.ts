@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NAVIGATION_TIMEOUT_MS, SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
 import { assetRequest, html, loadServiceWorker, makeResponse, navRequest, ORIGIN } from "./sw-harness";
 
 const offline = async (): Promise<Response> => {
@@ -28,6 +28,65 @@ describe("service worker", () => {
     const response = await sw.fetch(navRequest("/passwords")).settled();
     expect(response!.status).toBe(200);
     expect(await response!.text()).toBe("<html>passwords</html>");
+  });
+
+  describe("on a slow connection", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("serves the saved shell after the timeout and refreshes it when the network answers", async () => {
+      vi.useFakeTimers();
+      let release: (response: Response) => void = () => undefined;
+      let slow = false;
+      const sw = loadServiceWorker(async () => {
+        if (!slow) return html("<html>cards v1</html>");
+        return new Promise<Response>((resolve) => {
+          release = resolve;
+        });
+      });
+      await sw.caches.open(SHELL_CACHE);
+      await sw.fetch(navRequest("/credit-cards")).settled();
+      slow = true;
+      const pending = sw.fetch(navRequest("/credit-cards"));
+      await vi.advanceTimersByTimeAsync(NAVIGATION_TIMEOUT_MS);
+      expect(await (await pending.responded)!.text()).toBe("<html>cards v1</html>");
+      release(html("<html>cards v2</html>"));
+      await pending.settled();
+      const cached = await sw.caches.stores.get(SHELL_CACHE)!.match(ORIGIN + "/credit-cards");
+      expect(await cached!.text()).toBe("<html>cards v2</html>");
+    });
+
+    it("prefers the network when it answers before the timeout", async () => {
+      vi.useFakeTimers();
+      let version = 1;
+      const sw = loadServiceWorker(async () => html(`<html>notes v${version}</html>`));
+      await sw.caches.open(SHELL_CACHE);
+      await sw.fetch(navRequest("/notes")).settled();
+      version = 2;
+      const response = await sw.fetch(navRequest("/notes")).settled();
+      expect(await response!.text()).toBe("<html>notes v2</html>");
+    });
+
+    it("waits for the network when nothing is saved", async () => {
+      vi.useFakeTimers();
+      let release: (response: Response) => void = () => undefined;
+      const sw = loadServiceWorker(
+        () =>
+          new Promise<Response>((resolve) => {
+            release = resolve;
+          }),
+      );
+      const pending = sw.fetch(navRequest("/vehicle"));
+      let done = false;
+      void pending.responded!.then(() => {
+        done = true;
+      });
+      await vi.advanceTimersByTimeAsync(NAVIGATION_TIMEOUT_MS * 2);
+      expect(done).toBe(false);
+      release(html("<html>vehicle</html>"));
+      expect(await (await pending.settled())!.text()).toBe("<html>vehicle</html>");
+    });
   });
 
   it("returns the offline page for uncached navigations while offline", async () => {
