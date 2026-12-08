@@ -264,7 +264,6 @@ export type DebitCard = {
   nickname: string;
   number: string;
   expiry: string;
-  cvv: string;
   network: CardNetwork;
   tier: string;
   contactless: boolean;
@@ -276,6 +275,8 @@ export type DebitCard = {
 
 export type CredentialCategory = "social" | "banking" | "work" | "shopping" | "email" | "custom";
 
+export type PasswordCheck = { weak: boolean; feedback: string | null; reuseKey: string };
+
 export type Credential = {
   id: string;
   name: string;
@@ -284,6 +285,7 @@ export type Credential = {
   contactId?: string;
   recoveryContactId?: string;
   password: string;
+  passwordCheck?: PasswordCheck;
   category: CredentialCategory;
   favorite: boolean;
   notes?: string;
@@ -311,7 +313,6 @@ export type CreditCard = BalanceTracking & {
   holder: string;
   number: string;
   expiry: string;
-  cvv: string;
   network?: CardNetwork;
   tier: string;
   contactless: boolean;

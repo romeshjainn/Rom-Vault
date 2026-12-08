@@ -13,11 +13,12 @@ import { VehicleForm } from "@/components/vehicles/vehicle-form";
 import { creditCard } from "../relations/fixtures";
 
 const session = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+const revealed = vi.hoisted(() => ({ current: null as unknown }));
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => session.current }));
 vi.mock("@/lib/vault-store", () => ({
-  useVault: () => ({ profile: { name: "Asha", phone: "", email: "", address: "" }, contacts: [], bankAccounts: [], creditCards: [], debitCards: [], preferences: {} }),
+  useVault: () => ({ profile: { name: "Asha", phone: "", email: "", address: "" }, contacts: [], bankAccounts: [], creditCards: [], debitCards: [], preferences: {}, actions: { reveal: async () => revealed.current } }),
 }));
 vi.mock("@/components/cards/card-scanner", () => ({ CardScanner: () => null }));
 vi.mock("@/components/settings/change-master-password-dialog", () => ({ ChangeMasterPasswordDialog: () => null }));
@@ -105,6 +106,7 @@ describe("credit cards", () => {
       outstanding: 5000,
       statements: [{ id: "b1", statementDate: "2026-11-05", dueDate: "2026-12-10", amount: 1200 }],
     });
+    revealed.current = card;
     const saved: CreditCard[] = [];
     await act(async () => root.render(<cardForm.CreditCardFormSheet open onOpenChange={() => undefined} card={card} onSave={(next: CreditCard) => saved.push(next)} />));
     const input = document.querySelector<HTMLInputElement>('input[id$="-outstanding"]')!;

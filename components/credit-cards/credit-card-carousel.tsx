@@ -13,8 +13,7 @@ import { SelectableStrip } from "@/components/common/selectable-strip";
 type CreditCardCarouselProps = {
   cards: CreditCard[];
   selectedId: string;
-  revealedId?: string;
-  revealAll?: boolean;
+  revealed?: { id: string; number: string };
   onSelect: (id: string) => void;
 };
 
@@ -27,7 +26,7 @@ function captionFor(card: CreditCard, today: string) {
   return { bill, text: bill.dueDate ? `Due ${formatShortDate(bill.dueDate)}` : "Bill generated" };
 }
 
-export function CreditCardCarousel({ cards, selectedId, revealedId, revealAll = false, onSelect }: CreditCardCarouselProps) {
+export function CreditCardCarousel({ cards, selectedId, revealed, onSelect }: CreditCardCarouselProps) {
   const today = useToday();
   return (
     <SelectableStrip
@@ -38,7 +37,13 @@ export function CreditCardCarousel({ cards, selectedId, revealedId, revealAll = 
       getLabel={(card) => `${card.nickname}, ${creditCardFace(card).bankName} card${endingOf(card.number, " ending ")}`}
       label="Your credit cards"
       noun="Card"
-      renderItem={(card) => <PaymentCard card={creditCardFace(card)} kind="Credit" revealed={revealAll || card.id === revealedId} />}
+      renderItem={(card) =>
+        card.id === revealed?.id ? (
+          <PaymentCard card={{ ...creditCardFace(card), number: revealed.number }} kind="Credit" revealed />
+        ) : (
+          <PaymentCard card={creditCardFace(card)} kind="Credit" />
+        )
+      }
       renderCaption={(card, selected) => {
         const caption = captionFor(card, today);
         return (

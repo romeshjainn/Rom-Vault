@@ -8,7 +8,7 @@ import { cardTiers, debitCardFace, detectNetwork, formatCardNumber, validateCard
 import type { CardScan } from "@/lib/card-scan/parse";
 import { newId } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
-import { moneyToInput, parseMoney, validateCvv, validateLength, validateMoney } from "@/lib/validation";
+import { moneyToInput, parseMoney, validateLength, validateMoney } from "@/lib/validation";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,7 +23,7 @@ import { BankMark } from "@/components/cards/bank-mark";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
 import { CardScanner } from "@/components/cards/card-scanner";
-import { CardSecurityFields, cardCvvId, cardNetworkId } from "@/components/cards/card-security-fields";
+import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 
 export const DEBIT_CARD_FORM_ID = "debit-card-form";
@@ -44,10 +44,10 @@ type Draft = Omit<DebitCard, "id" | "accountId" | "network" | "customFields" | "
   posLimit: string;
 };
 
-type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "cvv" | "network" | "tier" | "atmLimit" | "posLimit" | "customFields";
+type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "network" | "tier" | "atmLimit" | "posLimit" | "customFields";
 type Errors = Partial<Record<ErrorKey, string>>;
 
-const MORE_KEYS: ErrorKey[] = ["cvv", "network", "tier", "atmLimit", "posLimit", "customFields"];
+const MORE_KEYS: ErrorKey[] = ["network", "tier", "atmLimit", "posLimit", "customFields"];
 
 export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: DebitCardFormProps) {
   const id = useId();
@@ -58,7 +58,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     nickname: "",
     number: "",
     expiry: "",
-    cvv: "",
     tier: "",
     contactless: false,
     ...card,
@@ -74,7 +73,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     number: cardNumberId(id),
     expiry: cardExpiryId(id),
     nickname: `${id}-nickname`,
-    cvv: cardCvvId(id),
     network: cardNetworkId(id),
     tier: `${id}-tier`,
     atmLimit: `${id}-atm`,
@@ -124,7 +122,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       number: basics.number,
       expiry: basics.expiry,
       nickname: validateLength(draft.nickname, 40),
-      cvv: validateCvv(draft.cvv, draft.network),
       network: draft.network ? null : "Choose the card network",
       tier: validateLength(draft.tier, 40),
       atmLimit: limit(draft.atmLimit),
@@ -225,16 +222,14 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       </CardBasicsFields>
 
       <Accordion type="multiple" value={more} onValueChange={setMore} className="rounded-xl border bg-card px-4">
-        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, network, limits">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="Network, limits">
           <div className="space-y-5 pt-1">
-            <CardSecurityFields
+            <CardNetworkField
               idPrefix={id}
-              cvv={draft.cvv}
               network={draft.network}
               detected={Boolean(draft.network) && draft.network === detectNetwork(draft.number)}
-              cvvError={errors.cvv}
               networkError={errors.network}
-              onChange={update}
+              onChange={(network) => update({ network })}
             />
 
             <FormField id={fieldIds.tier} label="Card type" optional error={errors.tier}>

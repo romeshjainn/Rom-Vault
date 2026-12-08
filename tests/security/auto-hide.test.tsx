@@ -12,9 +12,9 @@ let container: HTMLDivElement;
 let root: Root;
 let visibility: DocumentVisibilityState = "visible";
 
-function reveal() {
+async function reveal() {
   const button = container.querySelector<HTMLButtonElement>('button[aria-label="Show password"]');
-  act(() => button!.click());
+  await act(async () => button!.click());
 }
 
 beforeEach(() => {
@@ -24,7 +24,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  act(() => root.render(<PasswordField password={SECRET} onCopied={() => undefined} />));
+  act(() => root.render(<PasswordField password={"•".repeat(12)} reveal={() => Promise.resolve(SECRET)} onCopied={() => undefined} />));
 });
 
 afterEach(() => {
@@ -34,8 +34,8 @@ afterEach(() => {
 });
 
 describe("revealed secrets hide themselves", () => {
-  it("hides after the reveal timeout", () => {
-    reveal();
+  it("hides after the reveal timeout", async () => {
+    await reveal();
     expect(container.textContent).toContain(SECRET);
     act(() => vi.advanceTimersByTime(REVEAL_TIMEOUT_MS - 1));
     expect(container.textContent).toContain(SECRET);
@@ -43,17 +43,17 @@ describe("revealed secrets hide themselves", () => {
     expect(container.textContent).not.toContain(SECRET);
   });
 
-  it("hides when the app goes to the background", () => {
-    reveal();
+  it("hides when the app goes to the background", async () => {
+    await reveal();
     visibility = "hidden";
     act(() => document.dispatchEvent(new Event("visibilitychange")));
     expect(container.textContent).not.toContain(SECRET);
   });
 
-  it("does nothing while hidden", () => {
+  it("does nothing while hidden", async () => {
     act(() => vi.advanceTimersByTime(REVEAL_TIMEOUT_MS * 2));
     expect(container.textContent).not.toContain(SECRET);
-    reveal();
+    await reveal();
     expect(container.textContent).toContain(SECRET);
   });
 });

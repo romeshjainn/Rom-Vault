@@ -39,6 +39,7 @@ export type { CollectionKey, Collections, ConflictNotice, ItemMeta, ItemOf, NewS
 
 type VaultActions = {
   save: <K extends CollectionKey>(key: K, item: ItemOf<K>) => void;
+  reveal: <K extends CollectionKey>(key: K, id: string) => Promise<ItemOf<K> | null>;
   remove: <K extends CollectionKey>(key: K, id: string) => () => void;
   discardAttachments: (ids: string[]) => Promise<number>;
   createShare: (input: NewShare) => Promise<Share>;
@@ -278,6 +279,7 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
     const locked = () => Promise.reject(new Error("Your vault is locked. Unlock it and try again."));
     return {
       save: (key, item) => store?.save(key, item),
+      reveal: (key, id) => (store ? store.reveal(key, id) : locked()),
       remove: (key, id) => store?.remove(key, id) ?? (() => undefined),
       discardAttachments: (ids) => (store ? store.discardAttachments(ids) : locked()),
       createShare: (input) => (store ? store.createShare(input) : locked()),

@@ -4,6 +4,7 @@ import { KeyRound, Pin, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
+import { useVault } from "@/lib/vault-store";
 import { hostOf, lastUsedLabel } from "@/lib/credentials";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { HealthIndicator } from "@/components/passwords/health-indicator";
@@ -19,6 +20,7 @@ type CredentialRowProps = {
 };
 
 export function CredentialRow({ credential, health, onOpen, onPasswordCopied, menu, variant = "default" }: CredentialRowProps) {
+  const { actions } = useVault();
   const account = variant === "account";
   const host = hostOf(credential.url);
   const secondary = account ? credential.name : credential.username;
@@ -72,7 +74,14 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
         ) : (
           <span className="hidden size-8 md:block" aria-hidden />
         )}
-        <QuickCopyButton label="password" itemName={credential.name} value={credential.password} icon={KeyRound} onCopied={onPasswordCopied} />
+        <QuickCopyButton
+          label="password"
+          itemName={credential.name}
+          value={credential.password}
+          reveal={() => actions.reveal("credentials", credential.id).then((full) => full?.password)}
+          icon={KeyRound}
+          onCopied={onPasswordCopied}
+        />
         {menu}
       </div>
     </li>

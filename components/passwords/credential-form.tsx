@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SlidersHorizontal, AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/credentials";
 import { findReuse } from "@/lib/password-health";
 import { TEXT_LIMITS, urlField, validateUrl } from "@/lib/validation";
+import { useVault } from "@/lib/vault-store";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { factsFor } from "@/lib/personal/details";
 import { Button } from "@/components/ui/button";
@@ -64,12 +65,16 @@ const FIELD_IDS: Record<FieldKey, string> = {
 const FIELD_ORDER: FieldKey[] = ["url", "name", "username", "password", "notes", "customFields"];
 
 export function CredentialForm({ credential: c, contacts, credentials = [], initialPassword = "", onSave }: CredentialFormProps) {
+  const { actions } = useVault();
   const details = usePersonalDetails();
   const ownContacts = factsFor(details, "email", "phone", "altPhone");
   const [name, setName] = useState(c?.name ?? "");
   const [url, setUrl] = useState(c?.url ?? "");
   const [username, setUsername] = useState(c?.username ?? "");
-  const [password, setPassword] = useState(c?.password ?? initialPassword);
+  const sealed = c?.password ?? "";
+  const [original, setOriginal] = useState(c ? sealed : initialPassword);
+  const [password, setPassword] = useState(c ? sealed : initialPassword);
+  const [unsealing, setUnsealing] = useState(Boolean(c && sealed));
   const [category, setCategory] = useState<CredentialCategory>(c?.category ?? "custom");
   const [recoveryContactId, setRecoveryContactId] = useState(c?.recoveryContactId);
   const [favorite, setFavorite] = useState(c?.favorite ?? false);
@@ -80,13 +85,38 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   const [sections, setSections] = useState<string[]>([]);
   const [suggestedName, setSuggestedName] = useState("");
   const [categoryTouched, setCategoryTouched] = useState(Boolean(c));
-  const changed = useChangedSinceMount({ name, url, username, password, category, recoveryContactId, favorite, notes, customFields });
-  useReportUnsaved(changed || (Boolean(initialPassword) && password === initialPassword));
+  const changed = useChangedSinceMount({ name, url, username, category, recoveryContactId, favorite, notes, customFields });
+  useReportUnsaved(changed || password !== original || (Boolean(initialPassword) && password === initialPassword));
+
+  const credentialId = c?.id;
+  useEffect(() => {
+    if (!credentialId || !sealed) return;
+    let active = true;
+    actions
+      .reveal("credentials", credentialId)
+      .catch(() => null)
+      .then((full) => {
+        if (!active) return;
+        if (full?.password) {
+          setOriginal(full.password);
+          setPassword(full.password);
+        } else {
+          toast.error("Couldn't open the saved password", { description: "Leave it as it is to keep it, or type a new one." });
+        }
+        setUnsealing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [actions, credentialId, sealed]);
+
+  const keepingSealed = Boolean(sealed) && original === sealed && password === sealed;
+  const typedPassword = keepingSealed ? "" : password;
 
   const keptContact = c?.contactId && username === c.username ? contacts.find((contact) => contact.id === c.contactId) : undefined;
   const linkedContact = keptContact ?? findContactByValue(contacts, username);
   const recoveryExists = recoveryContactId ? contacts.some((contact) => contact.id === recoveryContactId) : false;
-  const reusedBy = findReuse(password, credentials, c?.id);
+  const reusedBy = findReuse(typedPassword, credentials, c?.id);
   const normalizedUrl = url.trim() && !errors.url ? normalizeUrl(url) : "";
 
   function clearError(key: FieldKey) {
@@ -115,6 +145,12 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
 
   function leaveField(event: React.FocusEvent<HTMLFormElement>) {
     if (event.target.id === FIELD_IDS.username) checkField("username", username);
+  }
+
+  function changePassword(value: string) {
+    if (keepingSealed) setPassword(value.startsWith(sealed) ? value.slice(sealed.length) : sealed.startsWith(value) ? "" : value);
+    else setPassword(value);
+    clearError("password");
   }
 
   async function pastePassword() {
@@ -166,7 +202,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() })),
       createdAt: c?.createdAt ?? now,
       updatedAt: now,
-      passwordChangedAt: c && c.password === password ? c.passwordChangedAt : now,
+      passwordChangedAt: c && original === password ? c.passwordChangedAt : now,
     });
   }
 
@@ -260,6 +296,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         label="Password"
         required
         error={errors.password}
+        hint={unsealing ? "Opening your saved password…" : undefined}
         describedBy={reusedBy.length > 0 ? "credential-password-reuse" : undefined}
       >
         {(control) => (
@@ -270,18 +307,16 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
                 label="Password"
                 value={password}
                 mono
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  clearError("password");
-                }}
+                onChange={(event) => changePassword(event.target.value)}
                 onBlur={() => checkField("password", password)}
+                disabled={unsealing}
                 enterKeyHint="done"
                 placeholder="Type it here"
                 autoComplete="new-password"
                 maxLength={PASSWORD_MAX_LENGTH}
               />
             </div>
-            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Paste password" title="Paste password" onClick={() => void pastePassword()}>
+            <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Paste password" title="Paste password" disabled={unsealing} onClick={() => void pastePassword()}>
               <ClipboardPaste aria-hidden />
             </Button>
             <Button
@@ -289,6 +324,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
               variant="outline"
               aria-expanded={generatorOpen}
               aria-controls="credential-generator"
+              disabled={unsealing}
               onClick={() => setGeneratorOpen((value) => !value)}
               className={cn("h-11 shrink-0 md:h-9", generatorOpen && "border-primary text-primary hover:text-primary")}
             >
@@ -299,7 +335,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         )}
       </FormField>
       <div className="-mt-2 space-y-1.5">
-        <StrengthMeter password={password} showFeedback />
+        <StrengthMeter password={typedPassword} showFeedback />
         {reusedBy.length > 0 && (
           <p id="credential-password-reuse" className="flex gap-1.5 text-xs text-warning">
             <AlertTriangle className="mt-px size-3.5 shrink-0" aria-hidden />

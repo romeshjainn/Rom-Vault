@@ -49,6 +49,7 @@ import { FormField, inputClass, triggerClass, type FieldControlProps } from "@/c
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
+import { RevealedForm } from "@/components/cards/revealed-form";
 
 type BankAccountFormProps = {
   open: boolean;
@@ -444,7 +445,9 @@ export function BankAccountForm({ open, onOpenChange, account, onSave }: BankAcc
       formId={FORM_ID}
       submitLabel={account ? "Save changes" : "Add account"}
     >
-      <AccountForm account={account} onSave={onSave} />
+      <RevealedForm collection="bankAccounts" id={account?.id} label="account" onFailed={() => onOpenChange(false)}>
+        {(saved) => <AccountForm account={saved} onSave={onSave} />}
+      </RevealedForm>
     </FormOverlay>
   );
 }

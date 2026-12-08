@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, ClipboardCopy, History, ListPlus, Plus, Lock, MoreHorizontal, Pencil, Share2, Star, Trash2, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -7,6 +8,7 @@ import type { BankAccount, Contact, CreditCard, DebitCard } from "@/lib/types";
 import { bankFace, bankInitials, bankNameOf, banks } from "@/lib/banks";
 import { endingOf, formatDate, lastFour, plural } from "@/lib/format";
 import { bankEntry } from "@/lib/money";
+import { useVault } from "@/lib/vault-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,6 +97,8 @@ export function BankAccountDetails({
   const bankName = bankNameOf(account.bank, account.bankName);
   const history = account.balanceHistory ?? [];
   const linkedCount = debitCards.length + autopayCards.length;
+  const { actions } = useVault();
+  const revealNumber = useCallback(() => actions.reveal("bankAccounts", account.id).then((item) => item?.accountNumber ?? null), [actions, account.id]);
 
   return (
     <div
@@ -178,7 +182,7 @@ export function BankAccountDetails({
                 <dt className="text-xs text-muted-foreground">Account number</dt>
                 <dd>
                   {account.accountNumber ? (
-                    <MaskedValue value={account.accountNumber} label="Account number" className="-mr-1.5" />
+                    <MaskedValue value={account.accountNumber} label="Account number" reveal={revealNumber} className="-mr-1.5" />
                   ) : (
                     <span className="text-sm text-muted-foreground">—</span>
                   )}

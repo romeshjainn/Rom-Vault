@@ -5,7 +5,7 @@ import { CalendarClock, Ellipsis, ExternalLink, LifeBuoy, ListPlus, Lock, Pencil
 import { cn } from "@/lib/utils";
 import type { Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
-import { getStrength, PASSWORD_MAX_AGE_DAYS } from "@/lib/password-health";
+import { PASSWORD_MAX_AGE_DAYS } from "@/lib/password-health";
 import { credentialCategories, hostOf, lastUsedLabel, safeHref } from "@/lib/credentials";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { byId } from "@/lib/selectors";
@@ -46,7 +46,7 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
 }
 
 export function CredentialDetail({ credential, health, open, onOpenChange, onEdit, onDelete, onTogglePin, onUsed }: CredentialDetailProps) {
-  const { contacts, credentials } = useVault();
+  const { contacts, credentials, actions } = useVault();
   const href = safeHref(credential.url);
   const host = hostOf(href ?? credential.url);
   const reusedNames = (health?.reusedWith ?? []).map((id) => byId(credentials, id)?.name).filter((name): name is string => Boolean(name));
@@ -58,7 +58,7 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
   const warnings = [
     health?.weak && {
       title: "This password is weak",
-      body: `${getStrength(credential.password).feedback ?? "It's easy to guess."} Generate a stronger one and change it on the site.`,
+      body: `${credential.passwordCheck?.feedback ?? "It's easy to guess."} Generate a stronger one and change it on the site.`,
       tone: "text-destructive",
       surface: "bg-destructive/10",
     },
@@ -128,7 +128,12 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
 
         <dl className="divide-y rounded-xl border bg-card px-4">
           <CopyField label={usernameContact ? `Username · ${usernameContact.label}` : "Username"} value={credential.username || undefined} />
-          <PasswordField key={`${credential.id}-${open}`} password={credential.password} onCopied={onUsed} />
+          <PasswordField
+            key={`${credential.id}-${open}`}
+            password={credential.password}
+            reveal={() => actions.reveal("credentials", credential.id).then((full) => full?.password)}
+            onCopied={onUsed}
+          />
           {credential.url && (
             <div className="flex min-h-12 items-center gap-3 py-2">
               <div className="min-w-0 flex-1">

@@ -21,6 +21,7 @@ import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { DebitCardDetails } from "@/components/debit-cards/debit-card-details";
 import { DEBIT_CARD_FORM_ID, DebitCardForm } from "@/components/debit-cards/debit-card-form";
+import { RevealedForm } from "@/components/cards/revealed-form";
 
 type DebitCardsViewProps = { initialId?: string; startAdding?: boolean; accountId?: string };
 
@@ -109,13 +110,9 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         formId={DEBIT_CARD_FORM_ID}
         submitLabel={editing ? "Save changes" : "Add card"}
       >
-        <DebitCardForm
-          key={`${editing?.id ?? "new"}-${formKey}`}
-          card={editing}
-          accounts={accounts}
-          defaultAccountId={accountId}
-          onSave={handleSave}
-        />
+        <RevealedForm key={`${editing?.id ?? "new"}-${formKey}`} collection="debitCards" id={editing?.id} label="card" onFailed={() => setFormOpen(false)}>
+          {(saved) => <DebitCardForm card={saved} accounts={accounts} defaultAccountId={accountId} onSave={handleSave} />}
+        </RevealedForm>
       </FormOverlay>
     </>
   );

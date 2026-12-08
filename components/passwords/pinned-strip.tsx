@@ -2,6 +2,7 @@
 
 import { KeyRound } from "lucide-react";
 import type { Credential } from "@/lib/types";
+import { useVault } from "@/lib/vault-store";
 import { hostOf } from "@/lib/credentials";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { QuickCopyButton } from "@/components/passwords/quick-copy-button";
@@ -13,6 +14,7 @@ type PinnedStripProps = {
 };
 
 export function PinnedStrip({ credentials, onOpen, onPasswordCopied }: PinnedStripProps) {
+  const { actions } = useVault();
   return (
     <section className="space-y-2.5" aria-labelledby="pinned-logins">
       <div className="flex items-baseline justify-between gap-3">
@@ -33,6 +35,7 @@ export function PinnedStrip({ credentials, onOpen, onPasswordCopied }: PinnedStr
                 label="password"
                 itemName={credential.name}
                 value={credential.password}
+                reveal={() => actions.reveal("credentials", credential.id).then((full) => full?.password)}
                 icon={KeyRound}
                 onCopied={() => onPasswordCopied(credential)}
                 className="relative z-10 -mt-1 -mr-1"

@@ -11,7 +11,7 @@ import { withOutstanding } from "@/lib/balances";
 import { newId, nowIso } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
 import { CREDIT_LIMIT_MAX, billingWarning, ordinal, suggestedDueDay } from "@/lib/credit-cards";
-import { moneyToInput, parseMoney, validateCvv, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
+import { moneyToInput, parseMoney, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { factsFor } from "@/lib/personal/details";
 import { useVault } from "@/lib/vault-store";
@@ -23,7 +23,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BankMark } from "@/components/cards/bank-mark";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
 import { CardScanner } from "@/components/cards/card-scanner";
-import { CardSecurityFields, cardCvvId, cardNetworkId } from "@/components/cards/card-security-fields";
+import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
+import { RevealedForm } from "@/components/cards/revealed-form";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
@@ -61,7 +62,6 @@ const ERROR_ORDER = [
   "number",
   "expiry",
   "holder",
-  "cvv",
   "network",
   "tier",
   "statementDay",
@@ -80,7 +80,6 @@ const FORM_ID = "credit-card-form";
 const days = Array.from({ length: 31 }, (_, index) => index + 1);
 const sectionOf: Partial<Record<ErrorKey, string>> = {
   holder: "card",
-  cvv: "card",
   network: "card",
   tier: "card",
   number: "card",
@@ -133,7 +132,6 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
     holder,
     number: "",
     expiry: "",
-    cvv: "",
     tier: "",
     contactless: true,
     autopay: false,
@@ -156,7 +154,6 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
     statementDay: validateDayOfMonth(draft.statementDay),
     dueDay: validateDayOfMonth(draft.dueDay),
     holder: validateLength(draft.holder, 120),
-    cvv: validateCvv(draft.cvv, network),
     network: network || !draft.number ? null : "Choose the card network",
     tier: validateLength(draft.tier, 40),
     outstanding: validateMoney(draft.outstanding, { max: CREDIT_LIMIT_MAX }),
@@ -189,7 +186,6 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     statementDay: `${id}-statement`,
     dueDay: `${id}-due`,
     holder: `${id}-holder`,
-    cvv: cardCvvId(id),
     network: cardNetworkId(id),
     tier: `${id}-tier`,
     outstanding: `${id}-outstanding`,
@@ -376,9 +372,9 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
           title="Card details"
           icon={CardIcon}
           meta={
-            errors.number || errors.expiry || errors.holder || errors.cvv || errors.network || errors.tier
+            errors.number || errors.expiry || errors.holder || errors.network || errors.tier
               ? "Needs attention"
-              : "Number, expiry, CVV"
+              : "Number, expiry, network"
           }
         >
           <div className="space-y-4 pt-1">
@@ -406,14 +402,12 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
                 </>
               )}
             </FormField>
-            <CardSecurityFields
+            <CardNetworkField
               idPrefix={id}
-              cvv={draft.cvv}
               network={draft.network ?? detectNetwork(draft.number) ?? undefined}
               detected={Boolean(detectNetwork(draft.number)) && (draft.network ?? detectNetwork(draft.number)) === detectNetwork(draft.number)}
-              cvvError={errors.cvv}
               networkError={errors.network}
-              onChange={(patch) => update(patch)}
+              onChange={(network) => update({ network })}
             />
             <FormField id={fieldIds.tier} label="Card type" optional error={errors.tier}>
               {(control) => (
@@ -567,7 +561,9 @@ export function CreditCardFormSheet({ open, onOpenChange, card, onSave }: Credit
       formId={FORM_ID}
       submitLabel={card ? "Save changes" : "Add card"}
     >
-      <CreditCardForm key={card?.id ?? "new"} card={card} onSave={onSave} />
+      <RevealedForm key={card?.id ?? "new"} collection="creditCards" id={card?.id} label="card" onFailed={() => onOpenChange(false)}>
+        {(saved) => <CreditCardForm card={saved} onSave={onSave} />}
+      </RevealedForm>
     </FormOverlay>
   );
 }

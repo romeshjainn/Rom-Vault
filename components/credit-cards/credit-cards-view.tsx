@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -28,14 +28,15 @@ import { AmountsToggle } from "@/components/money/amounts-toggle";
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
-  const { creditCards: cards, bankAccounts, actions, preferences } = useVault();
+  const { creditCards: cards, bankAccounts, actions } = useVault();
   const router = useRouter();
   const billing = useBillActions();
   const [showAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
-  const [revealedId, setRevealedId] = useState<string | undefined>();
-  useAutoHide(revealedId !== undefined, () => setRevealedId(undefined));
+  const [revealed, setRevealed] = useState<{ id: string; number: string } | undefined>();
+  const revealing = useRef<string | undefined>(undefined);
+  useAutoHide(revealed !== undefined, () => setRevealed(undefined));
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<CreditCard | undefined>();
@@ -62,7 +63,18 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   function select(id: string) {
     setSelectedId(id);
-    setRevealedId(undefined);
+    revealing.current = undefined;
+    setRevealed(undefined);
+  }
+
+  function revealNumber(card: CreditCard) {
+    const failed = () => toast.error("Couldn't open the card number", { description: "Unlock your vault and try again." });
+    revealing.current = card.id;
+    actions.reveal("creditCards", card.id).then((full) => {
+      if (revealing.current !== card.id) return;
+      if (full?.number) setRevealed({ id: card.id, number: full.number });
+      else failed();
+    }, failed);
   }
 
   function openForm(card?: CreditCard) {
@@ -130,7 +142,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
         </div>
 
         <section aria-label="Credit cards" className="min-w-0">
-          <CreditCardCarousel cards={cards} selectedId={selected.id} revealedId={revealedId} revealAll={!preferences.maskByDefault} onSelect={select} />
+          <CreditCardCarousel cards={cards} selectedId={selected.id} revealed={revealed} onSelect={select} />
         </section>
 
         <CreditCardDetails
@@ -138,8 +150,8 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           card={selected}
           autopayAccount={selected.autopay ? byId(bankAccounts, selected.autopayAccountId) : undefined}
           showAmounts={showAmounts}
-          revealed={revealedId === selected.id}
-          onRevealedChange={(revealed) => setRevealedId(revealed ? selected.id : undefined)}
+          revealed={revealed?.id === selected.id}
+          onRevealedChange={(show) => (show ? revealNumber(selected) : setRevealed(undefined))}
           onEdit={() => openForm(selected)}
           onMarkPaid={(statement) => billing.markPaid(selected, statement)}
           onEditBill={(statement) => billing.editBill(selected, statement)}

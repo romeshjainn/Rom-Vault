@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import { maskNumber } from "@/lib/format";
@@ -26,21 +27,56 @@ type MaskedValueProps = {
   sensitive?: boolean;
   requireReveal?: boolean;
   mask?: (value: string) => string;
+  reveal?: () => Promise<string | null | undefined>;
 } & VariantProps<typeof valueVariants> &
   React.ComponentProps<"div">;
 
-export function MaskedValue({ value, label, sensitive = true, requireReveal = false, mask = maskNumber, size, className, ...props }: MaskedValueProps) {
+export function MaskedValue({ value, label, sensitive = true, requireReveal = false, mask = maskNumber, reveal, size, className, ...props }: MaskedValueProps) {
   const { preferences } = useVault();
   const [revealed, setRevealed] = useState(false);
+  const [plain, setPlain] = useState<string | null>(null);
   const { copied, copy } = useCopy();
   const hideable = sensitive && (requireReveal || preferences.maskByDefault);
   const masked = hideable && !revealed;
-  useAutoHide(hideable && revealed, () => setRevealed(false));
+  const hide = () => {
+    setRevealed(false);
+    setPlain(null);
+  };
+  useAutoHide(hideable && revealed, hide);
+
+  useEffect(() => {
+    if (hideable || !reveal) return;
+    let active = true;
+    reveal().then(
+      (full) => active && setPlain(full ?? null),
+      () => undefined
+    );
+    return () => {
+      active = false;
+      setPlain(null);
+    };
+  }, [hideable, reveal, value]);
+
+  const withFull = (apply: (full: string) => void) => {
+    if (!reveal) return apply(value);
+    reveal().then(
+      (full) => apply(full ?? value),
+      () => toast.error(`Couldn't open the ${label}`, { description: "Unlock your vault and try again." })
+    );
+  };
+
+  const toggle = () => {
+    if (revealed) return hide();
+    withFull((full) => {
+      setPlain(full);
+      setRevealed(true);
+    });
+  };
 
   return (
     <div className={cn("flex min-w-0 items-center gap-1", className)} {...props}>
       <span key={String(masked)} className={cn(valueVariants({ size }), "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200")}>
-        {masked ? mask(value) : value}
+        {masked ? mask(value) : (plain ?? value)}
       </span>
       {hideable && (
         <Button
@@ -50,7 +86,7 @@ export function MaskedValue({ value, label, sensitive = true, requireReveal = fa
           className="size-10 shrink-0 text-muted-foreground md:size-8"
           aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
           aria-pressed={revealed}
-          onClick={() => setRevealed((value) => !value)}
+          onClick={toggle}
         >
           {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         </Button>
@@ -61,7 +97,7 @@ export function MaskedValue({ value, label, sensitive = true, requireReveal = fa
         size="icon"
         className="size-10 shrink-0 text-muted-foreground md:size-8"
         aria-label={`Copy ${label}`}
-        onClick={() => copy(value, label)}
+        onClick={() => withFull((full) => copy(full, label))}
       >
         {copied ? <Check className="text-success" aria-hidden /> : <Copy aria-hidden />}
       </Button>

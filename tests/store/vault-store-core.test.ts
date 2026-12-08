@@ -27,7 +27,6 @@ const debitCard = (id: string, accountId: string): DebitCard => ({
   nickname: "",
   number: "4111111111111111",
   expiry: "12/29",
-  cvv: "123",
   network: "visa",
   tier: "Platinum",
   contactless: true,
@@ -42,7 +41,6 @@ const creditCard = (id: string, autopayAccountId?: string): CreditCard => ({
   holder: "Test Holder",
   number: "5500000000000004",
   expiry: "10/30",
-  cvv: "321",
   network: "mastercard",
   tier: "Regalia",
   contactless: true,
@@ -444,6 +442,89 @@ describe("vault store writes", () => {
 
     store.remove("documents", "doc-1");
     expect(store.getSnapshot().state.shares).toEqual([]);
+  });
+});
+
+describe("vault store sealed values", () => {
+  it("keeps full numbers and passwords out of state until revealed", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "bankAccounts", account("acc-1")),
+      await encryptedRow(key, "creditCards", creditCard("cc-1")),
+      await encryptedRow(key, "credentials", credential("pw-1")),
+    ];
+    const { store } = await setup(rows, { key });
+    await store.hydrate();
+
+    const state = store.getSnapshot().state;
+    expect(state.bankAccounts[0].accountNumber).toBe("••••••••••5678");
+    expect(state.creditCards[0].number).toBe("••••••••••••0004");
+    expect(state.credentials[0].password).toBe("••••••••••••");
+    expect(state.credentials[0].passwordCheck).toMatchObject({ weak: expect.any(Boolean), reuseKey: expect.any(String) });
+    const visible = JSON.stringify(state);
+    expect(visible).not.toContain("50100012345678");
+    expect(visible).not.toContain("5500000000000004");
+    expect(visible).not.toContain("correct horse");
+
+    expect((await store.reveal("bankAccounts", "acc-1"))?.accountNumber).toBe("50100012345678");
+    expect((await store.reveal("creditCards", "cc-1"))?.number).toBe("5500000000000004");
+    const full = await store.reveal("credentials", "pw-1");
+    expect(full?.password).toBe("correct horse battery staple");
+    expect(full).not.toHaveProperty("passwordCheck");
+    expect(await store.reveal("debitCards", "cc-1")).toBeNull();
+  });
+
+  it("keeps the real value when an item is saved with its placeholder, and replaces it when changed", async () => {
+    const key = await generateVaultKey();
+    const { engine, store } = await setup([await encryptedRow(key, "creditCards", creditCard("cc-1"))], { key });
+    await store.hydrate();
+
+    store.save("creditCards", { ...store.getSnapshot().state.creditCards[0], nickname: "Travel" });
+    await store.flush();
+    let payload = await decryptChange(key, engine, 0);
+    expect(payload.data).toMatchObject({ nickname: "Travel", number: "5500000000000004" });
+    expect(payload.data).not.toHaveProperty("passwordCheck");
+
+    store.save("creditCards", { ...store.getSnapshot().state.creditCards[0], number: "4111111111111111" });
+    await store.flush();
+    payload = await decryptChange(key, engine, 1);
+    expect(payload.data.number).toBe("4111111111111111");
+    expect(store.getSnapshot().state.creditCards[0].number).toBe("••••••••••••1111");
+    expect((await store.reveal("creditCards", "cc-1"))?.number).toBe("4111111111111111");
+  });
+
+  it("restores the real values when a delete is undone", async () => {
+    const key = await generateVaultKey();
+    const { engine, store } = await setup([await encryptedRow(key, "credentials", credential("pw-1"))], { key });
+    await store.hydrate();
+
+    const undo = store.remove("credentials", "pw-1");
+    await store.flush();
+    undo();
+    await store.flush();
+    const restored = engine.enqueued.findIndex((change, index) => index > 0 && !change.deleted);
+    expect((await decryptChange(key, engine, restored)).data.password).toBe("correct horse battery staple");
+  });
+
+  it("drops a stored CVV from cards and from the next save", async () => {
+    const key = await generateVaultKey();
+    const legacy = { ...creditCard("cc-1"), cvv: "123" };
+    const { engine, store } = await setup([await encryptedRow(key, "creditCards", legacy)], { key });
+    await store.hydrate();
+
+    expect(store.getSnapshot().state.creditCards[0]).not.toHaveProperty("cvv");
+    store.save("creditCards", { ...store.getSnapshot().state.creditCards[0], nickname: "Travel" });
+    await store.flush();
+    expect((await decryptChange(key, engine, 0)).data).not.toHaveProperty("cvv");
+  });
+
+  it("flags reused passwords without keeping them in state", async () => {
+    const key = await generateVaultKey();
+    const rows = [await encryptedRow(key, "credentials", credential("pw-1")), await encryptedRow(key, "credentials", { ...credential("pw-2"), name: "Bank" })];
+    const { store } = await setup(rows, { key });
+    await store.hydrate();
+    const [a, b] = store.getSnapshot().state.credentials;
+    expect(a.passwordCheck?.reuseKey).toBe(b.passwordCheck?.reuseKey);
   });
 });
 

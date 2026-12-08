@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import Link from "next/link";
 import { ChevronRight, CreditCard, Gauge, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -5,10 +6,10 @@ import type { BankAccount, DebitCard } from "@/lib/types";
 import { getCardExpiry, networkLabels, type CardFace } from "@/lib/cards";
 import { expiryTextClass, formatInr } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
+import { useVault } from "@/lib/vault-store";
 import { Badge } from "@/components/ui/badge";
 import { BankMark } from "@/components/cards/bank-mark";
 import { CardActions } from "@/components/cards/card-actions";
-import { CvvValue } from "@/components/cards/cvv-value";
 import { CopyField } from "@/components/common/copy-field";
 import { MaskedValue } from "@/components/common/masked-value";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
@@ -36,6 +37,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }: DebitCardDetailsProps) {
   const expiry = getCardExpiry(card.expiry);
   const hasLimits = card.atmLimit != null || card.posLimit != null;
+  const { actions } = useVault();
+  const revealNumber = useCallback(() => actions.reveal("debitCards", card.id).then((item) => item?.number ?? null), [actions, card.id]);
 
   return (
     <div
@@ -55,13 +58,10 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
         </div>
         <dl className="divide-y px-4 py-2 md:px-5">
           <Row label="Card number">
-            <MaskedValue value={card.number} label="card number" />
+            <MaskedValue value={card.number} label="card number" reveal={revealNumber} />
           </Row>
           <div className="divide-y">
             <CopyField label="Expiry" value={card.expiry} mono />
-            <Row label="CVV">
-              <CvvValue value={card.cvv} />
-            </Row>
           </div>
         </dl>
 

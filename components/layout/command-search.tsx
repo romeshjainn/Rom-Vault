@@ -118,6 +118,15 @@ export function CommandSearch({ className }: { className?: string }) {
     action();
   };
 
+  const copyPassword = async (id: string) => {
+    const full = await state.actions.reveal("credentials", id).catch(() => null);
+    if (!full?.password) {
+      toast.error("Couldn't open the password", { description: "Unlock your vault and try again." });
+      return;
+    }
+    await copyText(full.password, "Password");
+  };
+
   return (
     <>
       <button
@@ -196,7 +205,7 @@ export function CommandSearch({ className }: { className?: string }) {
             {copyable.length > 0 && (
               <CommandGroup heading="Copy password">
                 {copyable.map((credential) => (
-                  <CommandItem key={credential.id} value={`copy:${credential.id}`} onSelect={() => run(() => void copyText(credential.password, "Password"))} className={itemClass}>
+                  <CommandItem key={credential.id} value={`copy:${credential.id}`} onSelect={() => run(() => void copyPassword(credential.id))} className={itemClass}>
                     <ItemChip icon={Copy} tint="text-cat-password" />
                     <span className="flex min-w-0 flex-1 flex-col leading-tight">
                       <span className="truncate text-sm font-medium">{credential.name}</span>

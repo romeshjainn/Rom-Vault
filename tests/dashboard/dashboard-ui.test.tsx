@@ -160,8 +160,9 @@ describe("CommandSearch", () => {
   });
 
   it("copies a password from the results and jumps to a settings section", async () => {
-    const login = { id: "p1", name: "Netflix", url: "", username: "me@example.com", password: "s3cret!", category: "other", notes: "", customFields: [], updatedAt: "2026-11-01T00:00:00Z" };
-    mocks.state = vaultState({}, { credentials: [login] } as unknown as Partial<VaultState>);
+    const login = { id: "p1", name: "Netflix", url: "", username: "me@example.com", password: "•".repeat(12), category: "other", notes: "", customFields: [], updatedAt: "2026-11-01T00:00:00Z" };
+    const reveal = vi.fn().mockResolvedValue({ ...login, password: "s3cret!" });
+    mocks.state = vaultState({}, { credentials: [login], actions: { reveal } } as unknown as Partial<VaultState>);
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await render(<CommandSearch />);
@@ -170,6 +171,7 @@ describe("CommandSearch", () => {
     await typeInto(dialog.querySelector("input")!, "netflix");
     const options = [...dialog.querySelectorAll<HTMLElement>('[role="option"]')];
     await act(async () => options.filter((option) => option.textContent?.includes("Netflix"))[1].click());
+    expect(reveal).toHaveBeenCalledWith("credentials", "p1");
     expect(writeText).toHaveBeenCalledWith("s3cret!");
 
     await key(window, { key: "k", ctrlKey: true });

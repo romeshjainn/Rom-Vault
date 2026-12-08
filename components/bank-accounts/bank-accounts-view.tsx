@@ -79,13 +79,26 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     setFormOpen(true);
   }
 
-  function share(account: BankAccount) {
-    const text = detailsText(account);
+  async function fullDetails(account: BankAccount) {
+    const full = await actions.reveal("bankAccounts", account.id).catch(() => null);
+    if (full) return detailsText(full);
+    toast.error("Couldn't open the account details", { description: "Unlock your vault and try again." });
+    return null;
+  }
+
+  async function copyDetails(account: BankAccount) {
+    const text = await fullDetails(account);
+    if (text) await copyText(text, "account details");
+  }
+
+  async function share(account: BankAccount) {
+    const text = await fullDetails(account);
+    if (!text) return;
     if (navigator.share) {
       navigator.share({ title: `${bankNameOf(account.bank, account.bankName)} account details`, text }).catch(() => {});
       return;
     }
-    copyText(text, "account details");
+    await copyText(text, "account details");
   }
 
   function makePrimary(account: BankAccount) {
@@ -168,7 +181,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         email={byId(contacts, selected.emailId)}
         showBalance={showBalances}
         onEdit={() => openForm(selected)}
-        onCopy={() => copyText(detailsText(selected), "account details")}
+        onCopy={() => copyDetails(selected)}
         onShare={() => share(selected)}
         onMakePrimary={() => makePrimary(selected)}
         onDelete={() => requestDelete(selected)}

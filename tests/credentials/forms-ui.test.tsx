@@ -7,6 +7,14 @@ import { contact, credential } from "../relations/fixtures";
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), toastMock) }));
+const vaultMock = vi.hoisted(() => {
+  const reveal = vi.fn();
+  return { reveal, value: { actions: { reveal } } };
+});
+vi.mock("@/lib/vault-store", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/vault-store")>()),
+  useVault: () => vaultMock.value,
+}));
 
 const { CredentialForm, CREDENTIAL_FORM_ID } = await import("@/components/passwords/credential-form");
 const { ContactForm } = await import("@/components/contacts/contact-form");
@@ -67,10 +75,19 @@ async function submit(formId: string) {
   });
 }
 
+const PLACEHOLDER = "•".repeat(12);
+
+function sealedView(item: Credential): Credential {
+  return { ...item, password: item.password ? PLACEHOLDER : "" };
+}
+
 async function renderCredentialForm(props: { credential?: Credential; contacts?: Contact[]; credentials?: Credential[] } = {}) {
   const onSave = vi.fn();
+  const full = props.credential;
+  vaultMock.reveal.mockReset();
+  vaultMock.reveal.mockResolvedValue(full ?? null);
   await act(async () => {
-    root.render(<CredentialForm contacts={props.contacts ?? []} credentials={props.credentials} credential={props.credential} onSave={onSave} />);
+    root.render(<CredentialForm contacts={props.contacts ?? []} credentials={props.credentials} credential={full && sealedView(full)} onSave={onSave} />);
   });
   return onSave;
 }
@@ -173,6 +190,52 @@ describe("CredentialForm", () => {
     await act(async () => toggle.click());
     expect(el("#credential-password").type).toBe("text");
     expect(el('[aria-label="Hide password"]').getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("opens the saved password only when editing and keeps it when untouched", async () => {
+    const existing = credential("pw1");
+    const onSave = await renderCredentialForm({ credential: existing });
+    expect(vaultMock.reveal).toHaveBeenCalledWith("credentials", "pw1");
+    expect(el("#credential-password").value).toBe(existing.password);
+    expect(el("#credential-password").disabled).toBe(false);
+    await submit(CREDENTIAL_FORM_ID);
+    const saved = onSave.mock.calls[0][0] as Credential;
+    expect(saved.password).toBe(existing.password);
+    expect(saved.passwordChangedAt).toBe(existing.passwordChangedAt);
+  });
+
+  it("stays usable when the saved password can't be opened and keeps the placeholder on save", async () => {
+    const existing = credential("pw1");
+    vaultMock.reveal.mockReset();
+    vaultMock.reveal.mockRejectedValue(new Error("locked"));
+    const onSave = vi.fn();
+    await act(async () => {
+      root.render(<CredentialForm contacts={[]} credential={sealedView(existing)} onSave={onSave} />);
+    });
+    expect(toastMock.error).toHaveBeenCalled();
+    expect(el("#credential-password").disabled).toBe(false);
+    expect(el("#credential-password").value).toBe(PLACEHOLDER);
+    await submit(CREDENTIAL_FORM_ID);
+    const saved = onSave.mock.calls[0][0] as Credential;
+    expect(saved.password).toBe(PLACEHOLDER);
+    expect(saved.passwordChangedAt).toBe(existing.passwordChangedAt);
+  });
+
+  it("replaces the placeholder instead of appending to it when typing a new password", async () => {
+    const existing = credential("pw1");
+    vaultMock.reveal.mockReset();
+    vaultMock.reveal.mockResolvedValue(null);
+    const onSave = vi.fn();
+    await act(async () => {
+      root.render(<CredentialForm contacts={[]} credential={sealedView(existing)} onSave={onSave} />);
+    });
+    await type(el("#credential-password"), `${PLACEHOLDER}N`);
+    expect(el("#credential-password").value).toBe("N");
+    await type(el("#credential-password"), "New-Pass-77!");
+    await submit(CREDENTIAL_FORM_ID);
+    const saved = onSave.mock.calls[0][0] as Credential;
+    expect(saved.password).toBe("New-Pass-77!");
+    expect(saved.passwordChangedAt).not.toBe(existing.passwordChangedAt);
   });
 
   it("opens More details and focuses an invalid custom field", async () => {

@@ -34,8 +34,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { toast } from "sonner";
 import { useVault } from "@/lib/vault-store";
-import { CvvValue } from "@/components/cards/cvv-value";
 import { CopyField } from "@/components/common/copy-field";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
@@ -74,7 +74,16 @@ export function CreditCardDetails({
   const digits = card.number.replace(/\D/g, "");
   const summary = cardDetailsText(face, card.nickname);
   const { copied, copy } = useCopy();
-  const { maskByDefault } = useVault().preferences;
+  const { actions } = useVault();
+
+  function copyNumber() {
+    const failed = () => toast.error("Couldn't open the card number", { description: "Unlock your vault and try again." });
+    actions.reveal("creditCards", card.id).then((full) => {
+      const value = full?.number.replace(/\D/g, "");
+      if (value) copy(value, "Card number");
+      else failed();
+    }, failed);
+  }
 
   async function share() {
     if (navigator.share) {
@@ -94,28 +103,20 @@ export function CreditCardDetails({
       <section aria-label={`${card.nickname} quick access`} className="overflow-hidden rounded-xl border bg-card shadow-card">
         <div className="flex flex-wrap items-center gap-2 p-2">
           <div className="grid basis-full grid-cols-2 gap-2 sm:flex sm:basis-auto">
-            {maskByDefault && (
-              <Button
-                variant="secondary"
-                className="h-11 px-3 md:h-9"
-                aria-pressed={revealed}
-                disabled={!digits}
-                onClick={() => onRevealedChange(!revealed)}
-              >
-                {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                {revealed ? "Hide number" : "Show number"}
-              </Button>
-            )}
-            <Button variant="secondary" className="h-11 px-3 md:h-9" disabled={!digits} onClick={() => copy(digits, "Card number")}>
+            <Button
+              variant="secondary"
+              className="h-11 px-3 md:h-9"
+              aria-pressed={revealed}
+              disabled={!digits}
+              onClick={() => onRevealedChange(!revealed)}
+            >
+              {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+              {revealed ? "Hide number" : "Show number"}
+            </Button>
+            <Button variant="secondary" className="h-11 px-3 md:h-9" disabled={!digits} onClick={copyNumber}>
               {copied ? <Check className="text-success" aria-hidden /> : <Copy aria-hidden />}
               Copy number
             </Button>
-          </div>
-          <div className="flex h-11 min-w-0 items-center gap-2 rounded-md bg-secondary pl-3 max-sm:flex-1 md:h-9">
-            <span className="text-sm text-muted-foreground">CVV</span>
-            <div className="min-w-0 flex-1">
-              <CvvValue value={card.cvv} />
-            </div>
           </div>
           {expiry && expiry.tone !== "valid" && (
             <Badge variant="outline" className={cn("shrink-0", expiryTextClass[expiry.tone])}>

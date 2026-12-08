@@ -1,5 +1,7 @@
 import type { Credential } from "@/lib/types";
 
+const REUSE_SALT = Array.from(globalThis.crypto.getRandomValues(new Uint32Array(2)));
+
 export const strengthLabels = ["Very weak", "Weak", "Fair", "Strong", "Very strong"];
 
 export const PASSWORD_MAX_AGE_DAYS = 365;
@@ -125,9 +127,11 @@ export function passwordAgeDays(changedAt: string | undefined, now = Date.now())
 
 export function getPasswordHealth(credentials: Credential[], now = Date.now()): PasswordHealthReport {
   const uses = new Map<string, string[]>();
+  const reuseKeyOf = (c: Credential) => c.passwordCheck?.reuseKey ?? passwordReuseKey(c.password);
   credentials.forEach((c) => {
     if (!c.password) return;
-    uses.set(c.password, [...(uses.get(c.password) ?? []), c.id]);
+    const key = reuseKeyOf(c);
+    uses.set(key, [...(uses.get(key) ?? []), c.id]);
   });
   const byId = new Map<string, CredentialHealth>();
   let weak = 0;
@@ -137,9 +141,9 @@ export function getPasswordHealth(credentials: Credential[], now = Date.now()): 
   let attention = 0;
   credentials.forEach((c) => {
     const ageDays = passwordAgeDays(c.passwordChangedAt, now);
-    const reusedWith = c.password ? (uses.get(c.password) ?? []).filter((id) => id !== c.id) : [];
+    const reusedWith = c.password ? (uses.get(reuseKeyOf(c)) ?? []).filter((id) => id !== c.id) : [];
     const health: CredentialHealth = {
-      weak: Boolean(c.password) && getStrength(c.password).weak,
+      weak: Boolean(c.password) && (c.passwordCheck?.weak ?? getStrength(c.password).weak),
       reused: reusedWith.length > 0,
       old: Boolean(c.password) && ageDays !== null && ageDays > PASSWORD_MAX_AGE_DAYS,
       reusedWith,
@@ -166,7 +170,21 @@ export function needsAttention(health?: Pick<CredentialHealth, "weak" | "reused"
   return healthIssues(health).length > 0;
 }
 
-export function findReuse(password: string, credentials: Pick<Credential, "id" | "name" | "password">[], selfId?: string) {
+export function findReuse(password: string, credentials: Pick<Credential, "id" | "name" | "password" | "passwordCheck">[], selfId?: string) {
   if (!password) return [];
-  return credentials.filter((c) => c.id !== selfId && c.password === password);
+  const key = passwordReuseKey(password);
+  return credentials.filter((c) => c.id !== selfId && Boolean(c.password) && (c.passwordCheck?.reuseKey ?? passwordReuseKey(c.password)) === key);
+}
+
+export function passwordReuseKey(password: string): string {
+  let h1 = 0xdeadbeef ^ REUSE_SALT[0];
+  let h2 = 0x41c6ce57 ^ REUSE_SALT[1];
+  for (let i = 0; i < password.length; i++) {
+    const code = password.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
 }

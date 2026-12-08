@@ -6,7 +6,7 @@ import { groupByPlatform, validateCredentialFields } from "@/lib/credentials";
 import { draftFromNote, validateDraft } from "@/lib/notes";
 import { reminderDraft, validateReminder } from "@/lib/important-dates";
 import { addSampleData, buildSampleData, type SampleData } from "@/lib/sample-data";
-import { detectCardNetwork, validateCardExpiry, validateCardNumber, validateCvv } from "@/lib/validation";
+import { detectCardNetwork, validateCardExpiry, validateCardNumber } from "@/lib/validation";
 import { getSpecFields, validateVehicleForm, vehicleFormValues } from "@/lib/vehicles";
 import { validateContact, validateContactLabel } from "@/components/contacts/contact-kinds";
 import { createVaultStore } from "@/lib/vault-store-core";
@@ -46,7 +46,7 @@ describe("sample data", () => {
     for (const item of [...sample.debitCards, ...sample.creditCards]) {
       expect(validateCardNumber(item.number), item.id).toBeNull();
       expect(validateCardExpiry(item.expiry), item.id).toBeNull();
-      expect(validateCvv(item.cvv, item.network), item.id).toBeNull();
+      expect(item, item.id).not.toHaveProperty("cvv");
       expect(detectCardNetwork(item.number), item.id).toBe(item.network);
     }
     for (const item of sample.vehicles) {

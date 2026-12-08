@@ -124,7 +124,6 @@ function MoneyItemFields({ holding, kinds, onSave }: Pick<MoneyItemFormProps, "h
           holder: ownerName,
           number: "",
           expiry: "",
-          cvv: "",
           tier: "",
           contactless: false,
           creditLimit: parseMoney(draft.limit) ?? 0,

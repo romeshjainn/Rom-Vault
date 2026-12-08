@@ -1,4 +1,5 @@
 import { decryptJson, encryptJson } from "@/lib/crypto/aead";
+import type { Envelope } from "@/lib/crypto/types";
 import { itemAad } from "@/lib/crypto/aad";
 import type { SyncEngine } from "@/lib/sync/engine";
 import type { RemoteChangeBatch, RemoteRow, SyncConflict, SyncStatus, VaultCollection } from "@/lib/sync/types";
@@ -23,6 +24,7 @@ import type {
   VaultDocument,
 } from "@/lib/types";
 import { OWNER_NAME } from "@/lib/personal/owner";
+import { checkPassword, placeholderFor, sealedFieldsOf } from "@/lib/vault/sealed-fields";
 
 export type Collections = {
   contacts: Contact[];
@@ -110,6 +112,7 @@ export type VaultStore = {
   hydrate(): Promise<void>;
   retry(): Promise<void>;
   save<K extends CollectionKey>(key: K, item: ItemOf<K>): void;
+  reveal<K extends CollectionKey>(key: K, id: string): Promise<ItemOf<K> | null>;
   remove(key: CollectionKey, id: string): () => void;
   discardAttachments(ids: string[]): Promise<number>;
   markAccessed(key: CollectionKey, id: string): void;
@@ -295,6 +298,8 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
   const accessThrottleMs = options.accessThrottleMs ?? 60_000;
 
   let records = new Map<string, StoredRecord>();
+  const placeholders = new Map<string, Record<string, unknown>>();
+  const envelopes = new Map<string, { collection: VaultCollection; envelope: Envelope }>();
   let undecryptable = new Set<string>();
   const inflight = new Map<string, number>();
   const latestWrite = new Map<string, number>();
@@ -374,14 +379,63 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
     options.onError?.(message);
   }
 
+  function sealView(collection: VaultCollection, id: string, data: Record<string, unknown>) {
+    const fields = sealedFieldsOf(collection);
+    const view: Record<string, unknown> = { ...data };
+    if (collection === "debitCards" || collection === "creditCards") delete view.cvv;
+    if (!fields.length) return { view, secrets: {} as Record<string, string> };
+    delete view.passwordCheck;
+    const known = placeholders.get(id);
+    const shown: Record<string, unknown> = {};
+    const secrets: Record<string, string> = {};
+    for (const field of fields) {
+      const value = data[field];
+      if (typeof value !== "string") continue;
+      if (known && value === known[field]) {
+        view[field] = value;
+        shown[field] = value;
+        if (field === "password" && known.passwordCheck) view.passwordCheck = known.passwordCheck;
+        continue;
+      }
+      secrets[field] = value;
+      view[field] = shown[field] = placeholderFor(field, value);
+      if (field === "password" && value) view.passwordCheck = checkPassword(value);
+    }
+    if (view.passwordCheck) shown.passwordCheck = view.passwordCheck;
+    placeholders.set(id, shown);
+    return { view, secrets };
+  }
+
+  async function storedData(id: string): Promise<Record<string, unknown> | null> {
+    const stored = envelopes.get(id);
+    if (!stored) return null;
+    const value = await decryptJson<Payload>(vaultKey, stored.envelope, itemAad(userId, stored.collection, id));
+    return isPlainObject(value?.data) ? value.data : null;
+  }
+
+  async function unsealData(collection: VaultCollection, id: string, view: Record<string, unknown>, secrets: Record<string, string>) {
+    const data: Record<string, unknown> = { ...view };
+    delete data.passwordCheck;
+    const kept = sealedFieldsOf(collection).filter((field) => typeof view[field] === "string" && !(field in secrets));
+    const previous = kept.some((field) => view[field]) ? await storedData(id) : null;
+    for (const field of kept) {
+      if (!view[field]) continue;
+      const value = previous?.[field];
+      if (typeof value !== "string") throw new Error("sealed value unavailable");
+      data[field] = value;
+    }
+    return Object.assign(data, secrets);
+  }
+
   async function decryptRow(row: RemoteRow): Promise<StoredRecord | null> {
     if (!row.envelope) return null;
     const value = await decryptJson<unknown>(vaultKey, row.envelope, itemAad(userId, row.collection, row.id));
     const payload = parsePayload(value, row);
     if (!payload) throw new Error("invalid payload");
+    placeholders.delete(row.id);
     return {
       collection: row.collection,
-      data: payload.data,
+      data: sealView(row.collection, row.id, payload.data).view,
       meta: {
         createdAt: payload.createdAt,
         updatedAt: row.client_updated_at ?? row.updated_at,
@@ -412,6 +466,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
           if (!record || inflight.has(row.id)) continue;
           if (previous && previous.collection !== record.collection) dirty.add(previous.collection);
           records.set(row.id, record);
+          envelopes.set(row.id, { collection: row.collection, envelope: row.envelope });
           dirty.add(record.collection);
           undecryptable.delete(row.id);
           changed = true;
@@ -459,6 +514,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
     const previous = records.get(id);
     const hadUndecryptable = undecryptable.has(id);
     let clientUpdatedAt = at;
+    let secrets: Record<string, string> = {};
     if (data === null) {
       if (!previous) return;
       records.delete(id);
@@ -467,7 +523,9 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
         ? { createdAt: previous?.meta.createdAt ?? at, updatedAt: previous?.meta.updatedAt ?? at, accessedAt: at }
         : { createdAt: options.createdAt ?? previous?.meta.createdAt ?? at, updatedAt: at, ...(previous?.meta.accessedAt ? { accessedAt: previous.meta.accessedAt } : {}) };
       if (options.touch) clientUpdatedAt = meta.updatedAt;
-      records.set(id, { collection, data, meta });
+      const sealed = sealView(collection, id, data);
+      secrets = sealed.secrets;
+      records.set(id, { collection, data: sealed.view, meta });
     }
     if (previous && previous.collection !== collection) dirty.add(previous.collection);
     dirty.add(collection);
@@ -479,12 +537,16 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
 
     const record = records.get(id);
     const attachmentIds = record ? attachmentsOfRecord(record) : [];
-    const payload: Payload | null = record
-      ? { v: PAYLOAD_VERSION, data: record.data, createdAt: record.meta.createdAt, ...(record.meta.accessedAt ? { accessedAt: record.meta.accessedAt } : {}) }
-      : null;
-
     writes = writes
       .then(async () => {
+        const payload: Payload | null = record
+          ? {
+              v: PAYLOAD_VERSION,
+              data: await unsealData(collection, id, record.data, secrets),
+              createdAt: record.meta.createdAt,
+              ...(record.meta.accessedAt ? { accessedAt: record.meta.accessedAt } : {}),
+            }
+          : null;
         const envelope = payload ? await encryptJson(vaultKey, payload, itemAad(userId, collection, id)) : null;
         await engine.enqueue({
           id,
@@ -495,6 +557,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
           ...(options.touch ? { touch: true } : {}),
           ...(attachmentIds.length ? { attachmentIds } : {}),
         });
+        if (envelope) envelopes.set(id, { collection, envelope });
         if (localError === WRITE_FAILED) {
           localError = null;
           emit();
@@ -676,6 +739,14 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
         return hydrating;
       }
       await engine.syncNow();
+    },
+
+    async reveal(key, id) {
+      await writes.catch(() => undefined);
+      const record = records.get(id);
+      if (!record || record.collection !== key) return null;
+      const data = await unsealData(key, id, record.data, {});
+      return data as unknown as ItemOf<typeof key>;
     },
 
     save(key, item) {

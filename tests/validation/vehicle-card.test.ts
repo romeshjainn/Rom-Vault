@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   cardExpiryField,
   cardNumberField,
-  cvvLength,
   detectCardNetwork,
   formatCardExpiryInput,
   formatCardNumber,
@@ -20,7 +19,6 @@ import {
   validateCardExpiry,
   validateCardNumber,
   validateChassisNumber,
-  validateCvv,
   validateEngineNumber,
   validateOdometer,
   validateRegistration,
@@ -164,7 +162,7 @@ describe("card number", () => {
   });
 });
 
-describe("card expiry and CVV", () => {
+describe("card expiry", () => {
   const today = "2026-11-28";
 
   it("formats typed expiry", () => {
@@ -199,16 +197,4 @@ describe("card expiry and CVV", () => {
     expect(cardExpiryField.input.autoComplete).toBe("cc-exp");
   });
 
-  it("validates CVV by network", () => {
-    expect(validateCvv("123", "visa")).toBeNull();
-    expect(validateCvv("1234", "amex")).toBeNull();
-    expect(validateCvv("123", "amex")).toBe("CVV is 4 digits on American Express cards");
-    expect(validateCvv("1234", "rupay")).toBe("CVV is 3 digits");
-    expect(validateCvv("1234")).toBeNull();
-    expect(validateCvv("12")).toBe("CVV is 3 or 4 digits");
-    expect(validateCvv("12a", "visa")).toBe("CVV contains digits only");
-    expect(validateCvv("", "visa", { required: true })).toBe("Enter the CVV");
-    expect(cvvLength("amex")).toBe(4);
-    expect(cvvLength(null)).toBeNull();
-  });
 });

@@ -18,7 +18,7 @@ type PaymentCardProps = {
 export function PaymentCard({ card, revealed = false, kind = "Debit", className, ...props }: PaymentCardProps) {
   const { ownerName } = usePersonalDetails();
   const digits = card.number.replace(/\D/g, "");
-  const number = revealed && digits ? formatCardNumber(digits) : `•••• •••• •••• ${lastFour(card.number) || "••••"}`;
+  const number = revealed && digits && !card.number.includes("•") ?formatCardNumber(digits) : `•••• •••• •••• ${lastFour(card.number) || "••••"}`;
 
   return (
     <div

@@ -226,7 +226,7 @@ describe("total money overview", () => {
     expect(vault().bankAccounts[0]).toMatchObject({ balance: 1500, holder: "Asha Rao" });
     const undo = toast.success.mock.lastCall![1].action.onClick as () => void;
     await act(async () => undo());
-    expect(vault().bankAccounts[0]).toEqual(account("a1", { balance: 1000, holder: "Asha Rao" }));
+    expect(vault().bankAccounts[0]).toEqual(account("a1", { balance: 1000, holder: "Asha Rao", accountNumber: "••••••••••5678" }));
     await act(async () => void vault().actions.remove("bankAccounts", "a1"));
     expect(total()).toContain("₹0");
   });
@@ -297,7 +297,7 @@ describe("quick update", () => {
     await act(async () => document.getElementById("quick-a1")!.blur());
     expect(container.querySelector("s")!.textContent).toContain("₹1,000");
     await click(container.querySelector<HTMLElement>('[aria-label^="Undo Salary"]')!);
-    expect(vault().bankAccounts[0]).toEqual(accounts[0]);
+    expect(vault().bankAccounts[0]).toEqual({ ...accounts[0], accountNumber: "••••••••••5678" });
   });
 
   it("saves what was typed if the screen closes before moving on", async () => {

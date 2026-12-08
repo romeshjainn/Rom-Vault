@@ -89,19 +89,14 @@ describe("DebitCardForm", () => {
     expect(saved.posLimit).toBeUndefined();
   });
 
-  it("detects American Express and requires a 4-digit CVV", async () => {
-    const onSave = await render({ defaultAccountId: "a1" });
+  it("detects American Express and never asks for the CVV", async () => {
+    await render({ defaultAccountId: "a1" });
     type(input("Card number"), "378282246310005");
     expect(input("Card number").value).toBe("3782 822463 10005");
-    type(input("Expiry"), "12/30");
     openMore();
-    type(input("CVV"), "123");
-    submit();
 
-    expect(onSave).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("CVV is 4 digits on American Express cards");
-    expect(document.activeElement).toBe(input("CVV"));
-    expect(input("CVV").type).toBe("password");
+    expect(container.querySelector('[aria-label="American Express"]')).not.toBeNull();
+    expect(container.textContent).not.toContain("CVV");
   });
 
   it("focuses the first invalid field and explains the error", async () => {

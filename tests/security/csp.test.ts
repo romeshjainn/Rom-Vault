@@ -58,6 +58,16 @@ describe("buildCsp", () => {
     expect(script.some((s) => s.includes("*") || s.startsWith("http"))).toBe(false);
   });
 
+  it("blocks inline event-handler attributes in every mode", () => {
+    expect(prod).toContain("script-src-attr 'none'");
+    expect(buildCsp({ isDev: true })).toContain("script-src-attr 'none'");
+  });
+
+  it("allows no frames or media URLs, since the app embeds neither", () => {
+    expect(prod).toContain("frame-src 'none'");
+    expect(prod).toContain("media-src 'none'");
+  });
+
   it("serialises as a single header line", () => {
     expect(prod).not.toMatch(/[\r\n]/);
     expect(prod.split("; ").length).toBe(Object.keys(cspDirectives({})).length);
