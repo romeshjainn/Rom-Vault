@@ -36,7 +36,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       # Build-time placeholders only. They are public values in any deployment and point nowhere here.
       NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-publishable-key
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v4
