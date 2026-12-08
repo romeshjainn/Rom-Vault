@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSupabaseKeyringRepo, parseKeyringRecord } from "@/lib/vault/keyring";
-import { KEYRING_CHECK_INTERVAL_MS, watchKeyring } from "@/lib/vault/keyring-watch";
+import { KEYRING_CHECK_INTERVAL_MS, KEYRING_CHECK_MIN_GAP_MS, watchKeyring } from "@/lib/vault/keyring-watch";
 import { fastKdfParams, USER_ID } from "./fixtures";
 
 function fakeEnv() {
@@ -31,6 +31,7 @@ describe("watchKeyring", () => {
       target,
       doc,
       intervalMs: 0,
+      minGapMs: 0,
       subscribeRemote: (onChange) => {
         remote = onChange;
         return unsubscribe;
@@ -72,6 +73,22 @@ describe("watchKeyring", () => {
     stop();
     vi.advanceTimersByTime(KEYRING_CHECK_INTERVAL_MS * 3);
     expect(check).toHaveBeenCalledTimes(3);
+  });
+
+  it("checks on focus at most once per minimum gap, but always when coming online", () => {
+    vi.useFakeTimers();
+    const { target, doc } = fakeEnv();
+    const check = vi.fn();
+    const stop = watchKeyring({ check, target, doc, intervalMs: 0 });
+    target.dispatchEvent(new Event("focus"));
+    expect(check).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(KEYRING_CHECK_MIN_GAP_MS);
+    target.dispatchEvent(new Event("focus"));
+    target.dispatchEvent(new Event("focus"));
+    expect(check).toHaveBeenCalledTimes(2);
+    target.dispatchEvent(new Event("online"));
+    expect(check).toHaveBeenCalledTimes(3);
+    stop();
   });
 
   it("survives a failing check or subscription", () => {

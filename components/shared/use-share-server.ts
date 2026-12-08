@@ -31,7 +31,6 @@ export function useOwnerShares() {
     key: QUERY_KEYS.shares,
     load: loadOwnerShares,
     staleMs: STALE_MS.shares,
-    pollMs: STALE_MS.shares,
   });
   const snapshot = useMemo<ServerSnapshot | null>(() => (data ? { shares: data, fetchedAt: updatedAt } : null), [data, updatedAt]);
   const state: ServerState = error ? "error" : data ? "ready" : "loading";

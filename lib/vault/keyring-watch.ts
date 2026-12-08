@@ -1,8 +1,10 @@
-export const KEYRING_CHECK_INTERVAL_MS = 60_000;
+export const KEYRING_CHECK_INTERVAL_MS = 5 * 60_000;
+export const KEYRING_CHECK_MIN_GAP_MS = 60_000;
 
 export type KeyringWatchOptions = {
   check: () => void;
   intervalMs?: number;
+  minGapMs?: number;
   subscribeRemote?: (onChange: () => void) => () => void;
   target?: Pick<EventTarget, "addEventListener" | "removeEventListener">;
   doc?: Pick<Document, "visibilityState" | "addEventListener" | "removeEventListener">;
@@ -12,16 +14,19 @@ export function watchKeyring(options: KeyringWatchOptions): () => void {
   const target = options.target ?? window;
   const doc = options.doc ?? document;
   const intervalMs = options.intervalMs ?? KEYRING_CHECK_INTERVAL_MS;
+  const minGapMs = options.minGapMs ?? KEYRING_CHECK_MIN_GAP_MS;
   let done = false;
+  let lastRun = Number.NEGATIVE_INFINITY;
 
   const run = () => {
     if (done) return;
+    lastRun = Date.now();
     try {
       options.check();
     } catch {}
   };
   const whenVisible = () => {
-    if (doc.visibilityState !== "hidden") run();
+    if (doc.visibilityState !== "hidden" && Date.now() - lastRun >= minGapMs) run();
   };
 
   target.addEventListener("focus", whenVisible);

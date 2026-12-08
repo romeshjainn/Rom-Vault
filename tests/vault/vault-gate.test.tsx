@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { KEYRING_CHECK_MIN_GAP_MS } from "@/lib/vault/keyring-watch";
 import { createMemoryRepo, fastKdfParams, NEW_PASSWORD, PASSWORD, USER_ID, type MemoryRepo } from "./fixtures";
 
 const state = vi.hoisted(() => ({ repo: null as MemoryRepo | null }));
@@ -227,7 +228,7 @@ describe("VaultGate", () => {
     await until(() => text().includes("Secret app content"));
   });
 
-  it("locks a stale session on focus after the password changed on another device", async () => {
+  it("locks a stale session on a later focus after the password changed on another device", async () => {
     const other = await seedVault();
     await act(async () =>
       root.render(
@@ -242,7 +243,10 @@ describe("VaultGate", () => {
 
     await other.changeMasterPassword(PASSWORD, NEW_PASSWORD);
     other.dispose();
+    const realNow = Date.now;
+    const later = vi.spyOn(Date, "now").mockImplementation(() => realNow() + KEYRING_CHECK_MIN_GAP_MS);
     await act(async () => window.dispatchEvent(new Event("focus")));
+    later.mockRestore();
     await until(() => text().includes("Your Master Password was changed on another device"));
     expect(text()).not.toContain("Secret app content");
     await unlockThroughGate(NEW_PASSWORD);
