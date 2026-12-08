@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudOff, Fingerprint, Loader2, Timer } from "lucide-react";
 import { BiometricError, biometricMessage } from "@/lib/vault/biometric-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { vaultSessionMessage } from "@/lib/vault/errors";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ type LockScreenProps = {
 
 export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, onForgot }: LockScreenProps) {
   const { unlock, unlockRetryAt, keyringSource, lockNotice, biometricStatus, unlockWithBiometric } = useVaultSession();
+  const online = useOnlineStatus();
   const [biometric, setBiometric] = useState(false);
   const autoPrompted = useRef(false);
   const [password, setPassword] = useState("");
@@ -114,7 +116,7 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
             </p>
           )}
           {lockNotice && <LockNotice notice={lockNotice} className="mt-4 w-full" />}
-          {keyringSource === "cache" && (
+          {keyringSource === "cache" && !online && (
             <p className="mt-3 inline-flex items-center gap-1.5 rounded-md border bg-subtle px-2 py-1 text-xs text-muted-foreground">
               <CloudOff className="size-3.5" aria-hidden />
               Offline. You can still unlock.

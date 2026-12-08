@@ -180,6 +180,17 @@ describe("vault store hydration", () => {
     expect(store.getSnapshot().state.notes).toHaveLength(1);
   });
 
+  it("opens from the offline copy without asking the server for changes", async () => {
+    const key = await generateVaultKey();
+    const { engine, store } = await setup([await encryptedRow(key, "notes", { id: "nt-1", title: "Saved" })], { key });
+    engine.offlineReady = true;
+    await store.hydrate();
+    expect(engine.started).toBe(true);
+    expect(engine.syncCalls).toBe(0);
+    expect(store.getSnapshot().phase).toBe("ready");
+    expect(store.getSnapshot().state.notes).toHaveLength(1);
+  });
+
   it("skips rows that fail to decrypt and counts them", async () => {
     const key = await generateVaultKey();
     const otherKey = await generateVaultKey();

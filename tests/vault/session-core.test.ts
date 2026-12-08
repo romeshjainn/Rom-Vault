@@ -330,6 +330,21 @@ describe("vault session core — offline keyring cache", () => {
     expect(await codeOf(ctx.core.changeMasterPassword(PASSWORD, NEW_PASSWORD))).toBe("offline");
   });
 
+  it("opens from the cached keyring without asking the server while offline mode is on", async () => {
+    const { repo } = await setUpVault();
+    const cache = createMemoryCache();
+    await cache.put(USER_ID, repo.record!);
+    const loadsBefore = repo.calls.load;
+    const ctx = makeCore({ repo, cache, isOfflineEnabled: () => true, isOffline: () => false });
+    await ctx.core.load();
+    expect(ctx.core.getState()).toMatchObject({ status: "locked", keyringSource: "cache" });
+    await ctx.core.unlock(PASSWORD);
+    expect(ctx.core.getState().status).toBe("unlocked");
+    expect(repo.calls.load).toBe(loadsBefore);
+    expect(await ctx.core.verifyKeyring()).toBe("current");
+    expect(repo.calls.load).toBe(loadsBefore + 1);
+  });
+
   it("ignores the cache when offline mode is disabled and reports the error", async () => {
     const { repo } = await setUpVault();
     const cache = createMemoryCache();

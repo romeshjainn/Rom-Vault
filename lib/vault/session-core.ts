@@ -419,7 +419,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (!saved || stale(token) || keyring) return false;
     setKeyring(saved, "cache");
     setState({ status: "locked", loadError: null });
-    void verifyKeyring();
+    if (!isOfflineEnabled()) void verifyKeyring();
     return true;
   }
 
@@ -463,7 +463,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     setKeyring(saved.keyring, "cache");
     material = saved.material;
     setState({ status: "unlocked", loadError: null, lockNotice: null });
-    void verifyKeyring();
+    if (!isOfflineEnabled()) void verifyKeyring();
     return true;
   }
 
@@ -502,6 +502,17 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     if (stale(token)) return;
     if (await restoreBiometricKeyring(token)) return;
     if (stale(token)) return;
+    if (isOfflineEnabled()) {
+      const saved = await readCache();
+      if (stale(token)) return;
+      if (saved) {
+        setKeyring(saved, "cache");
+        if (await restore(saved, token)) return;
+        if (stale(token)) return;
+        setState({ status: "locked" });
+        return;
+      }
+    }
     try {
       const record = await loadKeyring();
       if (stale(token)) return;
@@ -635,7 +646,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       const startEpoch = epoch;
       const early = masterKeyFor(password, held);
       early.catch(() => undefined);
-      const record = await freshKeyring(held);
+      const record = state.keyringSource === "cache" && isOfflineEnabled() ? held : await freshKeyring(held);
       const vaultKey = await unwrapWithPassword(password, record, sameKdf(record.kdf, held.kdf) ? early : undefined);
       clearAttempts();
       await open(vaultKey, startEpoch);

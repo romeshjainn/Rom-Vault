@@ -205,8 +205,14 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
   }, [controller, unlocked, prefs.autoLockMinutes, prefs.lockOnHide, prefs.hideGraceSeconds]);
 
   const userId = state.userId;
+  const offlineMode = useSyncExternalStore(subscribeOfflineEnabled, () => isOfflineEnabled(), () => false);
   useEffect(() => {
     if (!unlocked || !userId) return;
+    if (offlineMode) {
+      return subscribeKeyringChange(userId, () => {
+        void controller.verifyKeyring().then((check) => check === "signed_out" && notifySessionEnded("ended"));
+      });
+    }
     const unlockedAt = Date.now();
     let first = true;
     const verify = async () => {
@@ -219,7 +225,7 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
       check: () => void verify(),
       subscribeRemote: (onChange) => subscribeKeyringChange(userId, onChange),
     });
-  }, [controller, unlocked, userId]);
+  }, [controller, unlocked, userId, offlineMode]);
 
   useEffect(() => {
     const onOnline = () => void controller.refresh();

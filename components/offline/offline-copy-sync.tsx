@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isAppSaved } from "@/lib/pwa/saved-app";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { downloadAttachmentCiphertext } from "@/lib/files/attachments";
@@ -14,6 +14,8 @@ import { createIdbKeyringCache } from "@/lib/vault/keyring-cache";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { fetchAttachmentRows } from "@/components/settings/backup-service";
 import { useSyncEngine, useSyncStatus } from "@/components/settings/use-sync-engine";
+import { useVault } from "@/lib/vault-store";
+import { attachmentIdsOf } from "@/lib/vault-store-core";
 
 const APP_CHECK_MS = 5_000;
 
@@ -26,6 +28,30 @@ export function OfflineCopySync() {
   const ready = enabled && status?.offlineReady === true;
   const lastSyncAt = status?.lastSyncAt;
   const running = useRef(false);
+  const [mountedAt] = useState(() => Date.now());
+  const syncedNow = lastSyncAt !== undefined && Date.parse(lastSyncAt) >= mountedAt;
+  const { documents, vehicles, reminders } = useVault();
+
+  useEffect(() => {
+    if (!ready || syncedNow || !engine) return;
+    const ids = [
+      ...documents.flatMap((doc) => attachmentIdsOf(doc.files ?? [])),
+      ...vehicles.flatMap((vehicle) => attachmentIdsOf((vehicle.documents ?? []).map((doc) => doc.file).filter(Boolean))),
+      ...reminders.flatMap((reminder) => attachmentIdsOf(reminder.files ?? [])),
+    ];
+    let active = true;
+    void engine
+      .cachedAttachmentIds()
+      .then((cached) => {
+        if (!active) return;
+        const complete = ids.every((id) => cached.has(id));
+        setOfflineCopy({ filesSaved: complete, filesFailed: !complete });
+      })
+      .catch(() => active && setOfflineCopy({ filesFailed: true }));
+    return () => {
+      active = false;
+    };
+  }, [ready, syncedNow, engine, documents, vehicles, reminders]);
 
   useEffect(() => {
     if (!enabled || !userId) {
@@ -57,7 +83,7 @@ export function OfflineCopySync() {
   useEffect(() => () => abort.current?.abort(), [engine]);
 
   useEffect(() => {
-    if (!ready || !online || !engine || !userId || running.current) return;
+    if (!ready || !syncedNow || !online || !engine || !userId || running.current) return;
     const controller = new AbortController();
     abort.current = controller;
     running.current = true;
@@ -91,7 +117,7 @@ export function OfflineCopySync() {
       .finally(() => {
         running.current = false;
       });
-  }, [ready, online, engine, userId, lastSyncAt]);
+  }, [ready, syncedNow, online, engine, userId, lastSyncAt]);
 
   return null;
 }

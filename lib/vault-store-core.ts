@@ -620,10 +620,12 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
         phase = "ready";
         emit();
       }
+      const offlineReady = engine.status.offlineReady;
       if (!started) {
         started = true;
         engine.start();
       }
+      if (offlineReady) return;
       const status = await engine.syncNow();
       await applying;
       if (disposed) return;

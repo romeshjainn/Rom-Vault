@@ -565,3 +565,82 @@ describe("triggers and caches", () => {
     expect(await a.getCachedKeyring()).toBeNull();
   });
 });
+
+describe("offline mode syncs on request", () => {
+  const totalCalls = (remote: FakeRemote) => remote.calls.rpc + remote.calls.select + remote.calls.keyring + remote.calls.sessionCheck;
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  async function downloaded(remote: FakeRemote, userId: string) {
+    const first = makeEngine(remote, userId, { offlineEnabled: true });
+    await first.syncNow();
+    await first.stop();
+  }
+
+  it("starts from the saved copy without any request until Sync now", async () => {
+    const remote = new FakeRemote();
+    const userId = randomUUID();
+    remote.writeFromOtherDevice("old", "notes");
+    await downloaded(remote, userId);
+    remote.writeFromOtherDevice("new", "notes");
+
+    const engine = makeEngine(remote, userId, { offlineEnabled: true });
+    const batches = collect(engine);
+    expect((await engine.loadLocal()).map((row) => row.id)).toEqual(["old"]);
+    const before = totalCalls(remote);
+    engine.start();
+    await settle();
+    expect(totalCalls(remote)).toBe(before);
+    expect(batches.flatMap((b) => b.rows)).toHaveLength(0);
+
+    await engine.syncNow();
+    expect(batches.flatMap((b) => b.rows).map((row) => row.id)).toEqual(["new"]);
+  });
+
+  it("sends local edits automatically but does not pull", async () => {
+    const remote = new FakeRemote();
+    const userId = randomUUID();
+    await downloaded(remote, userId);
+    const engine = makeEngine(remote, userId, { offlineEnabled: true });
+    const batches = collect(engine);
+    await engine.loadLocal();
+    engine.start();
+    await settle();
+    const lastSyncAt = engine.status.lastSyncAt;
+    const selects = remote.calls.select;
+    remote.writeFromOtherDevice("theirs", "notes");
+
+    await engine.enqueue({ id: "mine", collection: "notes", envelope: makeEnvelope() });
+    await vi.waitFor(() => expect(engine.status).toMatchObject({ state: "idle", pending: 0 }));
+    expect(remote.rows.get("mine")).toMatchObject({ revision: 1 });
+    expect(remote.calls.select).toBe(selects);
+    expect(batches.flatMap((b) => b.rows)).toHaveLength(0);
+    expect(engine.status.lastSyncAt).toBe(lastSyncAt);
+  });
+
+  it("downloads everything when offline mode is first turned on", async () => {
+    const remote = new FakeRemote();
+    const userId = randomUUID();
+    remote.writeFromOtherDevice("a", "notes");
+    const engine = makeEngine(remote, userId);
+    await engine.syncNow();
+    remote.writeFromOtherDevice("b", "notes");
+    const batches = collect(engine);
+    await engine.setOfflineEnabled(true);
+    expect(engine.status).toMatchObject({ state: "idle", offlineReady: true });
+    expect(batches.flatMap((x) => x.rows).map((row) => row.id)).toEqual(["b"]);
+  });
+
+  it("listens for realtime changes only while offline mode is off", async () => {
+    const remote = new FakeRemote();
+    const userId = randomUUID();
+    await downloaded(remote, userId);
+    const engine = makeEngine(remote, userId, { offlineEnabled: true, realtime: true });
+    engine.start();
+    await settle();
+    expect(remote.realtimeHandlers).toHaveLength(0);
+    await engine.setOfflineEnabled(false);
+    expect(remote.realtimeHandlers.length).toBeGreaterThan(0);
+    await engine.setOfflineEnabled(true);
+    expect(remote.removedChannels).toBe(1);
+  });
+});

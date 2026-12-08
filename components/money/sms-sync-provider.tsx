@@ -8,6 +8,7 @@ import { runSmsSync } from "@/lib/sms/sync";
 import type { SmsPermission, SmsState } from "@/lib/sms/types";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { useVault, useVaultSync } from "@/lib/vault-store";
+import { getOfflineEnabled } from "@/lib/sync/offline-flag";
 
 type SmsSync = {
   permission: SmsPermission | null;
@@ -68,7 +69,9 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
         lastAttempt.current = Date.now();
         setRunning(true);
         setError(null);
-        await Promise.race([latest.current.pullRemote().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SMS_SYNC.remoteWaitMs))]);
+        if (force || !getOfflineEnabled()) {
+          await Promise.race([latest.current.pullRemote().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SMS_SYNC.remoteWaitMs))]);
+        }
         if (!isActive()) return;
         const key = latest.current.getVaultKey();
         const state = await runSmsSync({

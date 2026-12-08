@@ -201,7 +201,7 @@ export function OfflineSettings() {
         </div>
         <SettingRow
           label="Use Vault offline"
-          description="Keep your encrypted vault and keys on this device so it opens without a connection. Nothing is stored unencrypted."
+          description="Keep your encrypted vault and keys on this device so it opens without a connection. Your edits upload on their own; changes from other devices download when you tap Sync now. Nothing is stored unencrypted."
         >
           <Switch
             aria-label="Use Vault offline"

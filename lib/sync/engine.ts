@@ -769,7 +769,13 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }, debounceMs);
   }
 
-  async function runCycle(manual: boolean, wake: boolean) {
+  async function needsFullSync(): Promise<boolean> {
+    if (!offline) return true;
+    await ensureLoaded();
+    return !mirrorReady;
+  }
+
+  async function runCycle(manual: boolean, wake: boolean, full: boolean) {
     if (stopped) return;
     if (halted && !manual && !(wake && halted === "auth")) return;
     if (!isOnline()) {
@@ -777,11 +783,34 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       patchStatus({ state: "offline", error: syncErrorMessage("network"), errorCode: "network" });
       return;
     }
+    let pushOnly = false;
+    if (!manual && !full) {
+      try {
+        pushOnly = !(await needsFullSync());
+      } catch {
+        pushOnly = false;
+      }
+    }
+    if (pushOnly) {
+      const counts = await refreshCounts();
+      if (counts.pending === 0) {
+        if (status.state === "offline") patchStatus({ state: "idle", error: undefined, errorCode: undefined });
+        return;
+      }
+    }
     patchStatus({ state: "syncing" });
     lastCycleAt = Date.now();
     try {
       await withCrossTabLock(async () => {
         await ensureLoaded();
+        if (pushOnly) {
+          await pushPhase();
+          await repairPhase();
+          const { uploaded, failure } = await uploadPhase();
+          if (uploaded) await pushPhase();
+          if (failure) throw failure;
+          return;
+        }
         await securityPhase(manual || wake || halted !== null);
         if (manual) {
           await localDb.resetFailedOutbox();
@@ -809,10 +838,11 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       failureStreak = 0;
       halted = null;
       clearRetry();
-      const at = now().toISOString();
-      if (mirroring() && mirrorReady) await localDb.setLastSyncAt(at);
+      const at = pushOnly ? status.lastSyncAt : now().toISOString();
+      if (!pushOnly && at && mirroring() && mirrorReady) await localDb.setLastSyncAt(at);
       const counts = await countPending();
       const failedCode = counts.failed ? (counts.failedCode ?? "invalid_item") : undefined;
+      if (!pushOnly && manual && offline) notifyKeyringChange(userId);
       patchStatus({
         state: failedCode ? "error" : "idle",
         pending: counts.pending,
@@ -847,17 +877,21 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   let queued: Promise<SyncStatus> | null = null;
   let queuedManual = false;
   let queuedWake = false;
-  function requestSync(manual: boolean, wake = false): Promise<SyncStatus> {
+  let queuedFull = false;
+  function requestSync(manual: boolean, wake = false, full = false): Promise<SyncStatus> {
     if (manual) queuedManual = true;
     if (wake) queuedWake = true;
+    if (full) queuedFull = true;
     if (queued) return queued;
     const run = exclusive(async () => {
       queued = null;
       const isManual = queuedManual;
       const isWake = queuedWake;
+      const isFull = queuedFull;
       queuedManual = false;
       queuedWake = false;
-      await runCycle(isManual, isWake);
+      queuedFull = false;
+      await runCycle(isManual, isWake, isFull);
       return status;
     });
     queued = run;
@@ -865,7 +899,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   function subscribeRealtime() {
-    if (options.realtime === false || typeof supabase.channel !== "function") return;
+    if (channel || offline || options.realtime === false || typeof supabase.channel !== "function") return;
     try {
       channel = supabase
         .channel(`vault-items:${userId}`)
@@ -1104,10 +1138,12 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           if (loaded && !mirrorReady) await loadMirror();
           patchStatus({});
         });
-        if (isOnline()) await requestSync(false);
+        unsubscribeRealtime();
+        if (isOnline()) await requestSync(false, false, true);
         return;
       }
       offline = false;
+      if (started) subscribeRealtime();
       if (!persistMirror) mirrorReady = false;
       await exclusive(() =>
         withCrossTabLock(async () => {
