@@ -19,6 +19,8 @@ import { toastWithUndo } from "@/components/common/undo-toast";
 import { SelectableStrip } from "@/components/common/selectable-strip";
 import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { PaymentCard } from "@/components/cards/payment-card";
+import { CardBack } from "@/components/cards/card-back";
+import { useCardReveal } from "@/components/cards/use-card-reveal";
 import { DebitCardDetails } from "@/components/debit-cards/debit-card-details";
 import { DEBIT_CARD_FORM_ID, DebitCardForm } from "@/components/debit-cards/debit-card-form";
 import { RevealedForm } from "@/components/cards/revealed-form";
@@ -37,6 +39,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
   const { debitCards: cards, bankAccounts: accounts, actions } = useVault();
   const router = useRouter();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
+  const reveal = useCardReveal("debitCards");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [formKey, setFormKey] = useState(0);
   const [editing, setEditing] = useState<DebitCard | undefined>();
@@ -80,6 +83,7 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
   function handleSave(card: DebitCard) {
     actions.save("debitCards", card);
     setSelectedId(card.id);
+    reveal.hide();
     setFormOpen(false);
     haptic("success");
     toast.success(editing ? "Card saved" : "Card added");
@@ -157,12 +161,21 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
       <SelectableStrip
         items={cards}
         selectedId={selected.id}
-        onSelect={setSelectedId}
+        onSelect={(id) => {
+          setSelectedId(id);
+          reveal.hide();
+        }}
+        onActivate={reveal.toggle}
         getId={(card) => card.id}
         getLabel={(card) => `${nameOf(card, accounts)}, ${faceOf(card, accounts).bankName} card ending ${lastFour(card.number)}`}
         label="Your debit cards"
         noun="Card"
         renderItem={(card) => <PaymentCard card={faceOf(card, accounts)} />}
+        renderBack={(card) =>
+          card.id === selected.id && card.id === reveal.revealed?.id ? (
+            <CardBack face={faceOf(card, accounts)} details={reveal.revealed} onFlipBack={() => reveal.flipBack(card.id)} />
+          ) : null
+        }
         renderCaption={(card, isSelected) => {
           const account = byId(accounts, card.accountId);
           const expiry = getCardExpiry(card.expiry);

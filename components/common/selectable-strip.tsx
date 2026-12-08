@@ -14,6 +14,8 @@ type SelectableStripProps<T> = {
   getLabel: (item: T) => string;
   renderItem: (item: T) => React.ReactNode;
   renderCaption?: (item: T, selected: boolean) => React.ReactNode;
+  renderBack?: (item: T) => React.ReactNode;
+  onActivate?: (id: string) => void;
   label: string;
   noun: string;
 };
@@ -25,9 +27,11 @@ const SETTLE_MS = 150;
 const DRAG_THRESHOLD = 6;
 const FLING_SHARE = 0.3;
 
+const slotOf = (tab: HTMLElement) => tab.parentElement ?? tab;
+
 function restingLeft(scroller: HTMLElement, tab: HTMLElement) {
   const first = scroller.querySelector<HTMLElement>("[role=tab]");
-  return tab.offsetLeft - (first?.offsetLeft ?? 0);
+  return slotOf(tab).offsetLeft - (first ? slotOf(first).offsetLeft : 0);
 }
 
 function nearestId(scroller: HTMLElement, left = scroller.scrollLeft) {
@@ -51,6 +55,8 @@ export function SelectableStrip<T>({
   getLabel,
   renderItem,
   renderCaption,
+  renderBack,
+  onActivate,
   label,
   noun,
 }: SelectableStripProps<T>) {
@@ -225,30 +231,38 @@ export function SelectableStrip<T>({
           {items.map((item) => {
             const id = getId(item);
             const selected = id === selectedId;
+            const back = renderBack?.(item);
             return (
-              <button
-                key={id}
-                id={stripTabId(id)}
-                data-id={id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={STRIP_PANEL_ID}
-                aria-label={getLabel(item)}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => goTo(id)}
-                className="group w-(--strip-item) shrink-0 snap-center text-left md:snap-start outline-none"
-              >
-                <span
-                  className={cn(
-                    "block rounded-2xl outline-offset-2 transition-[opacity,scale] duration-200 ease-out-quart group-focus-visible:ring-4 group-focus-visible:ring-ring/50",
-                    selected ? "outline-2 outline-primary" : "scale-95 opacity-80 group-hover:opacity-95"
-                  )}
+              <div key={id} className="relative w-(--strip-item) shrink-0 snap-center perspective-distant md:snap-start">
+                <button
+                  id={stripTabId(id)}
+                  data-id={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={STRIP_PANEL_ID}
+                  aria-label={getLabel(item)}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => (selected && onActivate ? onActivate(id) : goTo(id))}
+                  className="group block w-full text-left outline-none perspective-distant"
                 >
-                  {renderItem(item)}
-                </span>
-                {renderCaption?.(item, selected)}
-              </button>
+                  <span
+                    className={cn(
+                      "block rounded-2xl outline-offset-2 transition-[opacity,scale,transform] duration-200 ease-out-quart rotate-y-0 backface-hidden group-focus-visible:ring-4 group-focus-visible:ring-ring/50 motion-reduce:transition-none",
+                      selected ? "outline-2 outline-primary" : "scale-95 opacity-80 group-hover:opacity-95",
+                      back != null && "rotate-y-180"
+                    )}
+                  >
+                    {renderItem(item)}
+                  </span>
+                  {renderCaption?.(item, selected)}
+                </button>
+                {back != null && (
+                  <div className="absolute inset-x-0 top-0 rounded-2xl outline-2 outline-offset-2 outline-primary transition-transform duration-200 ease-out-quart rotate-y-0 backface-hidden starting:-rotate-y-180 motion-reduce:transition-none">
+                    {back}
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

@@ -89,14 +89,45 @@ describe("DebitCardForm", () => {
     expect(saved.posLimit).toBeUndefined();
   });
 
-  it("detects American Express and never asks for the CVV", async () => {
+  it("detects American Express and asks for its 4-digit CVV", async () => {
     await render({ defaultAccountId: "a1" });
     type(input("Card number"), "378282246310005");
     expect(input("Card number").value).toBe("3782 822463 10005");
     openMore();
 
     expect(container.querySelector('[aria-label="American Express"]')).not.toBeNull();
-    expect(container.textContent).not.toContain("CVV");
+    expect(container.textContent).toContain("4 digits, on the front of the card");
+    expect(input("CVV").type).toBe("password");
+    expect(input("Card PIN").type).toBe("password");
+  });
+
+  it("saves the CVV and PIN, and rejects ones with the wrong length", async () => {
+    const onSave = await render({ defaultAccountId: "a1" });
+    type(input("Card number"), "4111111111111111");
+    type(input("Expiry"), "1230");
+    openMore();
+    type(input("CVV"), "12a3");
+    expect(input("CVV").value).toBe("123");
+    type(input("Card PIN"), "12345");
+    submit();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("PIN is 4 or 6 digits");
+
+    type(input("Card PIN"), "4321");
+    submit();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ cvv: "123", pin: "4321" });
+  });
+
+  it("drops a cleared CVV and PIN when editing", async () => {
+    const onSave = await render({ card: { ...debitCard("d1", "a1"), cvv: "123", pin: "4321" } });
+    openMore();
+    expect(input("CVV").value).toBe("123");
+    type(input("CVV"), "");
+    type(input("Card PIN"), "");
+    submit();
+    expect(onSave.mock.calls[0][0].cvv).toBeUndefined();
+    expect(onSave.mock.calls[0][0].pin).toBeUndefined();
   });
 
   it("focuses the first invalid field and explains the error", async () => {

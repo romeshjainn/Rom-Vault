@@ -382,7 +382,6 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
   function sealView(collection: VaultCollection, id: string, data: Record<string, unknown>) {
     const fields = sealedFieldsOf(collection);
     const view: Record<string, unknown> = { ...data };
-    if (collection === "debitCards" || collection === "creditCards") delete view.cvv;
     if (!fields.length) return { view, secrets: {} as Record<string, string> };
     delete view.passwordCheck;
     const known = placeholders.get(id);

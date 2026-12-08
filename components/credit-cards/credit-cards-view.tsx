@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { withBillingDays } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
-import { useAutoHide } from "@/lib/use-auto-hide";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { CreditCardCarousel } from "@/components/credit-cards/credit-card-carous
 import { CreditCardDetails } from "@/components/credit-cards/credit-card-details";
 import { CreditCardFormSheet } from "@/components/credit-cards/credit-card-form-sheet";
 import { CardKindSwitch } from "@/components/cards/card-kind-switch";
+import { useCardReveal } from "@/components/cards/use-card-reveal";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
@@ -34,9 +34,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   const [showAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
-  const [revealed, setRevealed] = useState<{ id: string; number: string } | undefined>();
-  const revealing = useRef<string | undefined>(undefined);
-  useAutoHide(revealed !== undefined, () => setRevealed(undefined));
+  const reveal = useCardReveal("creditCards");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<CreditCard | undefined>();
@@ -63,18 +61,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   function select(id: string) {
     setSelectedId(id);
-    revealing.current = undefined;
-    setRevealed(undefined);
-  }
-
-  function revealNumber(card: CreditCard) {
-    const failed = () => toast.error("Couldn't open the card number", { description: "Unlock your vault and try again." });
-    revealing.current = card.id;
-    actions.reveal("creditCards", card.id).then((full) => {
-      if (revealing.current !== card.id) return;
-      if (full?.number) setRevealed({ id: card.id, number: full.number });
-      else failed();
-    }, failed);
+    reveal.hide();
   }
 
   function openForm(card?: CreditCard) {
@@ -142,7 +129,14 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
         </div>
 
         <section aria-label="Credit cards" className="min-w-0">
-          <CreditCardCarousel cards={cards} selectedId={selected.id} revealed={revealed} onSelect={select} />
+          <CreditCardCarousel
+            cards={cards}
+            selectedId={selected.id}
+            revealed={reveal.revealed}
+            onSelect={select}
+            onFlip={reveal.toggle}
+            onFlipBack={reveal.flipBack}
+          />
         </section>
 
         <CreditCardDetails
@@ -150,8 +144,6 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           card={selected}
           autopayAccount={selected.autopay ? byId(bankAccounts, selected.autopayAccountId) : undefined}
           showAmounts={showAmounts}
-          revealed={revealed?.id === selected.id}
-          onRevealedChange={(show) => (show ? revealNumber(selected) : setRevealed(undefined))}
           onEdit={() => openForm(selected)}
           onMarkPaid={(statement) => billing.markPaid(selected, statement)}
           onEditBill={(statement) => billing.editBill(selected, statement)}

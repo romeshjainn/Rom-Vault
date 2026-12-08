@@ -1,4 +1,3 @@
-import { useCallback } from "react";
 import Link from "next/link";
 import { ChevronRight, CreditCard, Gauge, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -6,12 +5,10 @@ import type { BankAccount, DebitCard } from "@/lib/types";
 import { getCardExpiry, networkLabels, type CardFace } from "@/lib/cards";
 import { expiryTextClass, formatInr } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
-import { useVault } from "@/lib/vault-store";
 import { Badge } from "@/components/ui/badge";
 import { BankMark } from "@/components/cards/bank-mark";
 import { CardActions } from "@/components/cards/card-actions";
 import { CopyField } from "@/components/common/copy-field";
-import { MaskedValue } from "@/components/common/masked-value";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
@@ -25,20 +22,9 @@ type DebitCardDetailsProps = {
   onDelete: () => void;
 };
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-12 flex-col justify-center py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 min-w-0">{children}</dd>
-    </div>
-  );
-}
-
 export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }: DebitCardDetailsProps) {
   const expiry = getCardExpiry(card.expiry);
   const hasLimits = card.atmLimit != null || card.posLimit != null;
-  const { actions } = useVault();
-  const revealNumber = useCallback(() => actions.reveal("debitCards", card.id).then((item) => item?.number ?? null), [actions, card.id]);
 
   return (
     <div
@@ -56,10 +42,8 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
             </Badge>
           )}
         </div>
+        <p className="px-4 pt-1 text-xs text-muted-foreground md:px-5">Tap the card to see its number, CVV and PIN</p>
         <dl className="divide-y px-4 py-2 md:px-5">
-          <Row label="Card number">
-            <MaskedValue value={card.number} label="card number" reveal={revealNumber} />
-          </Row>
           <div className="divide-y">
             <CopyField label="Expiry" value={card.expiry} mono />
           </div>

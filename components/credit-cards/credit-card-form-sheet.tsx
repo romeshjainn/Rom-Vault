@@ -11,7 +11,7 @@ import { withOutstanding } from "@/lib/balances";
 import { newId, nowIso } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
 import { CREDIT_LIMIT_MAX, billingWarning, ordinal, suggestedDueDay } from "@/lib/credit-cards";
-import { moneyToInput, parseMoney, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
+import { moneyToInput, parseMoney, validateCardPin, validateCvv, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
 import { factsFor } from "@/lib/personal/details";
 import { useVault } from "@/lib/vault-store";
@@ -24,6 +24,7 @@ import { BankMark } from "@/components/cards/bank-mark";
 import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } from "@/components/cards/card-basics-fields";
 import { CardScanner } from "@/components/cards/card-scanner";
 import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
+import { CardSecretFields, cardCvvId, cardPinId } from "@/components/cards/card-secret-fields";
 import { RevealedForm } from "@/components/cards/revealed-form";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
@@ -42,9 +43,11 @@ type CreditCardFormSheetProps = {
 
 type Draft = Omit<
   CreditCard,
-  "id" | "customFields" | "bank" | "network" | "creditLimit" | "outstanding" | "minimumDue" | "statementDay" | "dueDay" | "annualFee"
+  "id" | "customFields" | "bank" | "network" | "creditLimit" | "outstanding" | "minimumDue" | "statementDay" | "dueDay" | "annualFee" | "cvv" | "pin"
 > & {
   bank?: BankId;
+  cvv: string;
+  pin: string;
   network?: CardNetwork;
   creditLimit: string;
   outstanding: string;
@@ -61,6 +64,8 @@ const ERROR_ORDER = [
   "outstanding",
   "number",
   "expiry",
+  "cvv",
+  "pin",
   "holder",
   "network",
   "tier",
@@ -84,6 +89,8 @@ const sectionOf: Partial<Record<ErrorKey, string>> = {
   tier: "card",
   number: "card",
   expiry: "card",
+  cvv: "card",
+  pin: "card",
   statementDay: "billing",
   dueDay: "billing",
   minimumDue: "billing",
@@ -120,6 +127,8 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
   if (card) {
     return {
       ...card,
+      cvv: card.cvv ?? "",
+      pin: card.pin ?? "",
       creditLimit: moneyToInput(card.creditLimit || undefined),
       outstanding: moneyToInput(card.outstanding),
       minimumDue: moneyToInput(card.minimumDue),
@@ -132,6 +141,8 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
     holder,
     number: "",
     expiry: "",
+    cvv: "",
+    pin: "",
     tier: "",
     contactless: true,
     autopay: false,
@@ -150,6 +161,8 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
     nickname: validateLength(draft.nickname, 40),
     number: basics.number,
     expiry: basics.expiry,
+    cvv: validateCvv(draft.cvv, network),
+    pin: validateCardPin(draft.pin),
     creditLimit: validateMoney(draft.creditLimit, { max: CREDIT_LIMIT_MAX }),
     statementDay: validateDayOfMonth(draft.statementDay),
     dueDay: validateDayOfMonth(draft.dueDay),
@@ -182,6 +195,8 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     nickname: `${id}-nickname`,
     number: cardNumberId(id),
     expiry: cardExpiryId(id),
+    cvv: cardCvvId(id),
+    pin: cardPinId(id),
     creditLimit: `${id}-limit`,
     statementDay: `${id}-statement`,
     dueDay: `${id}-due`,
@@ -259,6 +274,8 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
       bankName,
       network: draft.network ?? detectNetwork(draft.number) ?? undefined,
       number: draft.number.replace(/\D/g, ""),
+      cvv: draft.cvv.trim() || undefined,
+      pin: draft.pin.trim() || undefined,
       creditLimit: parseMoney(draft.creditLimit) ?? 0,
       outstanding: card?.outstanding ?? outstanding,
       balanceUpdatedOn: card ? card.balanceUpdatedOn : draft.outstanding ? nowIso() : undefined,
@@ -372,9 +389,9 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
           title="Card details"
           icon={CardIcon}
           meta={
-            errors.number || errors.expiry || errors.holder || errors.network || errors.tier
+            errors.number || errors.expiry || errors.cvv || errors.pin || errors.holder || errors.network || errors.tier
               ? "Needs attention"
-              : "Number, expiry, network"
+              : "Number, expiry, CVV, PIN"
           }
         >
           <div className="space-y-4 pt-1">
@@ -385,6 +402,15 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               required={false}
               errors={{ number: errors.number, expiry: errors.expiry }}
               onChange={(patch: CardBasicsPatch) => update(patch)}
+            />
+            <CardSecretFields
+              idPrefix={id}
+              cvv={draft.cvv}
+              pin={draft.pin}
+              network={draft.network ?? detectNetwork(draft.number) ?? undefined}
+              cvvError={errors.cvv}
+              pinError={errors.pin}
+              onChange={update}
             />
             <FormField id={fieldIds.holder} label="Cardholder name" optional error={errors.holder}>
               {(control) => (

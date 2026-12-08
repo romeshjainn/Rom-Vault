@@ -2,13 +2,9 @@
 
 import Link from "next/link";
 import {
-  Check,
   CircleCheck,
   ClipboardCopy,
-  Copy,
   CreditCard as CardIcon,
-  Eye,
-  EyeOff,
   Gift,
   History,
   ListPlus,
@@ -26,7 +22,7 @@ import type { BankAccount, CardStatement, CreditCard } from "@/lib/types";
 import { expiryTextClass, formatDate, formatShortDate } from "@/lib/format";
 import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
-import { copyText, useCopy } from "@/lib/use-copy";
+import { copyText } from "@/lib/use-copy";
 import { cardDetailsText, creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
 import { accountLabel } from "@/lib/selectors";
 import { amount, annualFeeLabel, nextDateForDay, ordinal } from "@/lib/credit-cards";
@@ -34,8 +30,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { toast } from "sonner";
-import { useVault } from "@/lib/vault-store";
 import { CopyField } from "@/components/common/copy-field";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
@@ -47,8 +41,6 @@ type CreditCardDetailsProps = {
   card: CreditCard;
   autopayAccount?: BankAccount;
   showAmounts: boolean;
-  revealed: boolean;
-  onRevealedChange: (revealed: boolean) => void;
   onEdit: () => void;
   onMarkPaid: (statement?: CardStatement) => void;
   onEditBill: (statement?: CardStatement) => void;
@@ -59,8 +51,6 @@ export function CreditCardDetails({
   card,
   autopayAccount,
   showAmounts,
-  revealed,
-  onRevealedChange,
   onEdit,
   onMarkPaid,
   onEditBill,
@@ -71,19 +61,7 @@ export function CreditCardDetails({
   const bills = getCardBills(card, useToday());
   const statements = statementsOf(card);
   const history = card.balanceHistory ?? [];
-  const digits = card.number.replace(/\D/g, "");
   const summary = cardDetailsText(face, card.nickname);
-  const { copied, copy } = useCopy();
-  const { actions } = useVault();
-
-  function copyNumber() {
-    const failed = () => toast.error("Couldn't open the card number", { description: "Unlock your vault and try again." });
-    actions.reveal("creditCards", card.id).then((full) => {
-      const value = full?.number.replace(/\D/g, "");
-      if (value) copy(value, "Card number");
-      else failed();
-    }, failed);
-  }
 
   async function share() {
     if (navigator.share) {
@@ -102,22 +80,7 @@ export function CreditCardDetails({
     >
       <section aria-label={`${card.nickname} quick access`} className="overflow-hidden rounded-xl border bg-card shadow-card">
         <div className="flex flex-wrap items-center gap-2 p-2">
-          <div className="grid basis-full grid-cols-2 gap-2 sm:flex sm:basis-auto">
-            <Button
-              variant="secondary"
-              className="h-11 px-3 md:h-9"
-              aria-pressed={revealed}
-              disabled={!digits}
-              onClick={() => onRevealedChange(!revealed)}
-            >
-              {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              {revealed ? "Hide number" : "Show number"}
-            </Button>
-            <Button variant="secondary" className="h-11 px-3 md:h-9" disabled={!digits} onClick={copyNumber}>
-              {copied ? <Check className="text-success" aria-hidden /> : <Copy aria-hidden />}
-              Copy number
-            </Button>
-          </div>
+          <p className="min-w-0 flex-1 px-2 text-xs text-muted-foreground">Tap the card to see its number, CVV and PIN</p>
           {expiry && expiry.tone !== "valid" && (
             <Badge variant="outline" className={cn("shrink-0", expiryTextClass[expiry.tone])}>
               {expiry.label}

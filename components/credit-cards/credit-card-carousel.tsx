@@ -8,13 +8,16 @@ import { creditCardFace } from "@/lib/cards";
 import { billToneClass, getCardBills } from "@/lib/card-bills";
 import { useToday } from "@/lib/use-today";
 import { PaymentCard } from "@/components/cards/payment-card";
+import { CardBack, type CardSecrets } from "@/components/cards/card-back";
 import { SelectableStrip } from "@/components/common/selectable-strip";
 
 type CreditCardCarouselProps = {
   cards: CreditCard[];
   selectedId: string;
-  revealed?: { id: string; number: string };
+  revealed?: CardSecrets & { id: string };
   onSelect: (id: string) => void;
+  onFlip: (id: string) => void;
+  onFlipBack: (id: string) => void;
 };
 
 function captionFor(card: CreditCard, today: string) {
@@ -26,23 +29,23 @@ function captionFor(card: CreditCard, today: string) {
   return { bill, text: bill.dueDate ? `Due ${formatShortDate(bill.dueDate)}` : "Bill generated" };
 }
 
-export function CreditCardCarousel({ cards, selectedId, revealed, onSelect }: CreditCardCarouselProps) {
+export function CreditCardCarousel({ cards, selectedId, revealed, onSelect, onFlip, onFlipBack }: CreditCardCarouselProps) {
   const today = useToday();
   return (
     <SelectableStrip
       items={cards}
       selectedId={selectedId}
       onSelect={onSelect}
+      onActivate={onFlip}
       getId={(card) => card.id}
       getLabel={(card) => `${card.nickname}, ${creditCardFace(card).bankName} card${endingOf(card.number, " ending ")}`}
       label="Your credit cards"
       noun="Card"
-      renderItem={(card) =>
-        card.id === revealed?.id ? (
-          <PaymentCard card={{ ...creditCardFace(card), number: revealed.number }} kind="Credit" revealed />
-        ) : (
-          <PaymentCard card={creditCardFace(card)} kind="Credit" />
-        )
+      renderItem={(card) => <PaymentCard card={creditCardFace(card)} kind="Credit" />}
+      renderBack={(card) =>
+        card.id === selectedId && card.id === revealed?.id ? (
+          <CardBack face={creditCardFace(card)} details={revealed} onFlipBack={() => onFlipBack(card.id)} />
+        ) : null
       }
       renderCaption={(card, selected) => {
         const caption = captionFor(card, today);

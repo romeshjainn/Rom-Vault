@@ -127,3 +127,32 @@ export const cardExpiryField: FieldMeta = {
   hint: "MM/YY, as printed on the card",
 };
 
+export function cvvLength(network: CardNetworkId | null | undefined) {
+  return network === "amex" ? 4 : network ? 3 : null;
+}
+
+export function validateCvv(value: string, network?: CardNetworkId | null, { required = false }: ValidateOptions = {}): ValidationError {
+  if (isBlank(value)) return required ? "Enter the CVV" : null;
+  const cvv = value.trim();
+  if (!/^\d+$/.test(cvv)) return "CVV contains digits only";
+  const expected = cvvLength(network);
+  if (expected === null) return cvv.length === 3 || cvv.length === 4 ? null : "CVV is 3 or 4 digits";
+  return cvv.length === expected ? null : `CVV is ${expected} digits${network === "amex" ? " on American Express cards" : ""}`;
+}
+
+export const cvvField: FieldMeta = {
+  input: numericInput({ autoComplete: "off", maxLength: 4, placeholder: "•••" }),
+  hint: "3 digits on the back, or 4 on the front for American Express",
+};
+
+export function validateCardPin(value: string, { required = false }: ValidateOptions = {}): ValidationError {
+  if (isBlank(value)) return required ? "Enter the PIN" : null;
+  const pin = value.trim();
+  if (!/^\d+$/.test(pin)) return "PIN contains digits only";
+  return pin.length === 4 || pin.length === 6 ? null : "PIN is 4 or 6 digits";
+}
+
+export const cardPinField: FieldMeta = {
+  input: numericInput({ autoComplete: "off", maxLength: 6, placeholder: "••••" }),
+  hint: "4 or 6 digits",
+};

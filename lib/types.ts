@@ -264,6 +264,8 @@ export type DebitCard = {
   nickname: string;
   number: string;
   expiry: string;
+  cvv?: string;
+  pin?: string;
   network: CardNetwork;
   tier: string;
   contactless: boolean;
@@ -313,6 +315,8 @@ export type CreditCard = BalanceTracking & {
   holder: string;
   number: string;
   expiry: string;
+  cvv?: string;
+  pin?: string;
   network?: CardNetwork;
   tier: string;
   contactless: boolean;

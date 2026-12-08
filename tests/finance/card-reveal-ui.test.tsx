@@ -136,19 +136,26 @@ async function settle(check: () => unknown) {
 const text = () => document.body.textContent ?? "";
 
 describe("credit card number reveal", () => {
-  it("keeps the face masked until Show number, then shows the full number and hides it again", async () => {
-    await render(<CreditCardsView />, [{ collection: "creditCards", data: creditCard("c1") }], false);
+  it("keeps the face masked until the card is tapped, then flips to show number, CVV and PIN", async () => {
+    await render(<CreditCardsView />, [{ collection: "creditCards", data: { ...creditCard("c1"), cvv: "321", pin: "8642" } }], false);
     expect(vault().creditCards[0].number).toBe("••••••••••••0004");
     expect(text()).toContain("•••• •••• •••• 0004");
     expect(text()).not.toContain("5500 0000 0000 0004");
+    expect(text()).not.toContain("8642");
+    expect(document.querySelector('button[aria-label="Show number"], button[aria-label="Copy number"]')).toBeNull();
 
     const reveal = vi.spyOn(vault().actions, "reveal");
-    await click(button("Show number"));
+    await click(document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!);
     await settle(() => expect(text()).toContain("5500 0000 0000 0004"));
     expect(reveal).toHaveBeenCalledWith("creditCards", "c1");
+    expect(text()).toContain("321");
+    expect(text()).toContain("8642");
+    expect(button("Copy CVV", true)).toBeTruthy();
+    expect(button("Copy PIN", true)).toBeTruthy();
 
-    await click(button("Hide number"));
+    await click(button("Hide card details"));
     expect(text()).not.toContain("5500 0000 0000 0004");
+    expect(text()).not.toContain("8642");
     expect(text()).toContain("•••• •••• •••• 0004");
   });
 
@@ -181,13 +188,18 @@ describe("debit card number reveal", () => {
     { collection: "debitCards", data: debitCard("d1", "a1") },
   ];
 
-  it("shows the full number only after Show card number", async () => {
+  it("flips the selected card on tap to show its details, and back again", async () => {
     await render(<DebitCardsView />, seeds);
-    expect(text()).not.toContain("4111111111111111");
-    await click(button("Show card number"));
-    await settle(() => expect(text()).toContain("4111111111111111"));
-    await click(button("Hide card number"));
-    expect(text()).not.toContain("4111111111111111");
+    expect(text()).not.toContain("4111 1111 1111 1111");
+    const tab = document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+    await click(tab);
+    await settle(() => expect(text()).toContain("4111 1111 1111 1111"));
+    expect(document.activeElement?.getAttribute("role")).toBe("group");
+    await act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(text()).not.toContain("4111 1111 1111 1111");
+    expect(document.activeElement).toBe(tab);
   });
 
   it("populates the edit form from the revealed card and saves it unchanged", async () => {

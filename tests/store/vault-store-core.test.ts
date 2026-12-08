@@ -506,16 +506,28 @@ describe("vault store sealed values", () => {
     expect((await decryptChange(key, engine, restored)).data.password).toBe("correct horse battery staple");
   });
 
-  it("drops a stored CVV from cards and from the next save", async () => {
+  it("keeps card CVV and PIN sealed in state and stored on save until changed", async () => {
     const key = await generateVaultKey();
-    const legacy = { ...creditCard("cc-1"), cvv: "123" };
-    const { engine, store } = await setup([await encryptedRow(key, "creditCards", legacy)], { key });
+    const stored = { ...creditCard("cc-1"), cvv: "123", pin: "4321" };
+    const { engine, store } = await setup([await encryptedRow(key, "creditCards", stored)], { key });
     await store.hydrate();
 
-    expect(store.getSnapshot().state.creditCards[0]).not.toHaveProperty("cvv");
-    store.save("creditCards", { ...store.getSnapshot().state.creditCards[0], nickname: "Travel" });
+    const view = store.getSnapshot().state.creditCards[0];
+    expect(view.cvv).toBe("••••");
+    expect(view.pin).toBe("••••");
+    expect(JSON.stringify(store.getSnapshot().state)).not.toContain("4321");
+    expect(await store.reveal("creditCards", "cc-1")).toMatchObject({ cvv: "123", pin: "4321" });
+
+    store.save("creditCards", { ...view, nickname: "Travel" });
     await store.flush();
-    expect((await decryptChange(key, engine, 0)).data).not.toHaveProperty("cvv");
+    expect((await decryptChange(key, engine, 0)).data).toMatchObject({ nickname: "Travel", cvv: "123", pin: "4321" });
+
+    store.save("creditCards", { ...store.getSnapshot().state.creditCards[0], cvv: "999", pin: undefined });
+    await store.flush();
+    const payload = await decryptChange(key, engine, 1);
+    expect(payload.data.cvv).toBe("999");
+    expect(payload.data).not.toHaveProperty("pin");
+    expect(store.getSnapshot().state.creditCards[0].cvv).toBe("••••");
   });
 
   it("flags reused passwords without keeping them in state", async () => {
