@@ -6,7 +6,7 @@ describe("parsePublicEnv", () => {
     expect(
       parsePublicEnv({
         NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co/",
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "anon",
         NEXT_PUBLIC_SITE_URL: "http://localhost:3000/",
       }),
     ).toEqual({ supabaseUrl: "https://ref.supabase.co", supabaseAnonKey: "anon", siteUrl: "http://localhost:3000" });
@@ -15,12 +15,12 @@ describe("parsePublicEnv", () => {
   it("throws naming only the invalid keys, never values", () => {
     let message = "";
     try {
-      parsePublicEnv({ NEXT_PUBLIC_SUPABASE_URL: "javascript:secret-value", NEXT_PUBLIC_SUPABASE_ANON_KEY: "", NEXT_PUBLIC_SITE_URL: undefined });
+      parsePublicEnv({ NEXT_PUBLIC_SUPABASE_URL: "javascript:secret-value", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "", NEXT_PUBLIC_SITE_URL: undefined });
     } catch (error) {
       message = String(error);
     }
     expect(message).toContain("NEXT_PUBLIC_SUPABASE_URL");
-    expect(message).toContain("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+    expect(message).toContain("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
     expect(message).toContain("NEXT_PUBLIC_SITE_URL");
     expect(message).not.toContain("secret-value");
   });
@@ -29,7 +29,7 @@ describe("parsePublicEnv", () => {
 describe("resolvePublicEnv", () => {
   const complete = {
     NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
-    NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "anon",
     NEXT_PUBLIC_SITE_URL: "https://vault.example",
   };
 
@@ -41,8 +41,8 @@ describe("resolvePublicEnv", () => {
   });
 
   it("fails loudly at production runtime when config is missing", () => {
-    expect(() => resolvePublicEnv({ ...complete, NEXT_PUBLIC_SUPABASE_ANON_KEY: "" }, false)).toThrow(
-      /Missing public environment configuration: NEXT_PUBLIC_SUPABASE_ANON_KEY/,
+    expect(() => resolvePublicEnv({ ...complete, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "" }, false)).toThrow(
+      /Missing public environment configuration: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/,
     );
   });
 

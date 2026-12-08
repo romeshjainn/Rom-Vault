@@ -189,6 +189,50 @@ describe("request reduction", () => {
     expect(remote.calls.select).toBe(selects + 1);
   });
 
+  it("pauses polling while the page is hidden and syncs on return", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    const page = Object.assign(new EventTarget(), { visibilityState: "visible" as DocumentVisibilityState });
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("window", new EventTarget());
+    try {
+      const remote = new FakeRemote();
+      const engine = makeEngine(remote, randomUUID(), { intervalMs: 60_000 });
+      engine.start();
+      await tick(60);
+      const selects = remote.calls.select;
+      page.visibilityState = "hidden";
+      vi.advanceTimersByTime(5 * 60_000);
+      await tick();
+      expect(remote.calls.select).toBe(selects);
+      page.visibilityState = "visible";
+      page.dispatchEvent(new Event("visibilitychange"));
+      await vi.waitFor(() => expect(remote.calls.select).toBe(selects + 1), { timeout: 3000 });
+      await engine.stop();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("still pushes pending changes while the page is hidden", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "hidden" }));
+    try {
+      let online = false;
+      const remote = new FakeRemote();
+      const engine = makeEngine(remote, randomUUID(), { intervalMs: 60_000, isOnline: () => online });
+      engine.start();
+      await engine.enqueue({ id: "draft", collection: "notes", envelope: makeEnvelope() });
+      await tick(60);
+      expect(engine.status.pending).toBe(1);
+      expect(remote.rows.has("draft")).toBe(false);
+      online = true;
+      vi.advanceTimersByTime(60_000);
+      await vi.waitFor(() => expect(remote.rows.has("draft")).toBe(true), { timeout: 3000 });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("ignores the realtime echo of its own change", async () => {
     const remote = new FakeRemote();
     const engine = makeEngine(remote, randomUUID(), { realtime: true });

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/ }),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
   NEXT_PUBLIC_SITE_URL: z.url({ protocol: /^https?$/ }),
 });
 
@@ -24,14 +24,14 @@ export function parsePublicEnv(source: Record<string, string | undefined>): Publ
   }
   return {
     supabaseUrl: result.data.NEXT_PUBLIC_SUPABASE_URL.replace(/\/+$/, ""),
-    supabaseAnonKey: result.data.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    supabaseAnonKey: result.data.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     siteUrl: result.data.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, ""),
   };
 }
 
 export const FALLBACK_PUBLIC_ENV: Record<PublicEnvKey, string> = {
   NEXT_PUBLIC_SUPABASE_URL: "http://localhost:54321",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "missing-anon-key",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "missing-publishable-key",
   NEXT_PUBLIC_SITE_URL: "http://localhost:3000",
 };
 
@@ -58,7 +58,7 @@ export function getPublicEnv(): PublicEnv {
   const { env, missing } = resolvePublicEnv(
     {
       NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
       NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
     },
     allowsFallbackEnv({ nodeEnv: process.env.NODE_ENV, nextPhase: process.env.NEXT_PHASE }),

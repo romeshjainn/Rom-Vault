@@ -5,7 +5,7 @@ vi.mock("next/server", () => ({ connection: vi.fn(async () => undefined) }));
 
 describe("GET /api/health", () => {
   it("returns ok + version with no-store and nothing else", async () => {
-    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-secret");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "service-secret");
     vi.stubEnv("CRON_SECRET", "cron-secret");
     const { GET } = await import("@/app/api/health/route");
     const res = await GET();

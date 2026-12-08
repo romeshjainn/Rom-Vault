@@ -950,6 +950,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   function onInterval() {
+    if (status.pending === 0 && typeof document !== "undefined" && document.visibilityState === "hidden") return;
     if (live && status.state === "idle" && status.pending === 0 && Date.now() - lastCycleAt < liveIntervalMs) return;
     void requestSync(false);
   }
