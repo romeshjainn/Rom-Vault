@@ -145,6 +145,16 @@ export const cvvField: FieldMeta = {
   hint: "3 digits on the back, or 4 on the front for American Express",
 };
 
+export const CIBIL_MIN = 300;
+export const CIBIL_MAX = 900;
+
+export function validateCibilScore(value: string, { required = false }: ValidateOptions = {}): ValidationError {
+  if (isBlank(value)) return required ? "Enter your CIBIL score" : null;
+  if (!/^\d+$/.test(value.trim())) return "CIBIL score contains digits only";
+  const score = Number(value);
+  return score >= CIBIL_MIN && score <= CIBIL_MAX ? null : `CIBIL score is between ${CIBIL_MIN} and ${CIBIL_MAX}`;
+}
+
 export function validateCardPin(value: string, { required = false }: ValidateOptions = {}): ValidationError {
   if (isBlank(value)) return required ? "Enter the PIN" : null;
   const pin = value.trim();

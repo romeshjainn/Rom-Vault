@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import {
   CircleCheck,
   ClipboardCopy,
   CreditCard as CardIcon,
-  Gift,
   History,
   ListPlus,
   MoreHorizontal,
@@ -14,6 +12,7 @@ import {
   ReceiptText,
   Repeat,
   Share2,
+  SlidersHorizontal,
   StickyNote,
   Trash2,
 } from "lucide-react";
@@ -24,16 +23,14 @@ import { billToneClass, getCardBills, isOpenBill, statementsOf } from "@/lib/car
 import { useToday } from "@/lib/use-today";
 import { copyText } from "@/lib/use-copy";
 import { cardDetailsText, creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
-import { accountLabel } from "@/lib/selectors";
 import { amount, annualFeeLabel, nextDateForDay, ordinal } from "@/lib/credit-cards";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CopyField } from "@/components/common/copy-field";
-import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
+import { CardControlsDetails } from "@/components/cards/card-controls-details";
 import { CardUsage } from "@/components/credit-cards/card-usage";
 import { BalanceHistory } from "@/components/money/balance-history";
 
@@ -49,7 +46,6 @@ type CreditCardDetailsProps = {
 
 export function CreditCardDetails({
   card,
-  autopayAccount,
   showAmounts,
   onEdit,
   onMarkPaid,
@@ -165,124 +161,121 @@ export function CreditCardDetails({
         </div>
       </section>
 
-      <Accordion type="single" collapsible className="rounded-xl border bg-card px-4 shadow-card md:px-5">
-        <AccordionItem value="more">
-          <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">More details</AccordionTrigger>
-          <AccordionContent className="pb-2">
-            <DetailAccordion className="rounded-none border-0 border-t bg-transparent px-0">
-              <DetailAccordionSection value="billing" title="Billing" icon={ReceiptText} meta={card.autopay ? "Autopay on" : undefined}>
-                <dl className="divide-y">
-                  <div className="grid grid-cols-2 gap-x-4">
-                    <CopyField
-                      label="Statement date"
-                      value={card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatShortDate(nextDateForDay(card.statementDay))}`}
-                      copyable={false}
-                    />
-                    <CopyField label="Payment due" value={card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} of the month`} copyable={false} />
-                  </div>
-                  <CopyField label="Minimum due" value={card.minimumDue > 0 ? amount(card.minimumDue, showAmounts) : "Not added"} copyable={false} />
-                  <div className="flex min-h-12 flex-col justify-center py-2">
-                    <dt className="text-xs text-muted-foreground">Autopay</dt>
-                    <dd className="mt-0.5 truncate text-sm font-medium">
-                      {!card.autopay ? (
-                        "Off"
-                      ) : autopayAccount ? (
-                        <>
-                          From{" "}
-                          <Link
-                            href={`/bank-accounts?id=${autopayAccount.id}`}
-                            className="rounded-sm text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-                          >
-                            {accountLabel(autopayAccount)}
-                          </Link>
-                        </>
-                      ) : (
-                        "On, account not set"
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </DetailAccordionSection>
-
-              {statements.length > 0 && (
-                <DetailAccordionSection value="bills" title="Bill history" icon={ReceiptText} meta={statements.length}>
-                  <ul className="divide-y">
-                    {statements.map((statement) => (
-                      <li key={statement.id}>
-                        <button
-                          type="button"
-                          onClick={() => onEditBill(statement)}
-                          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-2 text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <span className="sr-only">Edit bill</span>
-                          <span className="min-w-0">
-                            <span className="block text-sm font-medium">{formatDate(statement.statementDate)}</span>
-                            <span className={cn("block text-xs", statement.paidOn ? "text-success" : "text-muted-foreground")}>
-                              {statement.paidOn
-                                ? `Paid ${formatShortDate(statement.paidOn)}`
-                                : statement.amount > 0
-                                  ? `Not paid, due ${formatShortDate(statement.dueDate)}`
-                                  : "Nothing to pay"}
-                            </span>
-                          </span>
-                          <span className="shrink-0 font-mono text-sm tabular-nums">{amount(statement.amount, showAmounts)}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </DetailAccordionSection>
-              )}
-
-              {history.length > 0 && (
-                <DetailAccordionSection value="history" title="Balance history" icon={History} meta={history.length}>
-                  <BalanceHistory history={history} show={showAmounts} />
-                </DetailAccordionSection>
-              )}
-
-              <DetailAccordionSection value="benefits" title="Benefits" icon={Gift}>
-                <dl className="grid grid-cols-2 gap-x-4">
-                  <CopyField label="Rewards" value={card.rewards} copyable={false} />
-                  <CopyField label="Annual fee" value={annualFeeLabel(card.annualFee)} copyable={false} />
-                </dl>
-              </DetailAccordionSection>
-
-              <DetailAccordionSection value="card" title="Card type and holder" icon={CardIcon}>
-                <dl className="divide-y">
-                  <CopyField label="Cardholder name" value={card.holder} />
-                  <div className="grid grid-cols-3 gap-x-4">
-                    <CopyField label="Network" value={card.network && networkLabels[card.network]} copyable={false} />
-                    <CopyField label="Card type" value={card.tier} copyable={false} />
-                    <CopyField label="Contactless" value={card.contactless ? "Yes" : "No"} copyable={false} />
-                  </div>
-                </dl>
-              </DetailAccordionSection>
-
-              {card.customFields.length > 0 && (
-                <DetailAccordionSection value="custom" title="Custom fields" icon={ListPlus} meta={card.customFields.length}>
-                  <dl className="divide-y">
-                    {card.customFields.map((field) => (
-                      <CopyField key={field.id} label={field.label} value={field.value} />
-                    ))}
-                  </dl>
-                </DetailAccordionSection>
-              )}
-
-              {card.notes && (
-                <DetailAccordionSection value="notes" title="Notes" icon={StickyNote}>
-                  <p className="text-sm whitespace-pre-line text-muted-foreground">{card.notes}</p>
-                </DetailAccordionSection>
-              )}
-            </DetailAccordion>
-
-            <RelatedItemsSection
-              hideImplicit={["bankAccounts"]}
-              item={{ collection: "creditCards", id: card.id }}
-              title="Related items"
-              className="border-t pt-4 pb-2"
+      <div className="divide-y rounded-xl border bg-card shadow-card">
+        <section aria-labelledby="cc-billing" className="space-y-2 px-4 py-4 md:px-5">
+          <h3 id="cc-billing" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <ReceiptText className="size-4 text-muted-foreground" aria-hidden />
+            Billing
+          </h3>
+          <dl className="grid grid-cols-2 gap-x-4">
+            <CopyField
+              label="Statement date"
+              value={card.statementDay === undefined ? undefined : `${ordinal(card.statementDay)}, next ${formatShortDate(nextDateForDay(card.statementDay))}`}
+              copyable={false}
             />
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+            <CopyField label="Payment due" value={card.dueDay === undefined ? undefined : `${ordinal(card.dueDay)} of the month`} copyable={false} />
+            <CopyField label="Annual fee" value={annualFeeLabel(card.annualFee)} copyable={false} />
+          </dl>
+        </section>
+
+        <section aria-labelledby="cc-card" className="space-y-2 px-4 py-4 md:px-5">
+          <h3 id="cc-card" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <CardIcon className="size-4 text-muted-foreground" aria-hidden />
+            Card type and holder
+          </h3>
+          <dl className="divide-y">
+            <CopyField label="Cardholder name" value={card.holder} />
+            <div className="grid grid-cols-2 gap-x-4">
+              <CopyField label="Network" value={card.network && networkLabels[card.network]} copyable={false} />
+              <CopyField label="Card type" value={card.tier} copyable={false} />
+            </div>
+          </dl>
+        </section>
+
+        <section aria-labelledby="cc-controls" className="space-y-2 px-4 py-4 md:px-5">
+          <h3 id="cc-controls" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
+            Controls and limits
+          </h3>
+          <CardControlsDetails card={card} />
+        </section>
+
+        {statements.length > 0 && (
+          <section aria-labelledby="cc-bills" className="space-y-2 px-4 py-4 md:px-5">
+            <h3 id="cc-bills" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <ReceiptText className="size-4 text-muted-foreground" aria-hidden />
+              Bill history
+              <span className="ml-auto text-xs font-normal text-muted-foreground">{statements.length}</span>
+            </h3>
+            <ul className="divide-y">
+              {statements.map((statement) => (
+                <li key={statement.id}>
+                  <button
+                    type="button"
+                    onClick={() => onEditBill(statement)}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-sm py-2 text-left outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="sr-only">Edit bill</span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{formatDate(statement.statementDate)}</span>
+                      <span className={cn("block text-xs", statement.paidOn ? "text-success" : "text-muted-foreground")}>
+                        {statement.paidOn
+                          ? `Paid ${formatShortDate(statement.paidOn)}`
+                          : statement.amount > 0
+                            ? `Not paid, due ${formatShortDate(statement.dueDate)}`
+                            : "Nothing to pay"}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono text-sm tabular-nums">{amount(statement.amount, showAmounts)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {history.length > 0 && (
+          <section aria-labelledby="cc-history" className="space-y-2 px-4 py-4 md:px-5">
+            <h3 id="cc-history" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <History className="size-4 text-muted-foreground" aria-hidden />
+              Balance history
+              <span className="ml-auto text-xs font-normal text-muted-foreground">{history.length}</span>
+            </h3>
+            <BalanceHistory history={history} show={showAmounts} />
+          </section>
+        )}
+
+        {card.customFields.length > 0 && (
+          <section aria-labelledby="cc-custom" className="space-y-2 px-4 py-4 md:px-5">
+            <h3 id="cc-custom" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <ListPlus className="size-4 text-muted-foreground" aria-hidden />
+              Custom fields
+            </h3>
+            <dl className="divide-y">
+              {card.customFields.map((field) => (
+                <CopyField key={field.id} label={field.label} value={field.value} />
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {card.notes && (
+          <section aria-labelledby="cc-notes" className="space-y-2 px-4 py-4 md:px-5">
+            <h3 id="cc-notes" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <StickyNote className="size-4 text-muted-foreground" aria-hidden />
+              Notes
+            </h3>
+            <p className="text-sm whitespace-pre-line text-muted-foreground">{card.notes}</p>
+          </section>
+        )}
+
+        <RelatedItemsSection
+          hideImplicit={["bankAccounts"]}
+          item={{ collection: "creditCards", id: card.id }}
+          title="Related items"
+          className="px-4 py-4 md:px-5"
+        />
+      </div>
     </div>
   );
 }

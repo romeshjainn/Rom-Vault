@@ -1,15 +1,15 @@
 import Link from "next/link";
-import { ChevronRight, CreditCard, Gauge, ListPlus } from "lucide-react";
+import { ChevronRight, CreditCard, ListPlus, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { BankAccount, DebitCard } from "@/lib/types";
 import { getCardExpiry, networkLabels, type CardFace } from "@/lib/cards";
-import { expiryTextClass, formatInr } from "@/lib/format";
+import { expiryTextClass } from "@/lib/format";
 import { accountLabel } from "@/lib/selectors";
 import { Badge } from "@/components/ui/badge";
 import { BankMark } from "@/components/cards/bank-mark";
+import { CardControlsDetails } from "@/components/cards/card-controls-details";
 import { CardActions } from "@/components/cards/card-actions";
 import { CopyField } from "@/components/common/copy-field";
-import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { STRIP_PANEL_ID, stripTabId } from "@/components/common/selectable-strip";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
@@ -24,7 +24,6 @@ type DebitCardDetailsProps = {
 
 export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }: DebitCardDetailsProps) {
   const expiry = getCardExpiry(card.expiry);
-  const hasLimits = card.atmLimit != null || card.posLimit != null;
 
   return (
     <div
@@ -69,41 +68,47 @@ export function DebitCardDetails({ card, face, name, account, onEdit, onDelete }
         <CardActions face={face} name={name} onEdit={onEdit} onDelete={onDelete} className="border-t p-3 md:px-5" />
       </section>
 
-      <h3 className="pt-1 text-sm font-semibold tracking-tight">More details</h3>
-
-      <DetailAccordion>
-        <DetailAccordionSection value="card" title="Card type" icon={CreditCard} meta={networkLabels[card.network]}>
-          <dl className="grid grid-cols-3 gap-x-4">
+      <div className="divide-y rounded-xl border bg-card shadow-card">
+        <section aria-labelledby="dc-card" className="space-y-2 px-4 py-4 md:px-5">
+          <h3 id="dc-card" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <CreditCard className="size-4 text-muted-foreground" aria-hidden />
+            Card type
+          </h3>
+          <dl className="grid grid-cols-2 gap-x-4">
             <CopyField label="Network" value={networkLabels[card.network]} copyable={false} />
             <CopyField label="Card type" value={card.tier} copyable={false} />
-            <CopyField label="Contactless" value={card.contactless ? "On" : "Off"} copyable={false} />
           </dl>
-        </DetailAccordionSection>
-        {hasLimits && (
-          <DetailAccordionSection value="limits" title="Daily limits" icon={Gauge}>
-            <dl className="grid grid-cols-2 gap-x-4">
-              <CopyField label="ATM withdrawal" value={card.atmLimit != null ? formatInr(card.atmLimit) : undefined} mono copyable={false} />
-              <CopyField label="Shopping & online" value={card.posLimit != null ? formatInr(card.posLimit) : undefined} mono copyable={false} />
-            </dl>
-          </DetailAccordionSection>
-        )}
+        </section>
+
+        <section aria-labelledby="dc-controls" className="space-y-2 px-4 py-4 md:px-5">
+          <h3 id="dc-controls" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
+            Controls and limits
+          </h3>
+          <CardControlsDetails card={card} />
+        </section>
+
         {card.customFields.length > 0 && (
-          <DetailAccordionSection value="custom" title="Custom fields" icon={ListPlus} meta={card.customFields.length}>
+          <section aria-labelledby="dc-custom" className="space-y-2 px-4 py-4 md:px-5">
+            <h3 id="dc-custom" className="flex items-center gap-2 text-sm font-semibold tracking-tight">
+              <ListPlus className="size-4 text-muted-foreground" aria-hidden />
+              Custom fields
+            </h3>
             <dl className="divide-y">
               {card.customFields.map((field) => (
                 <CopyField key={field.id} label={field.label} value={field.value} />
               ))}
             </dl>
-          </DetailAccordionSection>
+          </section>
         )}
-      </DetailAccordion>
 
-      <RelatedItemsSection
-        hideImplicit={["bankAccounts"]}
-        item={{ collection: "debitCards", id: card.id }}
-        title="Related items"
-        className="rounded-xl border bg-card p-4 shadow-card md:p-5"
-      />
+        <RelatedItemsSection
+          hideImplicit={["bankAccounts"]}
+          item={{ collection: "debitCards", id: card.id }}
+          title="Related items"
+          className="px-4 py-4 md:px-5"
+        />
+      </div>
     </div>
   );
 }

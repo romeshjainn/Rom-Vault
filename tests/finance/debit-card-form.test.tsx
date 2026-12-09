@@ -147,12 +147,12 @@ describe("DebitCardForm", () => {
     type(input("Card number"), "4111111111111111");
     type(input("Expiry"), "12/30");
     openMore();
-    type(input("Shopping limit"), "12.345");
+    type(input("POS limit"), "12.345");
     openMore();
     submit();
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(input("Shopping limit"));
+    expect(document.activeElement).toBe(input("POS limit"));
     expect(container.textContent).toContain("Use at most 2 decimal places");
   });
 

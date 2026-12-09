@@ -7,6 +7,9 @@ import { getMoneySummary, type MoneyCategory, type MoneyCategoryId } from "@/lib
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
+import { MoneyControls } from "@/components/money/money-controls";
+import { MoneyOwedSection } from "@/components/money/money-owed-section";
+import { CibilScoreCard } from "@/components/money/cibil-score-card";
 import { CreditUtilization } from "@/components/money/credit-utilization";
 import { MoneySection } from "@/components/money/money-section";
 import { SmsSyncStatus } from "@/components/money/sms-sync-status";
@@ -28,7 +31,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const state = useVault();
   const [show] = useShowAmounts();
   const editor = useMoneyEditor(startAdding);
-  const { categories, total, outstanding, net, updatedOn, count, hasCards } = getMoneySummary(state);
+  const { categories, total, outstanding, net, owed, creditLimit, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
 
   const section = ({ id, label, icon, tint, kinds, entries }: MoneyCategory) => (
     <MoneySection
@@ -62,20 +65,23 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
       <section aria-label="Total money" className="rounded-xl border bg-card p-4 shadow-card md:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-sm text-muted-foreground">{hasCards ? "Left after paying your cards" : "You have"}</h2>
+            <h2 className="text-sm text-muted-foreground">{hasDues ? "Left after paying your dues" : "Total money"}</h2>
             <p className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere md:text-4xl">
-              <Amount value={hasCards ? net : total} show={show} />
+              <Amount value={hasDues ? net : total} show={show} />
             </p>
           </div>
           <AmountsToggle className="-mt-2 -mr-2" />
         </div>
 
-        {hasCards && (
+        {hasDues && (
           <dl className="mt-4 max-w-sm border-t pt-2">
             {[
-              { label: "You have", value: total, sign: "" },
+              { label: "Total money", value: total, sign: "" },
               { label: "You owe on cards", value: outstanding, sign: "−" },
-            ].map((row) => (
+              { label: "Money you owe", value: owed, sign: "−" },
+            ]
+              .filter((row) => row.label !== "Money you owe" || row.value > 0)
+              .map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-4 py-1">
                 <dt className="text-sm">{row.label}</dt>
                 <dd className="text-sm wrap-anywhere">
@@ -90,6 +96,8 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
             ))}
           </dl>
         )}
+
+        {excluded.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{excluded.length} categories not counted. See Controls below.</p>}
 
         {updatedOn && <p className="mt-3 text-xs text-muted-foreground">Last updated {formatRelative(updatedOn)}</p>}
 
@@ -123,10 +131,21 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
           <h2 id="money-owe" className="text-base font-semibold tracking-tight">
             What you owe
           </h2>
+          {creditLimit > 0 && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Total credit limit <Amount value={creditLimit} show={show} className="font-medium text-foreground" />
+            </p>
+          )}
           <CreditUtilization cards={state.creditCards} show={show} />
         </div>
         <div className="grid gap-3 lg:grid-cols-2 lg:items-start lg:gap-4">{categories.filter((item) => item.id === "cards").map(section)}</div>
       </section>
+
+      <MoneyOwedSection show={show} />
+
+      <MoneyControls />
+
+      <CibilScoreCard />
 
       {editor.overlays}
     </div>

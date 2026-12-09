@@ -1,13 +1,13 @@
 import type { LucideIcon } from "lucide-react";
 import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, TrendingUp, Wallet } from "lucide-react";
-import type { BalanceChange, BankAccount, CreditCard, Holding, HoldingKind } from "@/lib/types";
+import type { BalanceChange, BankAccount, CreditCard, Holding, HoldingKind, MoneyCountable } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
 import { toPaise } from "@/lib/balances";
 import { bankNameOf } from "@/lib/banks";
 import { availableOf } from "@/lib/credit-cards";
 import { accountLabel } from "@/lib/selectors";
 
-export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards">;
+export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards"> & Partial<Pick<VaultState, "preferences">>;
 
 export type MoneySource =
   | { type: "bank"; account: BankAccount }
@@ -44,9 +44,13 @@ export type MoneySummary = {
   total: number;
   outstanding: number;
   net: number;
+  owed: number;
+  creditLimit: number;
+  excluded: MoneyCountable[];
   updatedOn?: string;
   count: number;
   hasCards: boolean;
+  hasDues: boolean;
 };
 
 type AddKindMeta = {
@@ -138,19 +142,25 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
   const cards = category("cards", "You owe on cards", ["credit-card"], state.creditCards.map(cardEntry));
   const categories = [...assets, cards];
   const entries = categories.flatMap((item) => item.entries);
-  const total = sumMoney(assets.map((item) => item.total));
+  const excluded = state.preferences?.moneyExcluded ?? [];
+  const total = sumMoney(assets.filter((item) => !excluded.includes(item.id as MoneyCountable)).map((item) => item.total));
+  const owed = sumMoney((state.preferences?.moneyOwed ?? []).map((entry) => entry.amount));
 
   return {
     categories,
     total,
     outstanding: cards.total,
-    net: sumMoney([total, -cards.total]),
+    net: sumMoney([total, -cards.total, -owed]),
+    owed,
+    creditLimit: sumMoney(state.creditCards.map((card) => card.creditLimit)),
+    excluded,
     updatedOn: entries
       .flatMap((entry) => entry.updatedOn ?? [])
       .sort()
       .at(-1),
     count: entries.length,
     hasCards: cards.entries.length > 0,
+    hasDues: cards.entries.length > 0 || owed > 0,
   };
 }
 

@@ -2,14 +2,13 @@
 
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
-import { CreditCard as CardIcon, Gift, ListPlus, ReceiptText } from "lucide-react";
+import { CreditCard as CardIcon, Gift, ListPlus, SlidersHorizontal } from "lucide-react";
 import type { BankId, CardNetwork, CreditCard, CustomField } from "@/lib/types";
 import { BANK_TEXT_LIMITS, banks, bankIds } from "@/lib/banks";
 import { cardTiers, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields } from "@/lib/cards";
 import type { CardScan } from "@/lib/card-scan/parse";
 import { withOutstanding } from "@/lib/balances";
 import { newId, nowIso } from "@/lib/format";
-import { accountLabel, byId } from "@/lib/selectors";
 import { CREDIT_LIMIT_MAX, billingWarning, ordinal, suggestedDueDay } from "@/lib/credit-cards";
 import { moneyToInput, parseMoney, validateCardPin, validateCvv, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
@@ -17,7 +16,6 @@ import { factsFor } from "@/lib/personal/details";
 import { useVault } from "@/lib/vault-store";
 import { Accordion } from "@/components/ui/accordion";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BankMark } from "@/components/cards/bank-mark";
@@ -25,6 +23,8 @@ import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } fr
 import { CardScanner } from "@/components/cards/card-scanner";
 import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
 import { CardSecretFields, cardCvvId, cardPinId } from "@/components/cards/card-secret-fields";
+import { CardControlsFields } from "@/components/cards/card-controls-fields";
+import { cardLimitId, useCardLimits } from "@/components/cards/use-card-limits";
 import { RevealedForm } from "@/components/cards/revealed-form";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
@@ -51,7 +51,6 @@ type Draft = Omit<
   network?: CardNetwork;
   creditLimit: string;
   outstanding: string;
-  minimumDue: string;
   annualFee: string;
   statementDay?: number;
   dueDay?: number;
@@ -71,8 +70,6 @@ const ERROR_ORDER = [
   "tier",
   "statementDay",
   "dueDay",
-  "minimumDue",
-  "rewards",
   "annualFee",
   "customFields",
   "notes",
@@ -91,10 +88,6 @@ const sectionOf: Partial<Record<ErrorKey, string>> = {
   expiry: "card",
   cvv: "card",
   pin: "card",
-  statementDay: "billing",
-  dueDay: "billing",
-  minimumDue: "billing",
-  rewards: "benefits",
   annualFee: "benefits",
   customFields: "more",
   notes: "more",
@@ -131,7 +124,6 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
       pin: card.pin ?? "",
       creditLimit: moneyToInput(card.creditLimit || undefined),
       outstanding: moneyToInput(card.outstanding),
-      minimumDue: moneyToInput(card.minimumDue),
       annualFee: moneyToInput(card.annualFee),
     };
   }
@@ -148,7 +140,6 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
     autopay: false,
     creditLimit: "",
     outstanding: "",
-    minimumDue: "",
     annualFee: "",
   };
 }
@@ -170,8 +161,6 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
     network: network || !draft.number ? null : "Choose the card network",
     tier: validateLength(draft.tier, 40),
     outstanding: validateMoney(draft.outstanding, { max: CREDIT_LIMIT_MAX }),
-    minimumDue: validateMoney(draft.minimumDue, { max: CREDIT_LIMIT_MAX }),
-    rewards: validateLength(draft.rewards ?? "", 120),
     annualFee: validateMoney(draft.annualFee, { max: 1_000_000 }),
     customFields: validateCustomFields(customFields)?.message,
     notes: validateNotes(draft.notes ?? ""),
@@ -181,14 +170,14 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
 
 function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" | "onSave">) {
   const id = useId();
-  const { profile, bankAccounts } = useVault();
+  const { profile } = useVault();
   const details = usePersonalDetails();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(card, profile.name));
   const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
   const [errors, setErrors] = useState<Errors>({});
   const [sections, setSections] = useState<string[]>([]);
-  useUnsavedChanges({ draft, customFields });
-  const autopayAccount = byId(bankAccounts, draft.autopayAccountId);
+  const cardLimits = useCardLimits(card);
+  useUnsavedChanges({ draft, customFields, limits: cardLimits.limits });
 
   const fieldIds: Record<ErrorKey, string> = {
     bank: `${id}-bank`,
@@ -204,8 +193,6 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     network: cardNetworkId(id),
     tier: `${id}-tier`,
     outstanding: `${id}-outstanding`,
-    minimumDue: `${id}-minimum`,
-    rewards: `${id}-rewards`,
     annualFee: `${id}-fee`,
     customFields: `${id}-custom`,
     notes: `${id}-notes`,
@@ -236,7 +223,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   const warning = billingWarning({
     creditLimit: parseMoney(draft.creditLimit),
     outstanding: parseMoney(draft.outstanding),
-    minimumDue: parseMoney(draft.minimumDue),
+    minimumDue: card?.minimumDue,
   });
 
   function handleBlur(event: React.FocusEvent<HTMLFormElement>) {
@@ -250,15 +237,16 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     event.preventDefault();
     const found = validate(draft, card, customFields);
     const first = ERROR_ORDER.find((key) => found[key]);
-    if (first) {
-      const open = ERROR_ORDER.flatMap((key) => (found[key] && sectionOf[key] ? [sectionOf[key]] : []));
+    const firstLimit = cardLimits.validateAll();
+    if (first || firstLimit) {
+      const open = [...ERROR_ORDER.flatMap((key) => (found[key] && sectionOf[key] ? [sectionOf[key]] : [])), ...(firstLimit ? ["controls"] : [])];
       flushSync(() => {
         setErrors(found);
         setSections((current) => [...new Set([...current, ...open])]);
       });
       const custom = first === "customFields" ? validateCustomFields(customFields) : null;
       if (custom) focusCustomField(fieldIds.customFields, custom);
-      else focusField(fieldIds[first]);
+      else focusField(first ? fieldIds[first] : cardLimitId(id, firstLimit!));
       return;
     }
     const { bank } = draft;
@@ -279,13 +267,12 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
       creditLimit: parseMoney(draft.creditLimit) ?? 0,
       outstanding: card?.outstanding ?? outstanding,
       balanceUpdatedOn: card ? card.balanceUpdatedOn : draft.outstanding ? nowIso() : undefined,
-      minimumDue: parseMoney(draft.minimumDue) ?? 0,
+      minimumDue: card?.minimumDue ?? 0,
+      ...cardLimits.parsed(),
       annualFee: parseMoney(draft.annualFee),
       nickname: draft.nickname.trim() || `${bankName} credit card`,
       holder: draft.holder.trim(),
       tier: draft.tier.trim(),
-      autopayAccountId: draft.autopay && autopayAccount ? autopayAccount.id : undefined,
-      rewards: draft.rewards?.trim() || undefined,
       notes: draft.notes?.trim() || undefined,
       customFields: customFields
         .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() }))
@@ -455,86 +442,32 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
                 </>
               )}
             </FormField>
-            <label htmlFor={`${id}-contactless`} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3">
-              <span>
-                <span className="block text-sm font-medium">Contactless</span>
-                <span className="block text-xs text-muted-foreground">Tap to pay is enabled on this card</span>
-              </span>
-              <Switch id={`${id}-contactless`} checked={draft.contactless} onCheckedChange={(contactless) => update({ contactless })} />
-            </label>
           </div>
         </DetailAccordionSection>
 
         <DetailAccordionSection
-          value="billing"
-          title="Billing"
-          icon={ReceiptText}
-          meta={errors.minimumDue ? "Needs attention" : draft.autopay ? "Autopay on" : undefined}
+          value="controls"
+          title="Controls and limits"
+          icon={SlidersHorizontal}
+          meta={Object.values(cardLimits.errors).some(Boolean) ? "Needs attention" : "Transaction types, limits, UPI"}
         >
-          <div className="space-y-4 pt-1">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id={fieldIds.minimumDue} label="Minimum due" optional error={errors.minimumDue}>
-                {(control) => (
-                  <MoneyInput {...control} value={draft.minimumDue} onValueChange={(minimumDue) => update({ minimumDue })} placeholder="0" />
-                )}
-              </FormField>
-            </div>
-            <label htmlFor={`${id}-autopay`} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3">
-              <span>
-                <span className="block text-sm font-medium">Autopay</span>
-                <span className="block text-xs text-muted-foreground">The bill is paid automatically on the due date</span>
-              </span>
-              <Switch id={`${id}-autopay`} checked={draft.autopay} onCheckedChange={(autopay) => update({ autopay })} />
-            </label>
-            {draft.autopay && (
-              <FormField
-                id={`${id}-autopay-account`}
-                label="Pay from"
-                optional
-                hint={
-                  bankAccounts.length === 0
-                    ? "Add a bank account to link it here"
-                    : "The card then shows up on that account's page"
-                }
-              >
-                {(control) => (
-                  <Select
-                    value={autopayAccount ? autopayAccount.id : ""}
-                    onValueChange={(autopayAccountId) => update({ autopayAccountId })}
-                    disabled={bankAccounts.length === 0}
-                  >
-                    <SelectTrigger {...control} className={triggerClass}>
-                      <SelectValue placeholder="Choose an account" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {bankAccounts.map((account) => (
-                        <SelectItem key={account.id} value={account.id}>
-                          <BankMark bank={account.bank} size="sm" className="size-5 rounded text-xs" />
-                          <span className="font-mono tabular-nums">{accountLabel(account)}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </FormField>
-            )}
+          <div className="pt-1">
+            <CardControlsFields
+              idPrefix={id}
+              contactless={draft.contactless}
+              controls={draft.controls}
+              limits={cardLimits.limits}
+              errors={cardLimits.errors}
+              onContactlessChange={(contactless) => update({ contactless })}
+              onControlsChange={(controls) => update({ controls })}
+              onLimitChange={cardLimits.set}
+              onLimitBlur={cardLimits.blur}
+            />
           </div>
         </DetailAccordionSection>
 
         <DetailAccordionSection value="benefits" title="Benefits" icon={Gift}>
           <div className="grid gap-4 pt-1 sm:grid-cols-2">
-            <FormField id={fieldIds.rewards} label="Rewards" optional error={errors.rewards}>
-              {(control) => (
-                <Input
-                  {...control}
-                  value={draft.rewards ?? ""}
-                  onChange={(event) => update({ rewards: event.target.value })}
-                  placeholder="5% cashback online"
-                  maxLength={160}
-                  className={inputClass}
-                />
-              )}
-            </FormField>
             <FormField id={fieldIds.annualFee} label="Annual fee" optional error={errors.annualFee} hint="Enter 0 if it's lifetime free">
               {(control) => <MoneyInput {...control} value={draft.annualFee} onValueChange={(annualFee) => update({ annualFee })} placeholder="0" />}
             </FormField>

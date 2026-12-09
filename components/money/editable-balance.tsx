@@ -27,10 +27,11 @@ export function EditableBalance({ entry, label, show }: EditableBalanceProps) {
             value={entry.amount}
             max={entry.source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
             show
+            spend={entry.source.type === "card" ? "add" : "subtract"}
             autoFocus
             onCommit={(amount) => updateBalance(entry, amount)}
             onClose={() => setEditing(false)}
-            className="max-w-56 flex-1"
+            className="max-w-64 flex-1"
           />
           <Button variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Save balance">
             <Check aria-hidden />

@@ -4,7 +4,7 @@ import { balancePercent, type MoneySummary } from "@/lib/money";
 import { Amount } from "@/components/money/amount";
 
 type MoneyKpisProps = {
-  summary: Pick<MoneySummary, "total" | "net" | "outstanding" | "count" | "hasCards">;
+  summary: Pick<MoneySummary, "total" | "net" | "outstanding" | "count" | "hasCards" | "hasDues">;
   show: boolean;
   className?: string;
 };
@@ -27,7 +27,7 @@ export function MoneyKpis({ summary, show, className }: MoneyKpisProps) {
     return (
       <section aria-label="Money at a glance" className={className}>
         <Link href="/money?new=1" className={tileClass}>
-          <span className="text-xs font-medium text-muted-foreground">Your money</span>
+          <span className="text-xs font-medium text-muted-foreground">Total Money</span>
           <span className="text-sm font-semibold">Add a balance</span>
           <span className="text-xs text-muted-foreground">Bank, wallet, cash or investments</span>
         </Link>
@@ -38,14 +38,14 @@ export function MoneyKpis({ summary, show, className }: MoneyKpisProps) {
   return (
     <section aria-label="Money at a glance" className={cn("grid grid-cols-2 gap-2 md:gap-3", className)}>
       <Link href="/money" className={tileClass}>
-        <span className="text-xs font-medium text-muted-foreground">Your money</span>
+        <span className="text-xs font-medium text-muted-foreground">Total Money</span>
         <Amount value={summary.total} show={show} className={valueClass} />
         <span className="text-xs text-muted-foreground">Banks, wallets and investments</span>
       </Link>
       <Link href={summary.hasCards ? "/credit-cards" : "/money"} className={tileClass}>
         <span className="text-xs font-medium text-muted-foreground">After card dues</span>
         <Amount value={summary.net} show={show} className={cn(valueClass, summary.net < 0 && "text-destructive")} />
-        {clamped === undefined || !summary.hasCards ? (
+        {clamped === undefined || !summary.hasDues ? (
           <span className="text-xs text-muted-foreground">No card dues</span>
         ) : (
           <svg

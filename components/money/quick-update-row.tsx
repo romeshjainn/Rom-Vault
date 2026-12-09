@@ -62,13 +62,14 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
         value={entry.amount}
         max={entry.source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
         show={show}
+        spend={entry.source.type === "card" ? "add" : "subtract"}
         enterKeyHint="next"
         onEnter={onEnter}
         onCommit={(amount) => {
           if (!changed) setBefore(entry);
           setBalance(entry, amount);
         }}
-        className="w-36 shrink-0 sm:w-48"
+        className="w-44 shrink-0 sm:w-56"
       />
     </li>
   );

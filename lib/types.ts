@@ -16,6 +16,8 @@ export type Profile = {
   emailId: string;
   phoneId: string;
   altPhoneId?: string;
+  cibilScore?: number;
+  cibilUpdatedOn?: string;
   dateOfBirth: string;
   city: string;
   country: string;
@@ -258,7 +260,25 @@ export type BankAccount = BalanceTracking & {
 
 export type CardNetwork = "visa" | "mastercard" | "rupay" | "amex";
 
-export type DebitCard = {
+export type CardControls = {
+  online?: boolean;
+  pos?: boolean;
+  atm?: boolean;
+  onlineCash?: boolean;
+  international?: boolean;
+};
+
+export type CardLimits = {
+  atmLimit?: number;
+  posLimit?: number;
+  onlineLimit?: number;
+  contactlessLimit?: number;
+  internationalLimit?: number;
+  upiLimit?: number;
+};
+
+export type DebitCard = CardLimits & {
+  controls?: CardControls;
   id: string;
   accountId: string;
   nickname: string;
@@ -269,8 +289,6 @@ export type DebitCard = {
   network: CardNetwork;
   tier: string;
   contactless: boolean;
-  atmLimit?: number;
-  posLimit?: number;
   customFields: CustomField[];
   links?: ItemRef[];
 };
@@ -307,7 +325,8 @@ export type CardStatement = {
   paidOn?: string;
 };
 
-export type CreditCard = BalanceTracking & {
+export type CreditCard = BalanceTracking & CardLimits & {
+  controls?: CardControls;
   id: string;
   nickname: string;
   bank: BankId;
@@ -407,7 +426,17 @@ export type CardReminderSettings = {
   hour: number;
 };
 
+export type MoneyCountable = "bank" | "wallets" | "cash" | "investments";
+
+export type OwedEntry = {
+  id: string;
+  name: string;
+  amount: number;
+};
+
 export type Preferences = {
   maskByDefault: boolean;
+  moneyExcluded?: MoneyCountable[];
+  moneyOwed?: OwedEntry[];
   cardReminders?: CardReminderSettings;
 };

@@ -3,21 +3,19 @@
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-import type { BankAccount, CardNetwork, CustomField, DebitCard } from "@/lib/types";
+import type { BankAccount, CardLimits, CardNetwork, CustomField, DebitCard } from "@/lib/types";
 import { cardTiers, debitCardFace, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields, type CardBasicsErrors } from "@/lib/cards";
 import type { CardScan } from "@/lib/card-scan/parse";
 import { newId } from "@/lib/format";
 import { accountLabel, byId } from "@/lib/selectors";
-import { moneyToInput, parseMoney, validateCardPin, validateCvv, validateLength, validateMoney } from "@/lib/validation";
+import { validateCardPin, validateCvv, validateLength } from "@/lib/validation";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SlidersHorizontal } from "lucide-react";
 import { Accordion } from "@/components/ui/accordion";
 import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
-import { MoneyInput } from "@/components/common/money-input";
 import { useUnsavedChanges } from "@/components/common/form-overlay";
 import { BankMark } from "@/components/cards/bank-mark";
 import { PaymentCard } from "@/components/cards/payment-card";
@@ -25,11 +23,13 @@ import { CardBasicsFields, cardExpiryId, cardNumberId, type CardBasicsPatch } fr
 import { CardScanner } from "@/components/cards/card-scanner";
 import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
 import { CardSecretFields, cardCvvId, cardPinId } from "@/components/cards/card-secret-fields";
+import { CardControlsFields } from "@/components/cards/card-controls-fields";
+import { CARD_LIMIT_MAX, cardLimitId, useCardLimits } from "@/components/cards/use-card-limits";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 
 export const DEBIT_CARD_FORM_ID = "debit-card-form";
 
-export const DEBIT_LIMIT_MAX = 10_000_000;
+export const DEBIT_LIMIT_MAX = CARD_LIMIT_MAX;
 
 type DebitCardFormProps = {
   card?: DebitCard;
@@ -38,19 +38,17 @@ type DebitCardFormProps = {
   onSave: (card: DebitCard) => void;
 };
 
-type Draft = Omit<DebitCard, "id" | "accountId" | "network" | "customFields" | "atmLimit" | "posLimit" | "cvv" | "pin"> & {
+type Draft = Omit<DebitCard, "id" | "accountId" | "network" | "customFields" | "cvv" | "pin" | keyof CardLimits> & {
   accountId?: string;
   cvv: string;
   pin: string;
   network?: CardNetwork;
-  atmLimit: string;
-  posLimit: string;
 };
 
-type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "cvv" | "pin" | "network" | "tier" | "atmLimit" | "posLimit" | "customFields";
+type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "cvv" | "pin" | "network" | "tier" | "customFields";
 type Errors = Partial<Record<ErrorKey, string>>;
 
-const MORE_KEYS: ErrorKey[] = ["cvv", "pin", "network", "tier", "atmLimit", "posLimit", "customFields"];
+const MORE_KEYS: ErrorKey[] = ["cvv", "pin", "network", "tier", "customFields"];
 
 export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: DebitCardFormProps) {
   const id = useId();
@@ -66,12 +64,11 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     ...card,
     cvv: card?.cvv ?? "",
     pin: card?.pin ?? "",
-    atmLimit: moneyToInput(card?.atmLimit),
-    posLimit: moneyToInput(card?.posLimit),
     accountId: card?.accountId ?? (byId(accounts, defaultAccountId)?.id ?? (accounts.length === 1 ? accounts[0].id : undefined)),
   }));
 
-  useUnsavedChanges({ draft, customFields });
+  const cardLimits = useCardLimits(card);
+  useUnsavedChanges({ draft, customFields, limits: cardLimits.limits });
 
   const fieldIds: Record<ErrorKey, string> = {
     accountId: `${id}-account`,
@@ -82,15 +79,13 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     pin: cardPinId(id),
     network: cardNetworkId(id),
     tier: `${id}-tier`,
-    atmLimit: `${id}-atm`,
-    posLimit: `${id}-pos`,
     customFields: `${id}-custom`,
   };
 
   const account = byId(accounts, draft.accountId);
   const missingAccount = Boolean(card && !account);
   const face = {
-    ...debitCardFace({ ...draft, id: "", accountId: draft.accountId ?? "", network: draft.network ?? "visa", customFields, atmLimit: undefined, posLimit: undefined }, account),
+    ...debitCardFace({ ...draft, id: "", accountId: draft.accountId ?? "", network: draft.network ?? "visa", customFields }, account),
     network: draft.network,
   };
 
@@ -121,8 +116,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
 
   function validate(): Errors {
     const basics: CardBasicsErrors = validateCardBasics(draft, card);
-    const limit = (value: string) =>
-      validateMoney(value, { max: DEBIT_LIMIT_MAX }) ?? (parseMoney(value) === 0 ? "Leave it empty if there's no limit" : null);
     const custom = validateCustomFields(customFields);
     const found: Record<ErrorKey, string | null | undefined> = {
       accountId: account ? null : missingAccount ? "The linked account was deleted. Choose another account" : "Choose the account this card draws from",
@@ -133,8 +126,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       pin: validateCardPin(draft.pin),
       network: draft.network ? null : "Choose the card network",
       tier: validateLength(draft.tier, 40),
-      atmLimit: limit(draft.atmLimit),
-      posLimit: limit(draft.posLimit),
       customFields: custom?.message,
     };
     return Object.fromEntries(Object.entries(found).filter(([, message]) => message)) as Errors;
@@ -151,15 +142,16 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     event.preventDefault();
     const next = validate();
     const keys = (Object.keys(fieldIds) as ErrorKey[]).filter((key) => next[key]);
-    if (keys.length > 0) {
+    const firstLimit = cardLimits.validateAll();
+    if (keys.length > 0 || firstLimit) {
       const first = keys[0];
       flushSync(() => {
         setErrors(next);
-        if (keys.some((key) => MORE_KEYS.includes(key))) setMore((current) => (current.includes("more") ? current : [...current, "more"]));
+        if (firstLimit || keys.some((key) => MORE_KEYS.includes(key))) setMore((current) => (current.includes("more") ? current : [...current, "more"]));
       });
       const custom = first === "customFields" ? validateCustomFields(customFields) : null;
       if (custom) focusCustomField(fieldIds.customFields, custom);
-      else focusField(fieldIds[first]);
+      else focusField(first ? fieldIds[first] : cardLimitId(id, firstLimit!));
       return;
     }
     const { accountId, network } = draft;
@@ -175,8 +167,7 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       cvv: draft.cvv.trim() || undefined,
       pin: draft.pin.trim() || undefined,
       tier: draft.tier.trim(),
-      atmLimit: parseMoney(draft.atmLimit),
-      posLimit: parseMoney(draft.posLimit),
+      ...cardLimits.parsed(),
       customFields: customFields
         .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() }))
         .filter((field) => field.label),
@@ -233,7 +224,7 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
       </CardBasicsFields>
 
       <Accordion type="multiple" value={more} onValueChange={setMore} className="rounded-xl border bg-card px-4">
-        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, PIN, network, limits">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, PIN, network, controls, limits">
           <div className="space-y-5 pt-1">
             <CardSecretFields
               idPrefix={id}
@@ -274,26 +265,17 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
               )}
             </FormField>
 
-            <label htmlFor={`${id}-contactless`} className="flex min-h-12 items-center justify-between gap-3 rounded-lg border px-3">
-              <span>
-                <span className="block text-sm font-medium">Contactless</span>
-                <span className="block text-xs text-muted-foreground">Tap to pay is enabled on this card</span>
-              </span>
-              <Switch id={`${id}-contactless`} checked={draft.contactless} onCheckedChange={(contactless) => update({ contactless })} />
-            </label>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField id={fieldIds.atmLimit} label="ATM limit / day" optional error={errors.atmLimit} hint="As set in your bank app">
-                {(control) => (
-                  <MoneyInput {...control} value={draft.atmLimit} onValueChange={(atmLimit) => update({ atmLimit })} placeholder="50,000" />
-                )}
-              </FormField>
-              <FormField id={fieldIds.posLimit} label="Shopping limit / day" optional error={errors.posLimit} hint="Card swipes and online">
-                {(control) => (
-                  <MoneyInput {...control} value={draft.posLimit} onValueChange={(posLimit) => update({ posLimit })} placeholder="2,00,000" />
-                )}
-              </FormField>
-            </div>
+            <CardControlsFields
+              idPrefix={id}
+              contactless={draft.contactless}
+              controls={draft.controls}
+              limits={cardLimits.limits}
+              errors={cardLimits.errors}
+              onContactlessChange={(contactless) => update({ contactless })}
+              onControlsChange={(controls) => update({ controls })}
+              onLimitChange={cardLimits.set}
+              onLimitBlur={cardLimits.blur}
+            />
 
             <div id={fieldIds.customFields} className="space-y-1.5">
               <CustomFieldsEditor

@@ -43,6 +43,8 @@ function statusLine(urgentBills: number, dueDates: number, expiring: number) {
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
+const EXPIRED_HIDE_DAYS = 30;
+
 export function DashboardView() {
   const state = useVault();
   const session = useVaultSession();
@@ -70,7 +72,7 @@ export function DashboardView() {
   }
 
   const recent = getRecentItems(state, meta);
-  const expiring = getExpiringItems(state);
+  const expiring = getExpiringItems(state).filter((item) => item.status.days >= -EXPIRED_HIDE_DAYS);
   const cardBills = getOpenBills(state.creditCards, today);
   const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
   const urgentBills = cardBills.filter((bill) => billUrgency(bill) !== "normal").length;

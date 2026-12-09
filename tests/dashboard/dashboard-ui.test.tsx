@@ -195,7 +195,7 @@ describe("DashboardView", () => {
     mocks.meta = { n1: { createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" } };
     await render(<DashboardView />);
 
-    for (const label of ["Coming up", "Your money", "Your vault", "Security", "Backup"]) expect(container.textContent).toContain(label);
+    for (const label of ["Coming up", "Total Money", "Your vault", "Security", "Backup"]) expect(container.textContent).toContain(label);
     expect(container.textContent).toContain("2 items to renew");
     expect(container.textContent).toContain("Passport");
     expect(container.textContent).not.toContain("Search your vault");

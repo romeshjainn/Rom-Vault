@@ -114,6 +114,12 @@ async function type(id: string, value: string) {
   });
 }
 
+function spentToggle(id: string) {
+  let el = document.getElementById(id)!.parentElement;
+  while (el && !el.querySelector("[aria-pressed]")) el = el.parentElement;
+  return el!.querySelector<HTMLElement>("[aria-pressed]")!;
+}
+
 const submit = (formId: string) => act(async () => (document.getElementById(formId) as HTMLFormElement).requestSubmit());
 
 async function key(id: string, name: string) {
@@ -211,9 +217,9 @@ describe("total money overview", () => {
     await type("money-limit", "5000");
     await submit("money-form");
     expect(vault().creditCards).toMatchObject([{ nickname: "Travel", outstanding: 300, creditLimit: 5000 }]);
-    expect(total()).toContain("You have₹1,000.00");
+    expect(total()).toContain("Total money₹1,000.00");
     expect(total()).toContain("You owe on cards−₹300.00");
-    expect(total()).toContain("Left after paying your cards₹700");
+    expect(total()).toContain("Left after paying your dues₹700");
     expect(container.querySelector("#cards")!.textContent).toContain("₹4,700.00 available");
   });
 
@@ -289,6 +295,31 @@ describe("quick update", () => {
     await act(async () => {
       await vi.waitFor(() => expect(engine.enqueued).toHaveLength(3));
     });
+  });
+
+  it("subtracts what was spent from a bank balance and adds it to a card's outstanding", async () => {
+    await render(<QuickUpdateView />, accounts, cards);
+    await act(async () => document.getElementById("quick-a1")!.focus());
+    await click(spentToggle("quick-a1"));
+    await type("quick-a1", "250.50");
+    await key("quick-a1", "Enter");
+    expect(vault().bankAccounts[0].balance).toBe(749.5);
+
+    await act(async () => document.getElementById("quick-c1")!.focus());
+    await click(spentToggle("quick-c1"));
+    await type("quick-c1", "100");
+    await key("quick-c1", "Enter");
+    expect(vault().creditCards[0].outstanding).toBe(500);
+  });
+
+  it("rejects spending more than the balance", async () => {
+    await render(<QuickUpdateView />, accounts);
+    await act(async () => document.getElementById("quick-a1")!.focus());
+    await click(spentToggle("quick-a1"));
+    await type("quick-a1", "2000");
+    await key("quick-a1", "Enter");
+    expect(container.textContent).toContain("more than the balance");
+    expect(vault().bankAccounts[0].balance).toBe(1000);
   });
 
   it("undoes a row back to exactly what it was", async () => {
