@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
+import androidRelease from "@/lib/android-release.json";
 import type { SettingsSectionMeta } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { AppUpdate } from "@/components/settings/app-update";
@@ -49,6 +50,28 @@ function renderContent(id: string) {
       return (
         <>
           <AppUpdate />
+          <SettingsGroup title="Android app" description="Install the latest Android build on your phone.">
+            <SettingRow
+              label="Latest version"
+              description={`Updated ${new Date(androidRelease.updatedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <span className={mono}>{`${androidRelease.version} (${androidRelease.build})`}</span>
+                <span className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-medium text-success">
+                  <Check className="size-3.5" aria-hidden />
+                  Latest
+                </span>
+              </span>
+            </SettingRow>
+            <SettingRow label="Download APK" description={`rom-vault.apk · ${(androidRelease.sizeBytes / 1048576).toFixed(1)} MB`}>
+              <Button asChild size="sm" variant="outline">
+                <a href="/downloads/rom-vault.apk" download="rom-vault.apk">
+                  <Download className="size-4" aria-hidden />
+                  Download
+                </a>
+              </Button>
+            </SettingRow>
+          </SettingsGroup>
           <SettingsGroup title="Vault" description="Your personal digital vault, encrypted on your devices.">
             <details className="group px-4 md:px-5">
               <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">
