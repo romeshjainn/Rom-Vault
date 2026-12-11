@@ -16,7 +16,7 @@ import { bankNameOf } from "@/lib/banks";
 import { debitCardFace } from "@/lib/cards";
 import { getDocumentType } from "@/lib/document-types";
 import { endingOf, lastFour } from "@/lib/format";
-import { hostOf } from "@/lib/credentials";
+import { hostOf, recoveryContactIdsOf } from "@/lib/credentials";
 
 export type { ItemRef, LinkableCollection } from "@/lib/types";
 
@@ -197,8 +197,14 @@ function implicitEdges(state: LinkableState): ImplicitEdge[] {
   for (const credential of state.credentials) {
     const self: ItemRef = { collection: "credentials", id: credential.id };
     if (credential.contactId) edge(self, { collection: "contacts", id: credential.contactId }, "Sign-in contact", "Signs in with this");
-    if (credential.recoveryContactId)
-      edge(self, { collection: "contacts", id: credential.recoveryContactId }, "Recovery contact", "Uses this for recovery");
+    for (const id of recoveryContactIdsOf(credential)) {
+      edge(self, { collection: "contacts", id }, "Recovery contact", "Uses this for recovery");
+    }
+    if (credential.twoFactor && credential.twoFactorMethod === "contact" && credential.twoFactorContactId) {
+      const id = credential.twoFactorContactId;
+      if (id !== credential.contactId && !recoveryContactIdsOf(credential).includes(id))
+        edge(self, { collection: "contacts", id }, "Two-factor codes", "Gets two-factor codes");
+    }
   }
   for (const account of state.bankAccounts) {
     const self: ItemRef = { collection: "bankAccounts", id: account.id };

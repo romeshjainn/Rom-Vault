@@ -5,10 +5,15 @@ import { SMS_SYNC } from "@/lib/sms/config";
 import { isNativeAndroid, loadSmsReader } from "@/lib/sms/native";
 import { readSmsState, writeSmsState } from "@/lib/sms/state-store";
 import { runSmsSync } from "@/lib/sms/sync";
-import type { SmsPermission, SmsState } from "@/lib/sms/types";
+import type { SmsPermission, SmsRecord, SmsState } from "@/lib/sms/types";
 import { useVaultSession } from "@/lib/vault/session-provider";
-import { useVault, useVaultSync } from "@/lib/vault-store";
+import { useVaultBase, useVaultSync, type VaultState } from "@/lib/vault-store";
+import { byId } from "@/lib/selectors";
+import { titleOf } from "@/lib/transactions/balance";
+import type { Transaction } from "@/lib/types";
 import { getOfflineEnabled } from "@/lib/sync/offline-flag";
+import type { SyncEngine } from "@/lib/sync/engine";
+import type { SyncStatus } from "@/lib/sync/types";
 
 type SmsSync = {
   permission: SmsPermission | null;
@@ -26,11 +31,51 @@ export const useSmsSync = () => use(SmsSyncContext);
 
 const subscribeNever = () => () => undefined;
 
+export const SMS_RECENT_SYNC_MS = 60_000;
+
+function settledStatus(engine: Pick<SyncEngine, "status" | "subscribe">): Promise<SyncStatus> {
+  if (engine.status.state !== "syncing") return Promise.resolve(engine.status);
+  return new Promise((resolve) => {
+    const unsubscribe = engine.subscribe((status) => {
+      if (status.state === "syncing") return;
+      unsubscribe();
+      resolve(status);
+    });
+  });
+}
+
+export async function needsRemotePull(engine: Pick<SyncEngine, "status" | "subscribe"> | null): Promise<boolean> {
+  if (!engine) return true;
+  const { lastSyncAt } = await settledStatus(engine);
+  const at = lastSyncAt ? Date.parse(lastSyncAt) : Number.NaN;
+  return !(Number.isFinite(at) && Date.now() - at < SMS_RECENT_SYNC_MS);
+}
+
 function messageFor(error: unknown) {
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
   if (code === "permission") return "SMS access is off. Turn it on and try again.";
   if (code === "unavailable") return "Your SMS inbox couldn't be read. Try again in a moment.";
   return "SMS sync didn't finish. Your balances weren't changed by the unread messages.";
+}
+
+export function smsTransaction(record: SmsRecord, state: Pick<VaultState, "bankAccounts" | "creditCards">): Transaction | null {
+  const collection = record.target.type === "bank" ? "bankAccounts" : "creditCards";
+  const item = byId<VaultState[typeof collection][number]>(state[collection], record.target.id);
+  if (!item) return null;
+  const to = record.target.type === "bank" ? record.balance : record.outstanding;
+  return {
+    id: `sms-${record.fingerprint}`,
+    source: "sms",
+    target: { collection, id: item.id },
+    title: titleOf(collection, item),
+    at: new Date(record.at).toISOString(),
+    device: "android",
+    ...(to !== undefined ? { to } : {}),
+    ...(record.amount !== undefined ? { amount: record.amount } : {}),
+    ...(record.direction ? { direction: record.direction } : {}),
+    ...(record.counterparty ? { counterparty: record.counterparty } : {}),
+    ...(record.reference ? { reference: record.reference } : {}),
+  };
 }
 
 export function SmsSyncProvider({ children }: { children: React.ReactNode }) {
@@ -39,10 +84,10 @@ export function SmsSyncProvider({ children }: { children: React.ReactNode }) {
 }
 
 function NativeSmsSync({ children }: { children: React.ReactNode }) {
-  const vault = useVault();
-  const { phase, userId, syncNow: pullRemote } = useVaultSync();
+  const vault = useVaultBase();
+  const { phase, userId, syncNow: pullRemote, engine } = useVaultSync();
   const { getVaultKey } = useVaultSession();
-  const latest = useRef({ vault, pullRemote, getVaultKey });
+  const latest = useRef({ vault, pullRemote, getVaultKey, engine });
   const active = useRef(false);
   const busy = useRef(false);
   const lastAttempt = useRef(0);
@@ -52,7 +97,7 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
   const [last, setLast] = useState<SmsSync["last"]>(null);
 
   useEffect(() => {
-    latest.current = { vault, pullRemote, getVaultKey };
+    latest.current = { vault, pullRemote, getVaultKey, engine };
   });
 
   const sync = useCallback(
@@ -70,7 +115,11 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
         setRunning(true);
         setError(null);
         if (force || !getOfflineEnabled()) {
-          await Promise.race([latest.current.pullRemote().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SMS_SYNC.remoteWaitMs))]);
+          const refresh = async () => {
+            if (!force && !(await needsRemotePull(latest.current.engine))) return;
+            await latest.current.pullRemote();
+          };
+          await Promise.race([refresh().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, SMS_SYNC.remoteWaitMs))]);
         }
         if (!isActive()) return;
         const key = latest.current.getVaultKey();
@@ -78,9 +127,15 @@ function NativeSmsSync({ children }: { children: React.ReactNode }) {
           reader,
           readState: () => readSmsState(userId, key),
           writeState: (next) => writeSmsState(userId, key, next, isActive),
-          owners: () => latest.current.vault,
-          saveAccount: (account) => latest.current.vault.actions.save("bankAccounts", account),
-          saveCard: (card) => latest.current.vault.actions.save("creditCards", card),
+          owners: () => latest.current.vault.state,
+          saveAccount: (account) => latest.current.vault.save("bankAccounts", account),
+          saveCard: (card) => latest.current.vault.save("creditCards", card),
+          saveRecords: (records) => {
+            for (const record of records) {
+              const entry = smsTransaction(record, latest.current.vault.state);
+              if (entry) latest.current.vault.save("transactions", entry);
+            }
+          },
           isActive,
         });
         if (isActive()) setLast(state);

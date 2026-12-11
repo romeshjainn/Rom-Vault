@@ -36,7 +36,7 @@ export function CardUsage({ card, show }: CardUsageProps) {
               max={CREDIT_LIMIT_MAX}
               show
               autoFocus
-              onCommit={(value) => updateBalance(entry, value)}
+              onCommit={(value, edit) => updateBalance(entry, value, edit)}
               onClose={() => setEditing(false)}
               className="max-w-56 flex-1"
             />
@@ -50,8 +50,8 @@ export function CardUsage({ card, show }: CardUsageProps) {
             onClick={() => setEditing(true)}
             className="group -mx-1.5 flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-left text-sm outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
           >
-            <Amount value={card.outstanding} show={show} className="font-medium whitespace-nowrap" />
-            <span className="text-muted-foreground">used</span>
+            <Amount value={card.outstanding} show={show} surplus className="font-medium whitespace-nowrap" />
+            {card.outstanding >= 0 && <span className="text-muted-foreground">used</span>}
             <span className="sr-only">, update amount owed</span>
             <Pencil className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden />
           </button>

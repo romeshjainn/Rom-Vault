@@ -62,6 +62,11 @@ describe("credit cards", () => {
     expect(runCard(card(), state({ records })).creditCards).toEqual([]);
   });
 
+  it("keeps a known surplus up to date", () => {
+    const records = [record({ ...onCard, direction: "debit", amount: 100 }), record({ ...onCard, direction: "credit", amount: 50, at: NOW + 1 })];
+    expect(runCard(card({ outstanding: -600 }), state({ records })).creditCards[0].outstanding).toBe(-550);
+  });
+
   it("uses stated outstanding and available credit", () => {
     const records = [record({ ...onCard, direction: "debit", amount: 500, outstanding: 2600, available: 80000 })];
     const [next] = runCard(card(), state({ records })).creditCards;

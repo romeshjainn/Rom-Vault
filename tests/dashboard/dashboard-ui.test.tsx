@@ -220,6 +220,47 @@ describe("DashboardView", () => {
     expect(save).toHaveBeenCalledWith("reminders", expect.objectContaining({ id: "r1", completedAt: expect.any(String) }));
   });
 
+  it("shows pinned apps above Your vault and leaves them out of the grid", async () => {
+    mocks.state = vaultState(
+      { documents: [doc("d1", { title: "PAN" })] },
+      { preferences: { maskByDefault: false, pinnedModules: ["/money", "/documents", "/unknown"] } } as unknown as Partial<VaultState>
+    );
+    await render(<DashboardView />);
+
+    const sections = [...container.querySelectorAll("section")];
+    const pinned = sections.find((section) => section.querySelector("h2")?.textContent === "Pinned")!;
+    const grid = sections.find((section) => section.querySelector("h2")?.textContent === "Your vault")!;
+    expect(pinned.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect([...pinned.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/money", "/documents"]);
+    const gridHrefs = [...grid.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(gridHrefs).not.toContain("/money");
+    expect(gridHrefs).not.toContain("/documents");
+    expect(gridHrefs).toContain("/passwords");
+  });
+
+  it("prompts to pin when nothing is pinned and saves picks up to three", async () => {
+    const setPreference = vi.fn();
+    mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] }, { actions: { setPreference } } as unknown as Partial<VaultState>);
+    await render(<DashboardView />);
+
+    expect(container.textContent).toContain("Pin up to 3 apps you use most");
+    await act(async () => buttonByText(container, "Edit pins").click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    const toggle = (label: string) => [...dialog.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((button) => button.textContent?.trim() === label)!;
+
+    for (const label of ["Notes", "Passwords", "Vehicles"]) await act(async () => toggle(label).click());
+    expect(toggle("Notes").getAttribute("aria-pressed")).toBe("true");
+    expect(toggle("Money").disabled).toBe(true);
+    expect(dialog.textContent).toContain("You can pin up to 3");
+
+    await act(async () => toggle("Passwords").click());
+    expect(toggle("Money").disabled).toBe(false);
+    await act(async () => toggle("Money").click());
+
+    await act(async () => buttonByText(dialog, "Save pins").click());
+    expect(setPreference).toHaveBeenCalledWith("pinnedModules", ["/notes", "/vehicle", "/money"]);
+  });
+
   it("shows the empty state with an add action when the vault is empty", async () => {
     mocks.state = vaultState();
     await render(<DashboardView />);

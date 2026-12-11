@@ -1,9 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { sanitizeNext } from "@/lib/auth/redirect";
 import type { AuthFormState } from "@/lib/auth/form-state";
-import type { LoginParams } from "@/lib/auth/login-verifier";
+import { LOGIN_VERIFIER_RE, type LoginParams } from "@/lib/auth/login-verifier";
 import { AUTH_MESSAGES, classifyPasswordError, LOGIN_PATHS } from "@/lib/auth/messages";
 import { getLoginKdf, getVaultOwner, LOGIN_KDF_KEY } from "@/lib/auth/owner";
 import { clearLocalSession, getLiveUser, recordSecurityEvent } from "@/lib/auth/server-session";
@@ -13,6 +14,8 @@ import { createLogger } from "@/lib/security/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInitialPassword } from "@/lib/supabase/server-env";
 import { createClient } from "@/lib/supabase/server";
+import { issueTicket, matchesGate, TICKET_TTL_MS } from "@/lib/recovery/gate";
+import { getRecoveryPepper, getRecoveryTimeZone, loadRecovery, RECOVERY_TICKET_COOKIE } from "@/lib/recovery/store";
 import { authRateLimit, rememberSignInDevice } from "./_lib/auth-guard.server";
 import { runSetup, runSignIn, type OwnerLoginDeps, type OwnerLoginResult } from "./_lib/owner-login";
 
@@ -62,11 +65,35 @@ function deps(): OwnerLoginDeps {
       log.error("password setup failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
       return "unavailable";
     },
+    async openRecovery(owner, secret) {
+      const pepper = getRecoveryPepper();
+      if (!pepper || !owner.userId) return false;
+      const record = await loadRecovery(pepper, owner.userId).catch((error: unknown) => {
+        log.error("recovery settings unavailable", { error });
+        return null;
+      });
+      if (!record) return false;
+      const kdf = LOGIN_VERIFIER_RE.test(secret) ? await getLoginKdf(owner.userId) : null;
+      if (LOGIN_VERIFIER_RE.test(secret) && !kdf) return false;
+      const now = Date.now();
+      const opened = await matchesGate({ secret, birthdate: record.settings.birthdate, timeZone: getRecoveryTimeZone(), kdf, now });
+      if (!opened) return false;
+      (await cookies()).set(RECOVERY_TICKET_COOKIE, issueTicket(pepper, now), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "strict",
+        path: "/login",
+        maxAge: TICKET_TTL_MS / 1000,
+      });
+      await recordSecurityEvent({ userId: owner.userId, kind: "remote_recovery_opened" });
+      return true;
+    },
   };
 }
 
 function finish(result: OwnerLoginResult): AuthFormState {
   if (result.type === "state") return result.state;
+  if (result.type === "recover") redirect("/login/continue");
   redirect(result.type === "signed-in" ? sanitizeNext(result.next, "/") : LOGIN_PATHS.passwordChanged);
 }
 

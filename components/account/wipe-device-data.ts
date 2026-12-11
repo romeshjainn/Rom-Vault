@@ -2,6 +2,7 @@ import { openUploadStore } from "@/lib/files/upload-store";
 import { disableOfflineShell } from "@/lib/pwa/register";
 import { clearShareInbox } from "@/lib/share-inbox/native";
 import { clearSmsState } from "@/lib/sms/state-store";
+import { clearPendingTransactions } from "@/lib/transactions/pending-store";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { localDbName } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
@@ -39,6 +40,7 @@ export async function wipeDeviceData({
   await clearBiometric(userId).catch(() => undefined);
   await cancelAllNotifications().catch(() => undefined);
   await clearSmsState(userId).catch(() => undefined);
+  await clearPendingTransactions(userId).catch(() => undefined);
   await clearShareInbox().catch(() => undefined);
   if (engine) {
     await engine.clearLocal({ force: true }).catch(() => undefined);

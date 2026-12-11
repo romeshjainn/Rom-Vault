@@ -32,6 +32,7 @@ import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, inputClass, triggerClass } from "@/components/common/form-field";
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
+import { SegmentedControl, type SegmentOption } from "@/components/common/segmented-control";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 
 type CreditCardFormSheetProps = {
@@ -79,6 +80,10 @@ type ErrorKey = (typeof ERROR_ORDER)[number];
 type Errors = Partial<Record<ErrorKey, string>>;
 
 const FORM_ID = "credit-card-form";
+const balanceKinds: SegmentOption<"owe" | "surplus">[] = [
+  { value: "owe", label: "I owe" },
+  { value: "surplus", label: "I have surplus" },
+];
 const days = Array.from({ length: 31 }, (_, index) => index + 1);
 const sectionOf: Partial<Record<ErrorKey, string>> = {
   holder: "card",
@@ -123,7 +128,7 @@ function initialDraft(card: CreditCard | undefined, holder: string): Draft {
       cvv: card.cvv ?? "",
       pin: card.pin ?? "",
       creditLimit: moneyToInput(card.creditLimit || undefined),
-      outstanding: moneyToInput(card.outstanding),
+      outstanding: moneyToInput(Math.abs(card.outstanding)),
       annualFee: moneyToInput(card.annualFee),
     };
   }
@@ -174,10 +179,12 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   const details = usePersonalDetails();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(card, profile.name));
   const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
+  const [surplus, setSurplus] = useState(() => (card?.outstanding ?? 0) < 0);
   const [errors, setErrors] = useState<Errors>({});
   const [sections, setSections] = useState<string[]>([]);
   const cardLimits = useCardLimits(card);
-  useUnsavedChanges({ draft, customFields, limits: cardLimits.limits });
+  useUnsavedChanges({ draft, surplus, customFields, limits: cardLimits.limits });
+  const owedInput = (amount: number | undefined) => (surplus && amount ? -amount : amount);
 
   const fieldIds: Record<ErrorKey, string> = {
     bank: `${id}-bank`,
@@ -222,7 +229,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
 
   const warning = billingWarning({
     creditLimit: parseMoney(draft.creditLimit),
-    outstanding: parseMoney(draft.outstanding),
+    outstanding: owedInput(parseMoney(draft.outstanding)),
     minimumDue: card?.minimumDue,
   });
 
@@ -251,7 +258,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     }
     const { bank } = draft;
     if (!bank) return;
-    const outstanding = parseMoney(draft.outstanding) ?? card?.outstanding ?? 0;
+    const outstanding = owedInput(parseMoney(draft.outstanding)) ?? card?.outstanding ?? 0;
     const bankName = draft.bankName.trim() || banks[bank].name;
 
     const next: CreditCard = {
@@ -340,9 +347,18 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               <MoneyInput {...control} value={draft.creditLimit} onValueChange={(creditLimit) => update({ creditLimit })} placeholder="5,00,000" />
             )}
           </FormField>
-          <FormField id={fieldIds.outstanding} label="Amount you owe" optional error={errors.outstanding}>
+          <FormField id={fieldIds.outstanding} label={surplus ? "Surplus on card" : "Amount you owe"} optional error={errors.outstanding}>
             {(control) => (
-              <MoneyInput {...control} value={draft.outstanding} onValueChange={(outstanding) => update({ outstanding })} placeholder="0" />
+              <>
+                <MoneyInput {...control} value={draft.outstanding} onValueChange={(outstanding) => update({ outstanding })} placeholder="0" />
+                <SegmentedControl
+                  label="Card balance"
+                  value={surplus ? "surplus" : "owe"}
+                  options={balanceKinds}
+                  onValueChange={(kind) => setSurplus(kind === "surplus")}
+                  className="flex w-full"
+                />
+              </>
             )}
           </FormField>
         </div>

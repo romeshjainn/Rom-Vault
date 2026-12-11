@@ -223,6 +223,20 @@ describe("total money overview", () => {
     expect(container.querySelector("#cards")!.textContent).toContain("₹4,700.00 available");
   });
 
+  it("shows a card surplus as money you have without hiding another card's debt", async () => {
+    await render(
+      <MoneyOverviewView />,
+      [account("a1", { balance: 1000 })],
+      [creditCard("c1", undefined, { nickname: "Travel", outstanding: -600 }), creditCard("c2", undefined, { nickname: "Shop", outstanding: 300 })]
+    );
+    const cardsSection = container.querySelector("#cards")!.textContent;
+    expect(cardsSection).toContain("₹600.00 surplus");
+    expect(cardsSection).not.toContain("-₹600");
+    expect(total()).toContain("Surplus on cards+₹600.00");
+    expect(total()).toContain("You owe on cards−₹300.00");
+    expect(total()).toContain("Left after paying your dues₹1,300.00");
+  });
+
   it("updates a bank balance inline, undoes it, and follows bank account deletion", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000, holder: "Asha Rao" })]);
     await click(row("bank"));
@@ -312,6 +326,21 @@ describe("quick update", () => {
     expect(vault().creditCards[0].outstanding).toBe(500);
   });
 
+  it("records a payment larger than a card's outstanding as a surplus", async () => {
+    await render(<QuickUpdateView />, [], cards);
+    await act(async () => document.getElementById("quick-c1")!.focus());
+    await click(container.querySelector<HTMLElement>('[aria-label$=": enter amount paid"]')!);
+    await type("quick-c1", "1000");
+    await key("quick-c1", "Enter");
+    expect(vault().creditCards[0]).toMatchObject({ outstanding: -600, minimumDue: 0 });
+    expect(container.querySelector("s")!.textContent).toContain("₹400");
+
+    await act(async () => document.getElementById("quick-c1")!.focus());
+    expect((document.getElementById("quick-c1") as HTMLInputElement).value).toBe("");
+    await act(async () => document.getElementById("quick-c1")!.blur());
+    expect(vault().creditCards[0].outstanding).toBe(-600);
+  });
+
   it("rejects spending more than the balance", async () => {
     await render(<QuickUpdateView />, accounts);
     await act(async () => document.getElementById("quick-a1")!.focus());
@@ -341,10 +370,10 @@ describe("quick update", () => {
     });
     expect(vault().bankAccounts[0].balance).toBe(777);
     await act(async () => {
-      await vi.waitFor(() => expect(engine.enqueued).toHaveLength(1));
+      await vi.waitFor(() => expect(engine.enqueued.map((change) => change.collection)).toEqual(["bankAccounts", "transactions"]));
     });
     await act(async () => document.getElementById("quick-a1")!.blur());
-    expect(engine.enqueued).toHaveLength(1);
+    expect(engine.enqueued).toHaveLength(2);
   });
 
   it("keeps hidden amounts out of the fields until one is focused", async () => {
@@ -406,6 +435,13 @@ describe("updating from the account and card screens", () => {
     await key("balance-c1", "Enter");
     expect(container.textContent).toContain("₹100.00 available");
     expect(vault().creditCards[0].outstanding).toBe(900);
+  });
+
+  it("shows a card surplus on its own screen and leaves it out of the amount owed", async () => {
+    await render(<CreditCardsView initialId="c1" />, [], [{ ...bare, outstanding: -250 }, creditCard("c2", undefined, { outstanding: 300 })]);
+    expect(container.textContent).toContain("₹300.00 owed across 2 cards");
+    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹250.00 surplus");
+    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹1,250.00 available");
   });
 
   it("opens a bare card's details", async () => {

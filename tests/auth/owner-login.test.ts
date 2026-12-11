@@ -117,3 +117,28 @@ describe("guards", () => {
     expect(await runSignIn(deps, form({ password: INITIAL }))).toEqual(error(AUTH_MESSAGES.unavailable));
   });
 });
+
+describe("remote recovery doorway", () => {
+  const signedUp = { userId: "user", passwordSetAt: "2026-11-30T00:00:00Z" };
+
+  it("opens recovery only after a wrong password matches the doorway", async () => {
+    const openRecovery = vi.fn(async (_owner: VaultOwner, secret: string) => secret === "door");
+    const deps = setup(signedUp, { openRecovery });
+    expect(await runSignIn(deps, form({ password: "door" }))).toEqual({ type: "recover" });
+    expect(await runSignIn(deps, form({ password: "nope" }))).toEqual(error(AUTH_MESSAGES.wrongPassword));
+    expect(await runSignIn(deps, form({ password: CHOSEN }))).toMatchObject({ type: "signed-in" });
+    expect(openRecovery).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats a failing doorway check as a wrong password", async () => {
+    const deps = setup(signedUp, { openRecovery: vi.fn(async () => Promise.reject(new Error("down"))) });
+    expect(await runSignIn(deps, form({ password: "door" }))).toEqual(error(AUTH_MESSAGES.wrongPassword));
+  });
+
+  it("never checks the doorway when sign-in is rate limited", async () => {
+    const openRecovery = vi.fn(async () => true);
+    const deps = setup(signedUp, { openRecovery, rateLimit: vi.fn(async () => "limited" as const) });
+    expect(await runSignIn(deps, form({ password: "door" }))).toEqual(error(AUTH_MESSAGES.rateLimited));
+    expect(openRecovery).not.toHaveBeenCalled();
+  });
+});

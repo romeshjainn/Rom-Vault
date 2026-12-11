@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hostOf, matchesQuery, normalizeUrl, platformKey, safeHref, validateCredentialFields } from "@/lib/credentials";
+import { hostOf, matchesQuery, normalizeUrl, platformKey, recoveryContactIdsOf, safeHref, validateCredentialFields } from "@/lib/credentials";
+import { generateVaultKey } from "@/lib/crypto/keys";
+import { contactUsage } from "@/lib/selectors";
+import { createVaultStore } from "@/lib/vault-store-core";
+import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 import {
   contactMatchesValue,
   findContactByValue,
@@ -115,5 +119,39 @@ describe("contact kinds", () => {
     expect(contactMatchesValue(email, " ME@example.com")).toBe(true);
     expect(contactMatchesValue(email, "")).toBe(false);
     expect(findContactByValue([email, phone], "098765 43210")?.id).toBe("p");
+  });
+});
+
+describe("recovery and two-factor contacts", () => {
+  it("merges the legacy recovery contact with the list without duplicates", () => {
+    expect(recoveryContactIdsOf(credential("pw1"))).toEqual([]);
+    expect(recoveryContactIdsOf(credential("pw1", { recoveryContactId: "a" }))).toEqual(["a"]);
+    expect(recoveryContactIdsOf(credential("pw1", { recoveryContactId: "a", recoveryContactIds: ["b", "a"] }))).toEqual(["b", "a"]);
+  });
+
+  it("lists and clears two-factor and recovery contacts when a contact is removed", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "contacts", contact("ct1")),
+      await encryptedRow(key, "contacts", contact("ct2", { value: "other@example.com" })),
+      await encryptedRow(key, "credentials", credential("pw1", { name: "Bank", twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct1" })),
+      await encryptedRow(key, "credentials", credential("pw2", { name: "Shop", recoveryContactIds: ["ct1", "ct2"] })),
+    ];
+    const store = createVaultStore({ userId: USER_ID, vaultKey: key, engine: createFakeEngine(rows), services: createFakeServices(), finalizeDelayMs: 0 });
+    try {
+      await store.hydrate();
+      const state = store.getSnapshot().state;
+      expect(contactUsage(state, contact("ct1")).map((use) => use.label).sort()).toEqual(["Bank two-factor codes", "Shop recovery"]);
+
+      store.remove("contacts", "ct1");
+      const after = store.getSnapshot().state.credentials;
+      const bank = after.find((item) => item.id === "pw1")!;
+      const shop = after.find((item) => item.id === "pw2")!;
+      expect(bank.twoFactorContactId).toBeUndefined();
+      expect(bank.twoFactor).toBe(true);
+      expect(shop.recoveryContactIds).toEqual(["ct2"]);
+    } finally {
+      await store.dispose();
+    }
   });
 });

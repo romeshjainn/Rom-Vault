@@ -13,7 +13,7 @@ import {
   summarizeBills,
   withBillingDays,
 } from "@/lib/card-bills";
-import { creditUsage, dueDateAfter, nextStatementDate, utilizationTone } from "@/lib/credit-cards";
+import { availableOf, creditUsage, dueDateAfter, nextStatementDate, utilizationOf, utilizationTone } from "@/lib/credit-cards";
 import type { CreditCard } from "@/lib/types";
 import { creditCard } from "../relations/fixtures";
 
@@ -130,7 +130,13 @@ describe("changing bills", () => {
     const owned = card({ statements: [bill] });
     const paid = withOutstanding(markStatementPaid(owned, "b1", TODAY), outstandingAfterPayment(owned, 1200));
     expect(paid).toMatchObject({ outstanding: 3800, statements: [{ paidOn: TODAY }] });
+  });
+
+  it("never turns a bill payment into a surplus, and a surplus clears the minimum due", () => {
     expect(outstandingAfterPayment(card({ outstanding: 200 }), 1200)).toBe(200);
+    const owned = card({ outstanding: 400, minimumDue: 200, statements: [bill] });
+    expect(withOutstanding(owned, -300, TODAY)).toMatchObject({ outstanding: -300, minimumDue: 0, statements: [{ paidOn: TODAY }] });
+    expect(withOutstanding(card({ outstanding: 400, minimumDue: 200 }), 100, TODAY).minimumDue).toBe(100);
   });
 
   it("settles open bills when the outstanding is set to zero", () => {
@@ -165,6 +171,16 @@ describe("credit utilization", () => {
     const usage = creditUsage([card({ creditLimit: 1000, outstanding: 250 }), card({ creditLimit: 3000, outstanding: 750 }), card({ creditLimit: 0, outstanding: 900 })]);
     expect(usage).toEqual({ limit: 4000, used: 1000, available: 3000, percent: 25, uncounted: 1 });
     expect(creditUsage([]).percent).toBe(0);
+  });
+
+  it("counts a surplus as nothing used and adds it to what is available", () => {
+    const surplus = card({ creditLimit: 1000, outstanding: -200 });
+    expect(utilizationOf(surplus)).toBe(0);
+    expect(availableOf(surplus)).toBe(1200);
+    expect(availableOf({ ...surplus, availableCredit: 5000 })).toBe(1200);
+    expect(availableOf({ ...surplus, availableCredit: 1100 })).toBe(1100);
+    expect(availableOf(card({ creditLimit: 1000, outstanding: 0, availableCredit: 5000 }))).toBe(1000);
+    expect(creditUsage([surplus, card({ creditLimit: 3000, outstanding: 750 })])).toEqual({ limit: 4000, used: 750, available: 3450, percent: 18.75, uncounted: 0 });
   });
 
   it("warns from 30% and again from 60%", () => {

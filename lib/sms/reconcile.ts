@@ -28,7 +28,7 @@ function derive(type: SmsTarget["type"], records: SmsRecord[], stated: SmsAnchor
   if (!anchor) return null;
   const later = records.filter((record) => record.direction && record.at > anchor.at);
   const paise = later.reduce((sum, record) => sum + signed(type, record), toPaise(anchor.amount));
-  if (paise < 0) return null;
+  if (paise < 0 && (type === "bank" || anchor.amount >= 0)) return null;
   return { amount: paise / 100, at: later.reduce((at, record) => Math.max(at, record.at), anchor.at), anchor };
 }
 

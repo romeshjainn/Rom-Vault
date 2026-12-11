@@ -11,6 +11,7 @@ export type VaultCollection =
   | "notes"
   | "holdings"
   | "reminders"
+  | "transactions"
   | "shares"
   | "profile"
   | "preferences";
@@ -37,7 +38,12 @@ export type SecurityEventKind =
   | "offline_disabled"
   | "backup_exported"
   | "backup_restored"
-  | "device_removed";
+  | "device_removed"
+  | "remote_recovery_set"
+  | "remote_recovery_removed"
+  | "remote_recovery_opened"
+  | "remote_recovery_used"
+  | "remote_recovery_locked";
 
 export type ClientSecurityEventKind = Extract<
   SecurityEventKind,
@@ -298,6 +304,44 @@ export type Database = {
           session_id?: string | null;
         };
         Update: never;
+        Relationships: [];
+      };
+      vault_recovery: {
+        Row: {
+          user_id: string;
+          sealed: string;
+          answers_kdf: Json;
+          answers_mac: string;
+          answers_wrapped: Json;
+          proof_mac: string;
+          failures: number;
+          lockouts: number;
+          locked_until: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          sealed: string;
+          answers_kdf: Json;
+          answers_mac: string;
+          answers_wrapped: Json;
+          proof_mac: string;
+          failures?: number;
+          lockouts?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          sealed?: string;
+          answers_kdf?: Json;
+          answers_mac?: string;
+          answers_wrapped?: Json;
+          proof_mac?: string;
+          failures?: number;
+          lockouts?: number;
+          locked_until?: string | null;
+          updated_at?: string;
+        };
         Relationships: [];
       };
       vault_owner: {

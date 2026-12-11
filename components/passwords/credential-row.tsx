@@ -1,11 +1,12 @@
 "use client";
 
-import { KeyRound, Pin, User } from "lucide-react";
+import { ExternalLink, KeyRound, Pin, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
 import { useVault } from "@/lib/vault-store";
-import { hostOf, lastUsedLabel } from "@/lib/credentials";
+import { hostOf, lastUsedLabel, safeHref } from "@/lib/credentials";
+import { Button } from "@/components/ui/button";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { HealthIndicator } from "@/components/passwords/health-indicator";
 import { QuickCopyButton } from "@/components/passwords/quick-copy-button";
@@ -23,6 +24,7 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
   const { actions } = useVault();
   const account = variant === "account";
   const host = hostOf(credential.url);
+  const href = safeHref(credential.url);
   const secondary = account ? credential.name : credential.username;
 
   return (
@@ -63,6 +65,23 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
       </p>
 
       <div className="relative z-10 flex shrink-0 items-center gap-0.5">
+        {href && (
+          <Button variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-foreground md:size-8" asChild>
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${credential.name} login page`}
+              title={`Open ${host}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onPasswordCopied();
+              }}
+            >
+              <ExternalLink aria-hidden />
+            </a>
+          </Button>
+        )}
         {credential.username ? (
           <QuickCopyButton
             label="username"

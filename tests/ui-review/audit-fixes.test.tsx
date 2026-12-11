@@ -117,6 +117,25 @@ describe("credit cards", () => {
     expect(saved[0].statements?.[0].paidOn).toBeUndefined();
   });
 
+  it("loads and saves a surplus as a negative amount owed", async () => {
+    const card = creditCard("c1", undefined, { outstanding: -750 });
+    revealed.current = card;
+    const saved: CreditCard[] = [];
+    await act(async () => root.render(<cardForm.CreditCardFormSheet open onOpenChange={() => undefined} card={card} onSave={(next: CreditCard) => saved.push(next)} />));
+    const input = document.querySelector<HTMLInputElement>('input[id$="-outstanding"]')!;
+    const choice = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent === name)!;
+    expect(input.value).toBe("750");
+    expect(choice("I have surplus").getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Surplus on card");
+    await act(async () => document.querySelector("form")!.requestSubmit());
+    expect(saved[0].outstanding).toBe(-750);
+
+    setInput(input, "900");
+    await act(async () => choice("I owe").click());
+    await act(async () => document.querySelector("form")!.requestSubmit());
+    expect(saved[1].outstanding).toBe(900);
+  });
+
   it("calls an unrecorded bill overdue once its date passes", () => {
     const owned = creditCard("c1", undefined, { outstanding: 5000, balanceUpdatedOn: "2026-11-20", statementDay: 5, dueDay: 25 });
     const bills = getCardBills(owned, TODAY);

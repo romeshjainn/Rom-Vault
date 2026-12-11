@@ -62,6 +62,7 @@ export type VaultSessionCore = {
   unlockWithRecovery(recoveryKey: string, newPassword: string): Promise<{ recoveryKey: string }>;
   changeMasterPassword(current: string, next: string, options?: ChangeMasterPasswordOptions): Promise<void>;
   regenerateRecoveryKey(password: string): Promise<{ recoveryKey: string }>;
+  confirmVaultKey(password: string): Promise<CryptoKey>;
   saveDeviceKey(): Promise<void>;
   forgetDeviceKey(): Promise<void>;
   biometricStatus(): Promise<BiometricStatus>;
@@ -725,6 +726,15 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       await forgetDeviceKey();
       logEvent("recovery_key_regenerated");
       return { recoveryKey: recovery.display };
+    },
+
+    async confirmVaultKey(password) {
+      requireUnlocked();
+      const held = requireKeyring();
+      assertAttemptAllowed();
+      const vaultKey = await unwrapWithPassword(password, held);
+      clearAttempts();
+      return vaultKey;
     },
 
     saveDeviceKey,

@@ -15,6 +15,9 @@ import { nowIso } from "@/lib/format";
 import type { MoneyEntry, MoneySource } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
+import type { BalanceEdit } from "@/lib/transactions/balance";
+
+const UNDO: BalanceEdit = { source: "manual", undo: true };
 
 export function useUpdateBalance() {
   const vault = useVault();
@@ -42,13 +45,13 @@ export function useUpdateBalance() {
   function restore(source: MoneySource) {
     if (source.type === "bank") {
       const current = byId(latest.current.bankAccounts, source.account.id);
-      if (current) actions.save("bankAccounts", undoBankBalance(current, source.account));
+      if (current) actions.save("bankAccounts", undoBankBalance(current, source.account), UNDO);
     } else if (source.type === "card") {
       const current = byId(latest.current.creditCards, source.card.id);
-      if (current) actions.save("creditCards", undoOutstanding(current, source.card));
+      if (current) actions.save("creditCards", undoOutstanding(current, source.card), UNDO);
     } else {
       const current = byId(latest.current.holdings, source.holding.id);
-      if (current) actions.save("holdings", undoHoldingAmount(current, source.holding));
+      if (current) actions.save("holdings", undoHoldingAmount(current, source.holding), UNDO);
     }
   }
 
@@ -60,19 +63,19 @@ export function useUpdateBalance() {
     changes.forEach(({ source }) => restore(source));
   }
 
-  function setBalance({ source }: MoneyEntry, amount: number) {
+  function setBalance({ source }: MoneyEntry, amount: number, edit: BalanceEdit = { source: "manual", mode: "set" }) {
     if (source.type === "bank") {
-      actions.save("bankAccounts", withBankBalance(byId(bankAccounts, source.account.id) ?? source.account, amount));
+      actions.save("bankAccounts", withBankBalance(byId(bankAccounts, source.account.id) ?? source.account, amount), edit);
     } else if (source.type === "card") {
-      actions.save("creditCards", withOutstanding(byId(creditCards, source.card.id) ?? source.card, amount));
+      actions.save("creditCards", withOutstanding(byId(creditCards, source.card.id) ?? source.card, amount), edit);
     } else {
       const saved = byId(holdings, source.holding.id);
-      actions.save("holdings", saved ? withHoldingAmount(saved, amount) : { ...source.holding, amount, balanceUpdatedOn: nowIso() });
+      actions.save("holdings", saved ? withHoldingAmount(saved, amount) : { ...source.holding, amount, balanceUpdatedOn: nowIso() }, edit);
     }
   }
 
-  function updateBalance(entry: MoneyEntry, amount: number) {
-    setBalance(entry, amount);
+  function updateBalance(entry: MoneyEntry, amount: number, edit?: BalanceEdit) {
+    setBalance(entry, amount, edit);
     toastId.current = `balance-${entry.id}`;
     toast.success(`${entry.title} updated`, {
       id: toastId.current,

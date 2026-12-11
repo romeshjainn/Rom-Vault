@@ -44,7 +44,7 @@ import { createBroadcastLockChannel, createVaultSessionController, type LockChan
 export type VaultSession = VaultSessionState &
   Pick<
     VaultSessionCore,
-    "getVaultKey" | "deriveSubkey" | "biometricStatus" | "unlockWithBiometric" | "setup" | "unlock" | "unlockWithRecovery" | "changeMasterPassword" | "regenerateRecoveryKey"
+    "getVaultKey" | "deriveSubkey" | "biometricStatus" | "unlockWithBiometric" | "setup" | "unlock" | "unlockWithRecovery" | "changeMasterPassword" | "regenerateRecoveryKey" | "confirmVaultKey"
   > & {
     enableBiometric: (password: string) => Promise<void>;
     disableBiometric: () => Promise<void>;
@@ -253,6 +253,7 @@ export function VaultSessionProvider({ children, userId: userIdProp, repo, cache
       },
       changeMasterPassword: controller.changeMasterPassword,
       regenerateRecoveryKey: controller.regenerateRecoveryKey,
+      confirmVaultKey: controller.confirmVaultKey,
       lock: () => controller.lock("manual"),
       lockAndWipe: controller.lockAndWipe,
       verifyKeyring: controller.verifyKeyring,

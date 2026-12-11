@@ -9,7 +9,7 @@ const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { dismiss: vi.fn() }))
 vi.mock("sonner", () => ({ toast: toastMock }));
 
 const { SyncStatus, formatLastSync, syncIndicatorState } = await import("@/components/layout/sync-status");
-const { PwaController } = await import("@/components/offline/pwa-controller");
+const { PwaController, WARMED_KEY } = await import("@/components/offline/pwa-controller");
 const { setOfflineEnabled } = await import("@/lib/sync/offline-flag");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -157,7 +157,7 @@ describe("<PwaController />", () => {
     expect(container.nextRegistration.active!.messages).toEqual([{ type: "WARM_URLS", urls: ["/"] }]);
   });
 
-  it("registers, warms once per session and offers updates when enabled", async () => {
+  it("registers, warms once per build and offers updates when enabled", async () => {
     setOfflineEnabled(true);
     container.controller = new FakeWorker("https://vault.example/sw.js");
     act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
@@ -180,6 +180,26 @@ describe("<PwaController />", () => {
     act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
     await flush();
     expect(registration.active!.messages).toHaveLength(1);
+    window.sessionStorage.clear();
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
+    await flush();
+    expect(registration.active!.messages).toHaveLength(1);
+  });
+
+  it("warms again after a new build or after offline mode is turned back on", async () => {
+    window.localStorage.setItem(WARMED_KEY, "previous-build");
+    setOfflineEnabled(true);
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/"]} />));
+    await flush();
+    const registration = container.nextRegistration;
+    expect(registration.active!.messages).toEqual([{ type: "WARM_URLS", urls: ["/"] }]);
+    act(() => setOfflineEnabled(false));
+    await flush();
+    act(() => setOfflineEnabled(true));
+    await flush();
+    expect(registration.active!.messages).toHaveLength(2);
   });
 
   it("keeps the worker and deletes page shells when offline mode is turned off", async () => {

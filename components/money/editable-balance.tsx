@@ -29,7 +29,7 @@ export function EditableBalance({ entry, label, show }: EditableBalanceProps) {
             show
             spend={entry.source.type === "card" ? "add" : "subtract"}
             autoFocus
-            onCommit={(amount) => updateBalance(entry, amount)}
+            onCommit={(amount, edit) => updateBalance(entry, amount, edit)}
             onClose={() => setEditing(false)}
             className="max-w-64 flex-1"
           />
@@ -44,7 +44,7 @@ export function EditableBalance({ entry, label, show }: EditableBalanceProps) {
           className="-mx-2 flex min-h-11 max-w-full items-center gap-2 rounded-lg px-2 text-left outline-none transition-colors duration-150 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="sr-only">Update</span>
-          <Amount value={entry.amount} show={show} className="truncate text-metric" />
+          <Amount value={entry.amount} show={show} surplus={entry.source.type === "card"} className="truncate text-metric" />
           <Pencil className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         </button>
       )}

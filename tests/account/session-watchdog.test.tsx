@@ -30,7 +30,8 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
-const { SessionWatchdog, SESSION_CHECK_MIN_GAP_MS } = await import("@/components/auth/session-watchdog");
+const { SessionWatchdog, SESSION_CHECK_INTERVAL_MS, SESSION_CHECK_MIN_GAP_MS } = await import("@/components/auth/session-watchdog");
+const { shareKeyringLoads } = await import("@/lib/vault/keyring-signal");
 const { markSigningOut, notifySessionEnded } = await import("@/lib/auth/session-signal");
 
 let root: Root;
@@ -66,6 +67,20 @@ describe("SessionWatchdog", () => {
     expect(mocks.endClientSession).toHaveBeenCalledWith(expect.objectContaining({ reason: "ended", userId: "user-1" }));
     mocks.endClientSession.mock.calls[0][0].lock?.();
     expect(mocks.lockAndWipe).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the periodic check right after the vault loaded the keyring", async () => {
+    await act(async () => root.render(<SessionWatchdog engine={{ stop: async () => undefined }} />));
+    vi.advanceTimersByTime(SESSION_CHECK_INTERVAL_MS - 1_000);
+    await shareKeyringLoads<{ load(userId: string): Promise<{ unlockEpoch: number }> }>({ load: async () => ({ unlockEpoch: 1 }) }).load("user-1");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    await flush();
+    expect(mocks.getUser).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(SESSION_CHECK_INTERVAL_MS));
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    await flush();
+    expect(mocks.getUser).toHaveBeenCalledTimes(1);
   });
 
   it("throttles focus checks and ignores outages", async () => {

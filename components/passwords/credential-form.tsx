@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SlidersHorizontal, AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
+import { AlertTriangle, ClipboardPaste, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Contact, Credential, CredentialCategory, CustomField } from "@/lib/types";
@@ -12,6 +12,7 @@ import {
   credentialCategories,
   normalizeUrl,
   PASSWORD_MAX_LENGTH,
+  recoveryContactIdsOf,
   siteNameFromUrl,
   USERNAME_MAX_LENGTH,
   validateCredentialFields,
@@ -28,11 +29,10 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Accordion } from "@/components/ui/accordion";
-import { DetailAccordionSection } from "@/components/common/detail-accordion";
 import { FormField, triggerClass } from "@/components/common/form-field";
 import { SecretInput } from "@/components/common/secret-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
+import { FilterChip } from "@/components/common/filter-chip";
 import { useChangedSinceMount, useReportUnsaved } from "@/components/common/form-overlay";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
@@ -53,7 +53,7 @@ type CredentialFormProps = {
 
 type Errors = CredentialFieldErrors;
 
-const NO_RECOVERY = "none";
+const AUTHENTICATOR_APP = "app";
 const FIELD_IDS: Record<FieldKey, string> = {
   name: "credential-name",
   url: "credential-url",
@@ -76,16 +76,28 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   const [password, setPassword] = useState(c ? sealed : initialPassword);
   const [unsealing, setUnsealing] = useState(Boolean(c && sealed));
   const [category, setCategory] = useState<CredentialCategory>(c?.category ?? "custom");
-  const [recoveryContactId, setRecoveryContactId] = useState(c?.recoveryContactId);
+  const [recoveryContactIds, setRecoveryContactIds] = useState<string[]>(() => (c ? recoveryContactIdsOf(c) : []));
+  const [twoFactor, setTwoFactor] = useState(c?.twoFactor ?? false);
+  const [twoFactorTarget, setTwoFactorTarget] = useState(c?.twoFactorMethod === "app" ? AUTHENTICATOR_APP : (c?.twoFactorContactId ?? ""));
   const [favorite, setFavorite] = useState(c?.favorite ?? false);
   const [notes, setNotes] = useState(c?.notes ?? "");
   const [customFields, setCustomFields] = useState<CustomField[]>(c?.customFields ?? []);
   const [generatorOpen, setGeneratorOpen] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [sections, setSections] = useState<string[]>([]);
   const [suggestedName, setSuggestedName] = useState("");
   const [categoryTouched, setCategoryTouched] = useState(Boolean(c));
-  const changed = useChangedSinceMount({ name, url, username, category, recoveryContactId, favorite, notes, customFields });
+  const changed = useChangedSinceMount({
+    name,
+    url,
+    username,
+    category,
+    recoveryContactIds,
+    twoFactor,
+    twoFactorTarget,
+    favorite,
+    notes,
+    customFields,
+  });
   useReportUnsaved(changed || password !== original || (Boolean(initialPassword) && password === initialPassword));
 
   const credentialId = c?.id;
@@ -115,7 +127,9 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
 
   const keptContact = c?.contactId && username === c.username ? contacts.find((contact) => contact.id === c.contactId) : undefined;
   const linkedContact = keptContact ?? findContactByValue(contacts, username);
-  const recoveryExists = recoveryContactId ? contacts.some((contact) => contact.id === recoveryContactId) : false;
+  const keptRecoveryIds = recoveryContactIds.filter((id) => contacts.some((contact) => contact.id === id));
+  const twoFactorContact = twoFactorTarget && twoFactorTarget !== AUTHENTICATOR_APP ? contacts.find((contact) => contact.id === twoFactorTarget) : undefined;
+  const twoFactorMethod = twoFactorTarget === AUTHENTICATOR_APP ? "app" : twoFactorContact ? "contact" : undefined;
   const reusedBy = findReuse(typedPassword, credentials, c?.id);
   const normalizedUrl = url.trim() && !errors.url ? normalizeUrl(url) : "";
 
@@ -147,6 +161,10 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
     if (event.target.id === FIELD_IDS.username) checkField("username", username);
   }
 
+  function toggleRecovery(id: string) {
+    setRecoveryContactIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
+  }
+
   function changePassword(value: string) {
     if (keepingSealed) setPassword(value.startsWith(sealed) ? value.slice(sealed.length) : sealed.startsWith(value) ? "" : value);
     else setPassword(value);
@@ -173,7 +191,6 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
     setErrors(next);
     const first = FIELD_ORDER.find((key) => next[key]);
     if (first) {
-      if (first === "notes" || first === "customFields") setSections((open) => (open.includes("more") ? open : [...open, "more"]));
       window.requestAnimationFrame(() => {
         const target =
           first === "customFields" && customFieldIndex !== null
@@ -192,7 +209,11 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
       url: normalizeUrl(url),
       username: username.trim(),
       contactId: linkedContact?.id,
-      recoveryContactId: recoveryExists ? recoveryContactId : undefined,
+      recoveryContactId: undefined,
+      recoveryContactIds: keptRecoveryIds.length > 0 ? keptRecoveryIds : undefined,
+      twoFactor: twoFactor || undefined,
+      twoFactorMethod: twoFactor ? twoFactorMethod : undefined,
+      twoFactorContactId: twoFactor ? twoFactorContact?.id : undefined,
       password,
       category,
       favorite,
@@ -363,110 +384,133 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         </div>
       )}
 
-      <Accordion type="multiple" value={sections} onValueChange={setSections} className="rounded-xl border bg-card px-4">
-        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal}>
-          <div className="space-y-4 pt-1">
-            <FormField id="credential-category" label="Category">
-              <Select value={category} onValueChange={(value) => {
-                  setCategory(value as CredentialCategory);
-                  setCategoryTouched(true);
-                }}>
-                <SelectTrigger id="credential-category" className={triggerClass}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categoryIds.map((id) => {
-                    const Icon = credentialCategories[id].icon;
-                    return (
-                      <SelectItem key={id} value={id}>
-                        <Icon aria-hidden />
-                        {credentialCategories[id].label}
-                      </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField
-              id="credential-recovery"
-              label="Recovery email or number"
-              optional
-              hint={contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick one here" : "Where the site sends reset links or codes"}
-            >
-              {(control) => (
-                <>
-                  <Select
-                    value={recoveryExists && recoveryContactId ? recoveryContactId : NO_RECOVERY}
-                    onValueChange={(value) => setRecoveryContactId(value === NO_RECOVERY ? undefined : value)}
-                    disabled={contacts.length === 0}
-                  >
-                    <SelectTrigger {...control} className={triggerClass}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={NO_RECOVERY}>None</SelectItem>
-                      {contacts.map((contact) => (
-                        <SelectItem key={contact.id} value={contact.id}>
-                          <span className={cn("truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
-                          <span className="text-muted-foreground">· {contact.label}</span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <PersonalSuggestions
-                    facts={ownContacts}
-                    value={recoveryExists && recoveryContactId ? recoveryContactId : ""}
-                    onPick={(fact) => setRecoveryContactId(fact.contactId)}
-                  />
-                </>
-              )}
-            </FormField>
+      <label htmlFor="credential-two-factor" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Two-factor authentication</span>
+          <span id="credential-two-factor-hint" className="mt-0.5 block text-xs text-muted-foreground">
+            The site asks for a code after your password.
+          </span>
+        </span>
+        <Switch id="credential-two-factor" checked={twoFactor} onCheckedChange={setTwoFactor} aria-describedby="credential-two-factor-hint" />
+      </label>
 
-            <label htmlFor="credential-favorite" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium">Pin to top</span>
-                <span id="credential-favorite-hint" className="mt-0.5 block text-xs text-muted-foreground">
-                  Pinned logins show first on Passwords.
-                </span>
-              </span>
-              <Switch id="credential-favorite" checked={favorite} onCheckedChange={setFavorite} aria-describedby="credential-favorite-hint" />
-            </label>
+      {twoFactor && (
+        <FormField
+          id="credential-two-factor-target"
+          label="Codes go to"
+          optional
+          hint={contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick one here" : undefined}
+        >
+          {(control) => (
+            <Select value={twoFactorMethod ? twoFactorTarget : ""} onValueChange={setTwoFactorTarget}>
+              <SelectTrigger {...control} className={triggerClass}>
+                <SelectValue placeholder="Choose where codes go" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={AUTHENTICATOR_APP}>Authenticator app</SelectItem>
+                {contacts.map((contact) => (
+                  <SelectItem key={contact.id} value={contact.id}>
+                    <span className={cn("truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
+                    <span className="text-muted-foreground">· {contact.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </FormField>
+      )}
 
-            <FormField id={FIELD_IDS.notes} label="Notes" optional error={errors.notes}>
-              {(control) => (
-                <Textarea
-                  {...control}
-                  value={notes}
-                  onBlur={() => checkField("notes", notes)}
-                  onChange={(event) => {
-                    setNotes(event.target.value);
-                    clearError("notes");
-                  }}
-                  placeholder="Security questions, PIN hints, recovery steps…"
-                  rows={3}
-                  className="text-base md:text-sm"
-                />
-              )}
-            </FormField>
-            <div id={FIELD_IDS.customFields} className="space-y-1.5">
-              <CustomFieldsEditor
-                fields={customFields}
-                onChange={(fields) => {
-                  setCustomFields(fields);
-                  clearError("customFields");
-                }}
-                invalid={Boolean(errors.customFields)}
-                errorId="custom-fields-error"
-              />
-              {errors.customFields && (
-                <p id="custom-fields-error" role="alert" className="text-xs text-destructive">
-                  {errors.customFields}
-                </p>
-              )}
-            </div>
+      <div className="space-y-1.5">
+        <p id="credential-recovery-label" className="text-xs font-medium text-muted-foreground">
+          Recovery emails &amp; phones<span className="font-normal"> · optional</span>
+        </p>
+        {contacts.length > 0 && (
+          <div role="group" aria-labelledby="credential-recovery-label" aria-describedby="credential-recovery-hint" className="flex flex-wrap gap-1.5">
+            {contacts.map((contact) => (
+              <FilterChip
+                key={contact.id}
+                active={keptRecoveryIds.includes(contact.id)}
+                onClick={() => toggleRecovery(contact.id)}
+                className="max-w-full"
+              >
+                <span className={cn("min-w-0 truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
+                <span className="shrink-0 opacity-80">· {contact.label}</span>
+              </FilterChip>
+            ))}
           </div>
-        </DetailAccordionSection>
-      </Accordion>
+        )}
+        <p id="credential-recovery-hint" className="text-xs text-muted-foreground">
+          {contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick them here" : "Where the site sends reset links. Pick any that apply."}
+        </p>
+      </div>
+
+      <FormField id="credential-category" label="Category">
+        <Select
+          value={category}
+          onValueChange={(value) => {
+            setCategory(value as CredentialCategory);
+            setCategoryTouched(true);
+          }}
+        >
+          <SelectTrigger id="credential-category" className={triggerClass}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {categoryIds.map((id) => {
+              const Icon = credentialCategories[id].icon;
+              return (
+                <SelectItem key={id} value={id}>
+                  <Icon aria-hidden />
+                  {credentialCategories[id].label}
+                </SelectItem>
+              );
+            })}
+          </SelectContent>
+        </Select>
+      </FormField>
+
+      <label htmlFor="credential-favorite" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium">Pin to top</span>
+          <span id="credential-favorite-hint" className="mt-0.5 block text-xs text-muted-foreground">
+            Pinned logins show first on Passwords.
+          </span>
+        </span>
+        <Switch id="credential-favorite" checked={favorite} onCheckedChange={setFavorite} aria-describedby="credential-favorite-hint" />
+      </label>
+
+      <FormField id={FIELD_IDS.notes} label="Notes" optional error={errors.notes}>
+        {(control) => (
+          <Textarea
+            {...control}
+            value={notes}
+            onBlur={() => checkField("notes", notes)}
+            onChange={(event) => {
+              setNotes(event.target.value);
+              clearError("notes");
+            }}
+            placeholder="Security questions, PIN hints, recovery steps…"
+            rows={3}
+            className="text-base md:text-sm"
+          />
+        )}
+      </FormField>
+      <div id={FIELD_IDS.customFields} className="space-y-1.5">
+        <CustomFieldsEditor
+          fields={customFields}
+          onChange={(fields) => {
+            setCustomFields(fields);
+            clearError("customFields");
+          }}
+          invalid={Boolean(errors.customFields)}
+          errorId="custom-fields-error"
+        />
+        {errors.customFields && (
+          <p id="custom-fields-error" role="alert" className="text-xs text-destructive">
+            {errors.customFields}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

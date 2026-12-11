@@ -64,8 +64,8 @@ export function useMoneyEditor(startAdding = false) {
   function move(from: MoneyEntry, to: MoneyEntry, amount: number) {
     const fromAmount = sumMoney([from.amount, -amount]);
     const toAmount = sumMoney([to.amount, amount]);
-    setBalance(from, fromAmount);
-    setBalance(to, toAmount);
+    setBalance(from, fromAmount, { source: "manual", mode: "move", delta: -amount });
+    setBalance(to, toAmount, { source: "manual", mode: "move", delta: amount });
     setOpen(false);
     haptic("success");
     toast.success(`Moved from ${from.title} to ${to.title}`, {

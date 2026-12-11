@@ -164,11 +164,12 @@ describe("CredentialForm", () => {
       url: "https://paytm.com",
       username: "09876543210",
       contactId: "ct-phone",
-      recoveryContactId: "ct-mail",
+      recoveryContactIds: ["ct-mail"],
       links: [{ collection: "notes", id: "n1" }],
       lastUsedAt: "2026-11-20T00:00:00.000Z",
       passwordChangedAt: existing.passwordChangedAt,
     });
+    expect(saved.recoveryContactId).toBeUndefined();
   });
 
   it("warns about reuse while typing and updates passwordChangedAt when the password changes", async () => {
@@ -238,7 +239,42 @@ describe("CredentialForm", () => {
     expect(saved.passwordChangedAt).not.toBe(existing.passwordChangedAt);
   });
 
-  it("opens More details and focuses an invalid custom field", async () => {
+  it("shows every field in one flow without a More details section", async () => {
+    await renderCredentialForm({ contacts: [contact("ct-mail", { value: "me@example.com" })] });
+    expect(document.body.textContent).not.toContain("More details");
+    for (const id of ["credential-url", "credential-name", "credential-username", "credential-password", "credential-two-factor", "credential-category", "credential-favorite", "credential-notes", "credential-custom-fields"]) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+    expect(el('[role="group"][aria-labelledby="credential-recovery-label"]').textContent).toContain("me@example.com");
+  });
+
+  it("reveals where two-factor codes go only when two-factor is on and saves it", async () => {
+    const onSave = await renderCredentialForm({ contacts: [contact("ct-mail", { value: "me@example.com" })] });
+    expect(document.getElementById("credential-two-factor-target")).toBeNull();
+    await act(async () => el<HTMLButtonElement>("#credential-two-factor").click());
+    expect(el("#credential-two-factor-target")).not.toBeNull();
+    await type(el("#credential-name"), "Bank");
+    await type(el("#credential-password"), "Zq8!mR2#vL9@pW4$");
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ twoFactor: true });
+  });
+
+  it("keeps a saved two-factor contact and merges legacy recovery with picked recovery contacts", async () => {
+    const mail = contact("ct-mail", { value: "me@example.com" });
+    const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio" });
+    const existing = credential("pw1", { recoveryContactId: "ct-mail", twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
+    const onSave = await renderCredentialForm({ credential: existing, contacts: [mail, phone] });
+    expect(el("#credential-two-factor-target")).not.toBeNull();
+    const chips = [...document.querySelectorAll<HTMLButtonElement>('[aria-labelledby="credential-recovery-label"] button')];
+    expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    await act(async () => chips[1].click());
+    await submit(CREDENTIAL_FORM_ID);
+    const saved = onSave.mock.calls[0][0] as Credential;
+    expect(saved).toMatchObject({ recoveryContactIds: ["ct-mail", "ct-phone"], twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
+    expect(saved.recoveryContactId).toBeUndefined();
+  });
+
+  it("focuses an invalid custom field", async () => {
     const existing = credential("pw1", { customFields: [{ id: "f1", label: "", value: "orphan" }] });
     const onSave = await renderCredentialForm({ credential: existing });
     await submit(CREDENTIAL_FORM_ID);

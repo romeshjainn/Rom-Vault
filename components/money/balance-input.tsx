@@ -11,6 +11,7 @@ import {
   validateMoney,
 } from "@/lib/validation";
 import { MoneyInput } from "@/components/common/money-input";
+import type { BalanceEdit } from "@/lib/transactions/balance";
 
 type BalanceInputProps = {
   id: string;
@@ -18,7 +19,7 @@ type BalanceInputProps = {
   value: number | undefined;
   max?: number;
   show: boolean;
-  onCommit: (amount: number) => void;
+  onCommit: (amount: number, edit: BalanceEdit) => void;
   onEnter?: (input: HTMLInputElement) => void;
   onClose?: () => void;
   autoFocus?: boolean;
@@ -26,7 +27,9 @@ type BalanceInputProps = {
   className?: string;
 } & Pick<React.ComponentProps<"input">, "enterKeyHint" | "aria-describedby">;
 
-type Mode = "set" | "spent";
+type Mode = "set" | "spent" | "paid";
+
+const inputOf = (value: number | undefined) => (value !== undefined && value < 0 ? "" : moneyToInput(value));
 
 function resolveAmount(
   draft: string,
@@ -34,9 +37,9 @@ function resolveAmount(
   max: number | undefined,
   mode: Mode,
   spend: "subtract" | "add" | undefined,
-): { error: string | null; amount?: number } {
+): { error: string | null; amount?: number; edit?: BalanceEdit } {
   const error = validateMoney(draft, {
-    max: mode === "spent" ? undefined : max,
+    max: mode === "set" ? max : undefined,
   });
   if (error) return { error };
   const typed = parseMoney(draft);
@@ -45,14 +48,15 @@ function resolveAmount(
     return {
       error: null,
       amount: sameAmount(typed, value) ? undefined : typed,
+      edit: { source: "manual", mode: "set" },
     };
   if (typed === 0) return { error: null };
-  const next =
-    Math.round(((value ?? 0) + (spend === "add" ? typed : -typed)) * 100) / 100;
-  if (next < 0) return { error: "That's more than the balance" };
-  if (max !== undefined && next > max)
+  const delta = mode === "paid" || spend === "subtract" ? -typed : typed;
+  const next = Math.round(((value ?? 0) + delta) * 100) / 100;
+  if (next < 0 && spend !== "add") return { error: "That's more than the balance" };
+  if (max !== undefined && Math.abs(next) > max)
     return { error: `Amount can't be more than ${formatMoney(max)}` };
-  return { error: null, amount: next };
+  return { error: null, amount: next, edit: { source: "manual", mode, delta } };
 }
 
 export function BalanceInput({
@@ -91,14 +95,14 @@ export function BalanceInput({
     function flush() {
       if (pending.current === null) return;
       const { value, max, mode, spend } = latest.current;
-      const { amount } = resolveAmount(
+      const { amount, edit } = resolveAmount(
         pending.current,
         value,
         max,
         mode,
         spend,
       );
-      if (amount !== undefined) latest.current.onCommit(amount);
+      if (amount !== undefined && edit) latest.current.onCommit(amount, edit);
     }
     function flushWhenHidden() {
       if (document.visibilityState === "hidden") flush();
@@ -118,7 +122,7 @@ export function BalanceInput({
 
   function handleFocus() {
     if (pending.current === null)
-      change(mode === "spent" ? "" : moneyToInput(value));
+      change(mode === "set" ? inputOf(value) : "");
     requestAnimationFrame(() => {
       if (document.activeElement === input.current) input.current?.select();
     });
@@ -142,16 +146,22 @@ export function BalanceInput({
     }
     change(null);
     setMode("set");
-    if (result.amount !== undefined) onCommit(result.amount);
+    if (result.amount !== undefined && result.edit) onCommit(result.amount, result.edit);
     onClose?.();
   }
 
-  function toggleMode() {
-    const next = mode === "spent" ? "set" : "spent";
+  function toggleMode(target: Exclude<Mode, "set">) {
+    const next = mode === target ? "set" : target;
     setMode(next);
-    change(next === "spent" ? "" : moneyToInput(value));
+    change(next === "set" ? inputOf(value) : "");
     input.current?.focus();
   }
+
+  const modeButtonClass = (active: boolean) =>
+    cn(
+      "relative flex size-9 shrink-0 items-center justify-center rounded-lg border text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+      active && "border-primary bg-accent text-foreground",
+    );
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
@@ -174,18 +184,28 @@ export function BalanceInput({
             aria-pressed={mode === "spent"}
             aria-label={`${label}: enter amount spent`}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={toggleMode}
+            onClick={() => toggleMode("spent")}
             onBlur={handleBlur}
-            className={cn(
-              "relative flex size-9 shrink-0 items-center justify-center rounded-lg border text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-              mode === "spent" && "border-primary bg-accent text-foreground",
-            )}
+            className={modeButtonClass(mode === "spent")}
           >
             {spend === "add" ? (
               <Plus className="size-4" aria-hidden />
             ) : (
               <Minus className="size-4" aria-hidden />
             )}
+          </button>
+        )}
+        {spend === "add" && (
+          <button
+            type="button"
+            aria-pressed={mode === "paid"}
+            aria-label={`${label}: enter amount paid`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => toggleMode("paid")}
+            onBlur={handleBlur}
+            className={modeButtonClass(mode === "paid")}
+          >
+            <Minus className="size-4" aria-hidden />
           </button>
         )}
         <MoneyInput
@@ -202,13 +222,15 @@ export function BalanceInput({
           placeholder={
             mode === "spent"
               ? "Amount spent"
-              : !show && value !== undefined
-                ? "••••••"
-                : "0"
+              : mode === "paid"
+                ? "Amount paid"
+                : !show && value !== undefined
+                  ? "••••••"
+                  : value !== undefined && value < 0
+                    ? `${formatMoney(-value)} surplus`
+                    : "0"
           }
-          value={
-            draft ?? (mode === "spent" || !show ? "" : moneyToInput(value))
-          }
+          value={draft ?? (mode === "set" && show ? inputOf(value) : "")}
           onValueChange={change}
           onFocus={handleFocus}
           onBlur={handleBlur}

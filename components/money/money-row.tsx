@@ -39,7 +39,7 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
           max={source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
           show
           autoFocus
-          onCommit={(amount) => updateBalance(entry, amount)}
+          onCommit={(amount, edit) => updateBalance(entry, amount, edit)}
           onClose={() => setEditing(false)}
           className="w-40 shrink-0"
         />
@@ -62,7 +62,7 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
           <EntryMeta entry={entry} show={show} />
         </span>
         <span className="shrink-0 text-right">
-          <Amount value={entry.amount} show={show} className="block text-sm" />
+          <Amount value={entry.amount} show={show} surplus={source.type === "card"} className="block text-sm" />
           {entry.updatedOn && <span className="block text-xs text-muted-foreground">{formatRelative(entry.updatedOn)}</span>}
         </span>
       </button>

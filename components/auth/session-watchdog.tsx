@@ -84,7 +84,7 @@ export function SessionWatchdog({ engine = null }: SessionWatchdogProps) {
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onFocus);
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void check(true);
+      if (document.visibilityState === "visible") void check();
     }, SESSION_CHECK_INTERVAL_MS);
 
     return () => {

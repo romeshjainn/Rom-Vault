@@ -11,6 +11,7 @@ import { SecurityActivity } from "@/components/account/security-activity";
 import { SessionsPanel } from "@/components/account/sessions-panel";
 import { useSecurityOverview } from "@/components/account/use-security-overview";
 import { MasterPasswordSection } from "@/components/settings/master-password-section";
+import { RemoteRecoverySection } from "@/components/settings/remote-recovery-section";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { useSyncEngine } from "@/components/settings/use-sync-engine";
@@ -44,6 +45,7 @@ export function SecuritySettings() {
   return (
     <>
       <MasterPasswordSection />
+      <RemoteRecoverySection />
 
       {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}
 

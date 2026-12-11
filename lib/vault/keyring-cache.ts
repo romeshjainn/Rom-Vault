@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import { getOfflineEnabled } from "@/lib/sync/offline-flag";
 import { parseKeyringRecord, type KeyringRecord } from "./keyring";
 
 export const OFFLINE_ENABLED_KEY = "vault:offline-enabled";
@@ -15,7 +16,8 @@ interface KeyringCacheSchema extends DBSchema {
   keyring: { key: string; value: KeyringRecord };
 }
 
-export function isOfflineEnabled(storage: Pick<Storage, "getItem"> | null | undefined = globalStorage()): boolean {
+export function isOfflineEnabled(storage?: Pick<Storage, "getItem"> | null): boolean {
+  if (storage === undefined && globalStorage()) return getOfflineEnabled();
   try {
     const value = storage?.getItem(OFFLINE_ENABLED_KEY);
     return value === "1" || value === "true";

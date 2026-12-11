@@ -201,6 +201,22 @@ describe("offline flag", () => {
     expect(getOfflineEnabled()).toBe(false);
     expect(() => setOfflineEnabled(true)).not.toThrow();
   });
+
+  it("defaults on in the Android app until the user turns it off", () => {
+    const { store, win } = fakeWindow();
+    Object.assign(win, { Capacitor: { isNativePlatform: () => true, getPlatform: () => "android" } });
+    expect(getOfflineEnabled()).toBe(true);
+    expect(store.get(OFFLINE_FLAG_KEY)).toBe("1");
+    setOfflineEnabled(false);
+    expect(getOfflineEnabled()).toBe(false);
+    expect(getOfflineEnabled()).toBe(false);
+  });
+
+  it("stays off by default in a browser", () => {
+    const { store } = fakeWindow();
+    expect(getOfflineEnabled()).toBe(false);
+    expect(store.has(OFFLINE_FLAG_KEY)).toBe(false);
+  });
 });
 
 describe("storage helpers", () => {

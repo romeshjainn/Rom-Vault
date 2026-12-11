@@ -1,4 +1,7 @@
+import { isNativeAndroid } from "@/lib/sms/native";
+
 export const OFFLINE_FLAG_KEY = "vault:offline-enabled";
+export const OFFLINE_DEFAULT_KEY = "vault:offline-default-applied";
 
 const CHANGE_EVENT = "vault:offline-enabled-change";
 
@@ -12,7 +15,13 @@ function storage(): Storage | null {
 
 export function getOfflineEnabled(): boolean {
   try {
-    const value = storage()?.getItem(OFFLINE_FLAG_KEY);
+    const store = storage();
+    const value = store?.getItem(OFFLINE_FLAG_KEY);
+    if (store && value == null && store.getItem(OFFLINE_DEFAULT_KEY) === null && isNativeAndroid()) {
+      store.setItem(OFFLINE_DEFAULT_KEY, "1");
+      store.setItem(OFFLINE_FLAG_KEY, "1");
+      return true;
+    }
     return value === "1" || value === "true";
   } catch {
     return false;

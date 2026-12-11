@@ -77,12 +77,34 @@ describe("PasswordsView", () => {
 
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.textContent).toContain("Netflix");
-    const open = document.querySelector<HTMLAnchorElement>('a[aria-label="Open netflix.com in a new tab"]');
+    const open = [...(dialog?.querySelectorAll<HTMLAnchorElement>("a") ?? [])].find((a) => a.textContent?.includes("Open login page"));
     expect(open?.getAttribute("href")).toBe("https://netflix.com");
     expect(open?.getAttribute("rel")).toBe("noopener noreferrer");
     expect(open?.getAttribute("target")).toBe("_blank");
     expect(dialog?.textContent).toContain("Related");
     expect(dialog?.querySelector('a[href="/emails-mobile?id=ct1"]')).not.toBeNull();
+    const rowLink = document.querySelector<HTMLAnchorElement>('a[aria-label="Open Netflix login page"]');
+    expect(rowLink?.getAttribute("href")).toBe("https://netflix.com");
+    expect(rowLink?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("shows two-factor status and every recovery contact without opening a section", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "contacts", contact("ct1", { value: "me@example.com", label: "Personal" })),
+      await encryptedRow(key, "contacts", contact("ct2", { kind: "phone", value: "+91 98765 43210", label: "Jio" })),
+      await encryptedRow(
+        key,
+        "credentials",
+        credential("pw1", { name: "Bank", recoveryContactId: "ct1", recoveryContactIds: ["ct2"], twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct2" })
+      ),
+    ];
+    await mount(rows, <PasswordsView initialId="pw1" />, key);
+    const text = document.querySelector('[role="dialog"]')?.textContent ?? "";
+    expect(text).toContain("On — codes go to +91 98765 43210");
+    expect(text).toContain("Recovery email · Personal");
+    expect(text).toContain("Recovery phone · Jio");
+    expect(text).toContain("me@example.com");
   });
 
   it("never links an unsafe stored url and explains why", async () => {

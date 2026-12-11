@@ -30,7 +30,7 @@ export function withOutstanding(card: CreditCard, outstanding: number, at = nowI
     ...(outstanding <= 0 ? settleStatements(card, at) : card),
     outstanding,
     availableCredit: undefined,
-    minimumDue: Math.min(card.minimumDue, outstanding),
+    minimumDue: Math.max(0, Math.min(card.minimumDue, outstanding)),
     ...track(card, card.outstanding, outstanding, at),
   };
 }

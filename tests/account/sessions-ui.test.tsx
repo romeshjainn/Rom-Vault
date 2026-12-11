@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
     lock: vi.fn(),
     changeMasterPassword: vi.fn(),
     regenerateRecoveryKey: vi.fn(),
+    confirmVaultKey: vi.fn(),
     biometricStatus: vi.fn(async () => "unsupported"),
     getVaultKey: vi.fn(),
   };
@@ -43,6 +44,12 @@ const mocks = vi.hoisted(() => {
 });
 
 vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => mocks.session }));
+vi.mock("@/app/(app)/settings/recovery-actions", () => ({
+  getRemoteRecoveryStatus: async () => ({ status: "not-configured", available: true }),
+  prepareRemoteRecovery: async () => null,
+  saveRemoteRecovery: async () => ({ status: "ok" }),
+  removeRemoteRecovery: async () => ({ status: "ok" }),
+}));
 vi.mock("@/lib/vault-store", () => ({ useVaultSync: () => ({ engine: null, status: null }), useVault: () => ({}) }));
 vi.mock("@/components/settings/use-sync-engine", () => ({ useSyncEngine: () => null }));
 vi.mock("@/components/auth/end-client-session", () => ({ endClientSession: mocks.endClientSession }));

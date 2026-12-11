@@ -56,7 +56,7 @@ tests/                   vitest suite
 - **Deletes happen at once with an Undo toast** (`toastWithUndo`). Keep a confirm dialog only where Undo can't reverse it: files, share links, security and account actions, unsaved changes.
 - **Sensitive values** use `MaskedValue`. Numbers follow the privacy setting; CVV and passwords always need a reveal. Copy through `lib/use-copy`, which clears the clipboard.
 - **Money amounts** share one show/hide state (`useShowAmounts`, `AmountsToggle`).
-- **Forms** use `FormOverlay` and `FormField`: validate a field when the user leaves it and everything on save, and put optional fields under "More details".
+- **Forms** use `FormOverlay` and `FormField`: validate a field when the user leaves it and everything on save, and put optional fields under "More details" (except the password form, which shows every field at once).
 
 ## Design principles
 Calm, minimal and trustworthy.

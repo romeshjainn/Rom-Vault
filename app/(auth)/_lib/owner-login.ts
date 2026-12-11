@@ -16,12 +16,14 @@ export type OwnerLoginDeps = {
   initialPassword(): string | null;
   signIn(owner: VaultOwner, password: string): Promise<SignInOutcome>;
   setPassword(owner: VaultOwner, password: string, kdf: KdfParams): Promise<SetPasswordOutcome>;
+  openRecovery?(owner: VaultOwner, secret: string): Promise<boolean>;
 };
 
 export type OwnerLoginResult =
   | { type: "state"; state: AuthFormState }
   | { type: "signed-in"; next: string | undefined }
-  | { type: "sign-in-again" };
+  | { type: "sign-in-again" }
+  | { type: "recover" };
 
 function failed(message: string): OwnerLoginResult {
   return { type: "state", state: { status: "error", message } };
@@ -50,6 +52,14 @@ function checkInitialPassword(deps: OwnerLoginDeps, candidate: string): OwnerLog
   return matchesInitialPassword(candidate, initial) ? null : failed(AUTH_MESSAGES.wrongPassword);
 }
 
+async function openRecovery(deps: OwnerLoginDeps, owner: VaultOwner, secret: string): Promise<boolean> {
+  try {
+    return (await deps.openRecovery?.(owner, secret)) === true;
+  } catch {
+    return false;
+  }
+}
+
 export async function runSignIn(deps: OwnerLoginDeps, formData: FormData): Promise<OwnerLoginResult> {
   const parsed = loginSchema.safeParse(formDataToObject(formData, ["password", "next"]));
   if (!parsed.success) return invalid(fieldErrorsOf(parsed.error));
@@ -66,6 +76,7 @@ export async function runSignIn(deps: OwnerLoginDeps, formData: FormData): Promi
     case "ok":
       return { type: "signed-in", next: parsed.data.next };
     case "wrong":
+      if (await openRecovery(deps, owner, parsed.data.password)) return { type: "recover" };
       return failed(AUTH_MESSAGES.wrongPassword);
     case "rate_limited":
       return failed(AUTH_MESSAGES.rateLimited);

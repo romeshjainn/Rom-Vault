@@ -1,8 +1,14 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, use, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import type { ItemRef, Preferences, Profile, Share } from "@/lib/types";
+import type { ItemRef, Preferences, Profile, Share, Transaction } from "@/lib/types";
+import { nowIso, newId } from "@/lib/format";
+import { byId } from "@/lib/selectors";
+import { isNativeAndroid } from "@/lib/sms/native";
+import { isMoneyCollection, planMoneySave, withPending, withPendingItem, type BalanceEdit, type MoneyItem } from "@/lib/transactions/balance";
+import { createPendingQueue, type PendingQueue, type PendingStorage } from "@/lib/transactions/pending-store";
+import { syncPendingTransactions, type PendingSyncResult } from "@/lib/transactions/sync-pending";
 import { createClient } from "@/lib/supabase/client";
 import { createSyncEngine, type SyncEngine } from "@/lib/sync/engine";
 import { getOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
@@ -38,7 +44,7 @@ import {
 export type { CollectionKey, Collections, ConflictNotice, ItemMeta, ItemOf, NewShare, VaultAccount, VaultState } from "@/lib/vault-store-core";
 
 type VaultActions = {
-  save: <K extends CollectionKey>(key: K, item: ItemOf<K>) => void;
+  save: <K extends CollectionKey>(key: K, item: ItemOf<K>, edit?: BalanceEdit) => void;
   reveal: <K extends CollectionKey>(key: K, id: string) => Promise<ItemOf<K> | null>;
   remove: <K extends CollectionKey>(key: K, id: string) => () => void;
   discardAttachments: (ids: string[]) => Promise<number>;
@@ -75,9 +81,11 @@ export type VaultProviderDeps = {
   createEngine: () => StoreEngine;
   createServices: (engine: StoreEngine) => VaultStoreServices;
   loadAccount?: (apply: (account: Omit<VaultAccount, "userId">) => void) => () => void;
+  native?: boolean;
+  pendingStorage?: PendingStorage;
 };
 
-type Mounted = { store: VaultStore; engine: StoreEngine; queries: QueryCache };
+type Mounted = { store: VaultStore; engine: StoreEngine; queries: QueryCache; pending: PendingQueue | null };
 
 function createSlot() {
   let current: Mounted | null = null;
@@ -102,10 +110,18 @@ function isSyncEngine(engine: StoreEngine | undefined): engine is SyncEngine {
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
-const VaultSnapshotContext = createContext<{ snapshot: VaultStoreSnapshot; store: VaultStore | null; engine: SyncEngine | null } | null>(
-  null
-);
+type VaultInternal = {
+  snapshot: VaultStoreSnapshot;
+  store: VaultStore | null;
+  engine: SyncEngine | null;
+  pending: PendingQueue | null;
+  pendingEntries: readonly Transaction[];
+};
+
+const VaultSnapshotContext = createContext<VaultInternal | null>(null);
 const nullSnapshot = () => null;
+const noPending: readonly Transaction[] = [];
+const noPendingSnapshot = () => noPending;
 
 function loadingSnapshot(userId: string): VaultStoreSnapshot {
   return {
@@ -133,6 +149,7 @@ function useDefaultDeps(): VaultProviderDeps {
     return {
       userId,
       getVaultKey,
+      native: isNativeAndroid(),
       createEngine: () =>
         createSyncEngine({
           userId,
@@ -214,6 +231,7 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
   const [slot] = useState(createSlot);
   const mounted = useSyncExternalStore(slot.subscribe, slot.get, nullSnapshot);
   const store = mounted?.store ?? null;
+  const pending = mounted?.pending ?? null;
   const fullEngine = isSyncEngine(mounted?.engine) ? mounted.engine : null;
 
   useEffect(() => {
@@ -255,7 +273,9 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
           if (!enabled) void clearCachedKeyring(deps.userId).catch(() => undefined);
         })
       : undefined;
-    slot.set({ store: created, engine, queries });
+    const pending = deps.native ? createPendingQueue({ userId: deps.userId, vaultKey, storage: deps.pendingStorage }) : null;
+    void pending?.load().catch(() => toast.error("Pending transaction records couldn't be read on this device."));
+    slot.set({ store: created, engine, queries, pending });
     void created.hydrate();
     return () => {
       stopAccount?.();
@@ -275,10 +295,23 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
     () => fallback
   );
 
+  const pendingEntries = useSyncExternalStore(pending ? pending.subscribe : noopSubscribe, pending ? pending.entries : noPendingSnapshot, noPendingSnapshot);
+
   const actions = useMemo<VaultActions>(() => {
     const locked = () => Promise.reject(new Error("Your vault is locked. Unlock it and try again."));
+    const save = <K extends CollectionKey>(key: K, item: ItemOf<K>, edit?: BalanceEdit) => {
+      if (!store) return;
+      if (!isMoneyCollection(key)) return store.save(key, item);
+      const base = byId(store.getSnapshot().state[key] as MoneyItem[], item.id);
+      const shown = base && withPendingItem(key, base, pending?.entries() ?? noPending);
+      const plan = planMoneySave({ collection: key, item: item as MoneyItem, base, shown, native: Boolean(pending), edit, id: newId("txn"), at: nowIso() });
+      if (plan.save) store.save(key, plan.save as ItemOf<K>);
+      if (!plan.entry) return;
+      if (!pending) return store.save("transactions", plan.entry);
+      void pending.add(plan.entry).catch(() => toast.error("That change couldn't be saved on this device. Try again."));
+    };
     return {
-      save: (key, item) => store?.save(key, item),
+      save,
       reveal: (key, id) => (store ? store.reveal(key, id) : locked()),
       remove: (key, id) => store?.remove(key, id) ?? (() => undefined),
       discardAttachments: (ids) => (store ? store.discardAttachments(ids) : locked()),
@@ -295,12 +328,12 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       link: (owner, refs) => store?.link(owner, refs) ?? 0,
       unlink: (a, b) => store?.unlink(a, b) ?? (() => undefined),
     };
-  }, [store]);
+  }, [store, pending]);
 
-  const value = useMemo<VaultContextValue>(() => ({ ...snapshot.state, actions }), [snapshot.state, actions]);
+  const value = useMemo<VaultContextValue>(() => ({ ...withPending(snapshot.state, pendingEntries), actions }), [snapshot.state, pendingEntries, actions]);
   const { profile, contacts, documents } = snapshot.state;
   const personal = useMemo(() => buildPersonalDetails({ profile, contacts, documents }), [profile, contacts, documents]);
-  const internal = useMemo(() => ({ snapshot, store, engine: fullEngine }), [snapshot, store, fullEngine]);
+  const internal = useMemo(() => ({ snapshot, store, engine: fullEngine, pending, pendingEntries }), [snapshot, store, fullEngine, pending, pendingEntries]);
 
   return (
     <VaultSnapshotContext value={internal}>
@@ -364,4 +397,59 @@ export function useTrackAccess(key: CollectionKey, id: string | null | undefined
   useEffect(() => {
     if (active && id && phase === "ready") actions.markAccessed(key, id);
   }, [actions, key, id, active, phase]);
+}
+
+export function useVaultBase() {
+  const { snapshot, store } = useVaultInternal();
+  return useMemo(
+    () => ({
+      state: snapshot.state,
+      save: <K extends CollectionKey>(key: K, item: ItemOf<K>) => store?.save(key, item),
+    }),
+    [snapshot.state, store]
+  );
+}
+
+export type PendingTransactions = {
+  available: boolean;
+  entries: readonly Transaction[];
+  syncing: boolean;
+  sync: () => Promise<PendingSyncResult>;
+};
+
+const OFFLINE_SYNC = "You're offline. Connect to the internet and try again.";
+
+export function usePendingTransactions(): PendingTransactions {
+  const { store, engine, pending, pendingEntries } = useVaultInternal();
+  const [syncing, setSyncing] = useState(false);
+  const running = useRef(false);
+  return {
+    available: Boolean(pending),
+    entries: pendingEntries,
+    syncing,
+    sync: async () => {
+      if (!store || !pending || running.current) return { synced: 0, skipped: 0 };
+      running.current = true;
+      setSyncing(true);
+      const reach = async () => {
+        if (!engine) return;
+        const status = await engine.syncNow();
+        if (status.state === "offline") throw new Error(OFFLINE_SYNC);
+      };
+      try {
+        return await syncPendingTransactions({
+          queue: pending,
+          pull: reach,
+          state: () => store.getSnapshot().state,
+          save: (collection, item) => store.save(collection, item as ItemOf<typeof collection>),
+          saveLog: (entry) => store.save("transactions", entry),
+          flush: () => store.flush(),
+          push: () => reach().catch(() => undefined),
+        });
+      } finally {
+        running.current = false;
+        setSyncing(false);
+      }
+    },
+  };
 }

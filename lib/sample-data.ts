@@ -16,7 +16,7 @@ import { localDateIso } from "@/lib/format";
 import { CASH_ID } from "@/lib/money";
 import type { Collections } from "@/lib/vault-store-core";
 
-export type SampleData = Omit<Collections, "shares">;
+export type SampleData = Omit<Collections, "shares" | "transactions">;
 
 const SAMPLE_NOTE = "Sample login. Replace it with your own details.";
 

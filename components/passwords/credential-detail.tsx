@@ -1,12 +1,11 @@
 "use client";
 
-import Link from "next/link";
-import { CalendarClock, Ellipsis, ExternalLink, LifeBuoy, ListPlus, Lock, Pencil, ShieldAlert, Star, StarOff, StickyNote, Trash2 } from "lucide-react";
+import { CalendarClock, Ellipsis, ExternalLink, ListPlus, Lock, Pencil, ShieldAlert, Star, StarOff, StickyNote, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Credential } from "@/lib/types";
+import type { Contact, Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
 import { PASSWORD_MAX_AGE_DAYS } from "@/lib/password-health";
-import { credentialCategories, hostOf, lastUsedLabel, safeHref } from "@/lib/credentials";
+import { credentialCategories, hostOf, lastUsedLabel, recoveryContactIdsOf, safeHref } from "@/lib/credentials";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
@@ -53,7 +52,17 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
   const ageYears = health?.ageDays ? Math.floor(health.ageDays / 365) : 0;
   const category = credentialCategories[credential.category];
   const CategoryIcon = category.icon;
-  const recovery = byId(contacts, credential.recoveryContactId);
+  const recoveryContacts = recoveryContactIdsOf(credential)
+    .map((id) => byId(contacts, id))
+    .filter((contact): contact is Contact => Boolean(contact));
+  const twoFactorContact = byId(contacts, credential.twoFactorContactId);
+  const twoFactorStatus = !credential.twoFactor
+    ? "Off"
+    : credential.twoFactorMethod === "app"
+      ? "Authenticator app"
+      : twoFactorContact
+        ? `On — codes go to ${twoFactorContact.value}`
+        : "On";
   const usernameContact = byId(contacts, credential.contactId);
   const warnings = [
     health?.weak && {
@@ -126,6 +135,15 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
           </Button>
         )}
 
+        {href && (
+          <Button className="h-11 w-full md:h-9" asChild>
+            <a href={href} target="_blank" rel="noopener noreferrer" onClick={onUsed}>
+              <ExternalLink aria-hidden />
+              Open login page
+            </a>
+          </Button>
+        )}
+
         <dl className="divide-y rounded-xl border bg-card px-4">
           <CopyField label={usernameContact ? `Username · ${usernameContact.label}` : "Username"} value={credential.username || undefined} />
           <PasswordField
@@ -141,34 +159,22 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
                 <dd className="mt-0.5 truncate text-sm font-medium">{host}</dd>
                 {!href && <dd className="text-xs text-muted-foreground">This link can&apos;t be opened safely. Edit it to fix.</dd>}
               </div>
-              {href && (
-                <Button variant="ghost" size="icon" className="size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8" asChild>
-                  <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${host} in a new tab`} title={`Open ${host}`} onClick={onUsed}>
-                    <ExternalLink aria-hidden />
-                  </a>
-                </Button>
-              )}
             </div>
           )}
+          <CopyField label="Two-factor authentication" value={twoFactorStatus} copyable={false} />
+          {recoveryContacts.map((contact) => (
+            <CopyField
+              key={contact.id}
+              label={`${contact.kind === "email" ? "Recovery email" : "Recovery phone"} · ${contact.label}`}
+              value={contact.value}
+              mono={contact.kind === "phone"}
+            />
+          ))}
         </dl>
 
         <RelatedItemsSection item={{ collection: "credentials", id: credential.id }} onNavigate={() => onOpenChange(false)} />
 
         <DetailAccordion>
-          {recovery && (
-            <DetailAccordionSection value="recovery" title="Recovery" icon={LifeBuoy} meta={recovery.label}>
-              <dl>
-                <CopyField label={recovery.kind === "email" ? "Recovery email" : "Recovery phone"} value={recovery.value} mono={recovery.kind === "phone"} />
-              </dl>
-              <Link
-                href={`/emails-mobile?id=${recovery.id}`}
-                onClick={() => onOpenChange(false)}
-                className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring md:min-h-8"
-              >
-                View in Emails &amp; mobile
-              </Link>
-            </DetailAccordionSection>
-          )}
           {credential.customFields.length > 0 && (
             <DetailAccordionSection value="fields" title="Custom fields" icon={ListPlus} meta={credential.customFields.length}>
               <dl className="divide-y">

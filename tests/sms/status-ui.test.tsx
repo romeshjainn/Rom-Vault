@@ -23,7 +23,7 @@ vi.mock("@/lib/sms/native", () => ({
 }));
 
 const { VaultStoreProvider, useVault } = await import("@/lib/vault-store");
-const { SmsSyncProvider } = await import("@/components/money/sms-sync-provider");
+const { SmsSyncProvider, needsRemotePull } = await import("@/components/money/sms-sync-provider");
 const { SmsSyncStatus } = await import("@/components/money/sms-sync-status");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -127,5 +127,41 @@ describe("SMS sync on launch", () => {
     await render();
     expect(container.textContent).toBe("");
     expect(native.read).not.toHaveBeenCalled();
+  });
+});
+
+describe("remote refresh before an automatic SMS sync", () => {
+  type Status = { state: "idle" | "syncing"; pending: number; failed: number; offlineReady: boolean; lastSyncAt?: string };
+  const fakeEngine = (initial: Status) => {
+    const listeners = new Set<(status: Status) => void>();
+    let status = initial;
+    return {
+      get status() {
+        return status;
+      },
+      subscribe: (listener: (status: Status) => void) => {
+        listeners.add(listener);
+        return () => void listeners.delete(listener);
+      },
+      publish: (next: Status) => {
+        status = next;
+        for (const listener of [...listeners]) listener(next);
+      },
+    };
+  };
+  const base = { pending: 0, failed: 0, offlineReady: false };
+
+  it("pulls when there is no engine or the last sync is old", async () => {
+    expect(await needsRemotePull(null)).toBe(true);
+    expect(await needsRemotePull(fakeEngine({ ...base, state: "idle" }))).toBe(true);
+    expect(await needsRemotePull(fakeEngine({ ...base, state: "idle", lastSyncAt: new Date(Date.now() - 5 * 60_000).toISOString() }))).toBe(true);
+  });
+
+  it("reuses the engine's own resume sync instead of forcing another", async () => {
+    expect(await needsRemotePull(fakeEngine({ ...base, state: "idle", lastSyncAt: new Date().toISOString() }))).toBe(false);
+    const engine = fakeEngine({ ...base, state: "syncing", lastSyncAt: new Date(Date.now() - 5 * 60_000).toISOString() });
+    const result = needsRemotePull(engine);
+    engine.publish({ ...base, state: "idle", lastSyncAt: new Date().toISOString() });
+    expect(await result).toBe(false);
   });
 });

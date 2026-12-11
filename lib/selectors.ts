@@ -52,7 +52,9 @@ export function contactUsage(state: VaultState, contact: Contact): ContactUsage[
   }
   for (const c of state.credentials) {
     if (c.contactId === contact.id) uses.push({ label: `${c.name} login`, href: `/passwords?id=${c.id}` });
-    else if (c.recoveryContactId === contact.id) uses.push({ label: `${c.name} recovery`, href: `/passwords?id=${c.id}` });
+    else if (c.recoveryContactId === contact.id || c.recoveryContactIds?.includes(contact.id))
+      uses.push({ label: `${c.name} recovery`, href: `/passwords?id=${c.id}` });
+    else if (c.twoFactorContactId === contact.id) uses.push({ label: `${c.name} two-factor codes`, href: `/passwords?id=${c.id}` });
   }
   return uses;
 }

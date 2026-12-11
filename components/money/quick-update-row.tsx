@@ -36,7 +36,7 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
             >
               <Check className="size-3.5 shrink-0 text-success" aria-hidden />
               <s className="truncate">
-                <Amount value={before.amount} show={show} />
+                <Amount value={before.amount} show={show} surplus={before.source.type === "card"} />
               </s>
               <Undo2 className="size-3.5 shrink-0" aria-hidden />
             </button>
@@ -65,9 +65,9 @@ export function QuickUpdateRow({ entry, show, onEnter }: QuickUpdateRowProps) {
         spend={entry.source.type === "card" ? "add" : "subtract"}
         enterKeyHint="next"
         onEnter={onEnter}
-        onCommit={(amount) => {
+        onCommit={(amount, edit) => {
           if (!changed) setBefore(entry);
-          setBalance(entry, amount);
+          setBalance(entry, amount, edit);
         }}
         className="w-44 shrink-0 sm:w-56"
       />

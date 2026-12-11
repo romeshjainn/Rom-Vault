@@ -99,6 +99,11 @@ const EVENT_LABELS: Record<SecurityEventKind, { label: string; tone: SecurityEve
   backup_exported: { label: "Backup exported", tone: "default" },
   backup_restored: { label: "Backup restored", tone: "warning" },
   device_removed: { label: "Device removed", tone: "default" },
+  remote_recovery_set: { label: "Remote recovery set up", tone: "warning" },
+  remote_recovery_removed: { label: "Remote recovery turned off", tone: "warning" },
+  remote_recovery_opened: { label: "Remote recovery opened", tone: "warning" },
+  remote_recovery_used: { label: "Master password reset with remote recovery", tone: "warning" },
+  remote_recovery_locked: { label: "Remote recovery locked after wrong answers", tone: "warning" },
 };
 
 export function describeSecurityEvent(kind: string): { label: string; tone: SecurityEventTone } {

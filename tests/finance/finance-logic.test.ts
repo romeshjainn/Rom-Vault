@@ -155,6 +155,7 @@ describe("credit card billing warning", () => {
     expect(billingWarning({ creditLimit: 1000, outstanding: 1000, minimumDue: 1000 })).toBeNull();
     expect(billingWarning({})).toBeNull();
     expect(billingWarning({ creditLimit: 1000, minimumDue: 0 })).toBeNull();
+    expect(billingWarning({ creditLimit: 1000, outstanding: -500, minimumDue: 200 })).toBeNull();
   });
 });
 

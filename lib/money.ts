@@ -4,7 +4,7 @@ import type { BalanceChange, BankAccount, CreditCard, Holding, HoldingKind, Mone
 import type { VaultState } from "@/lib/vault-store";
 import { toPaise } from "@/lib/balances";
 import { bankNameOf } from "@/lib/banks";
-import { availableOf } from "@/lib/credit-cards";
+import { availableOf, owedOf, surplusOf } from "@/lib/credit-cards";
 import { accountLabel } from "@/lib/selectors";
 
 export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards"> & Partial<Pick<VaultState, "preferences">>;
@@ -43,6 +43,7 @@ export type MoneySummary = {
   categories: MoneyCategory[];
   total: number;
   outstanding: number;
+  surplus: number;
   net: number;
   owed: number;
   creditLimit: number;
@@ -80,7 +81,7 @@ export function sumMoney(amounts: (number | undefined)[]) {
 }
 
 export function entriesTotal(entries: MoneyEntry[]) {
-  return sumMoney(entries.map((entry) => entry.amount));
+  return sumMoney(entries.map((entry) => (entry.source.type === "card" && entry.amount !== undefined ? owedOf({ outstanding: entry.amount }) : entry.amount)));
 }
 
 export function holdingEntry(holding: Holding): MoneyEntry {
@@ -145,12 +146,14 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
   const excluded = state.preferences?.moneyExcluded ?? [];
   const total = sumMoney(assets.filter((item) => !excluded.includes(item.id as MoneyCountable)).map((item) => item.total));
   const owed = sumMoney((state.preferences?.moneyOwed ?? []).map((entry) => entry.amount));
+  const surplus = sumMoney(state.creditCards.map(surplusOf));
 
   return {
     categories,
     total,
     outstanding: cards.total,
-    net: sumMoney([total, -cards.total, -owed]),
+    surplus,
+    net: sumMoney([total, surplus, -cards.total, -owed]),
     owed,
     creditLimit: sumMoney(state.creditCards.map((card) => card.creditLimit)),
     excluded,
@@ -165,7 +168,7 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
 }
 
 export function balancePercent({ total, net }: Pick<MoneySummary, "total" | "net">) {
-  return total > 0 ? Math.floor((net * 100) / total) : undefined;
+  return total > 0 ? Math.min(100, Math.floor((net * 100) / total)) : undefined;
 }
 
 export function getMoveTargets(state: MoneyState): MoneyEntry[] {

@@ -1,26 +1,10 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { moduleNavItems, type NavItem } from "@/lib/nav";
+import type { NavItem } from "@/lib/nav";
+import { resolvePinnedModules } from "@/lib/pinned-modules";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
 
-type ModuleGridProps = { counts: Record<string, number>; className?: string };
-
-const ORDER = [
-  "/passwords",
-  "/documents",
-  "/bank-accounts",
-  "/credit-cards",
-  "/debit-cards",
-  "/money",
-  "/notes/dates",
-  "/vehicle",
-  "/notes",
-  "/emails-mobile",
-  "/shared",
-];
-
-const rank = (href: string) => (ORDER.includes(href) ? ORDER.indexOf(href) : ORDER.length);
-const modules = [...moduleNavItems].sort((a, b) => rank(a.href) - rank(b.href));
+type ModuleGridProps = { counts: Record<string, number>; pinned?: string[]; className?: string };
 
 const tileClass =
   "press group flex w-full flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -45,7 +29,8 @@ function ModuleTile({ item, count }: { item: NavItem; count?: number }) {
   );
 }
 
-export function ModuleGrid({ counts, className }: ModuleGridProps) {
+export function ModuleGrid({ counts, pinned, className }: ModuleGridProps) {
+  const modules = resolvePinnedModules(pinned).rest;
   return (
     <DashboardSection title="Your vault" className={className}>
       <ul className="grid grid-cols-4 gap-x-1 gap-y-3 md:grid-cols-6 md:gap-y-4 xl:grid-cols-12">

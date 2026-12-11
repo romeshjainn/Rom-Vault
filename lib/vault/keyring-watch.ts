@@ -1,4 +1,4 @@
-export const KEYRING_CHECK_INTERVAL_MS = 5 * 60_000;
+export const KEYRING_CHECK_INTERVAL_MS = 15 * 60_000;
 export const KEYRING_CHECK_MIN_GAP_MS = 60_000;
 
 export type KeyringWatchOptions = {

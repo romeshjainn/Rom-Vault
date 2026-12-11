@@ -19,6 +19,7 @@ import type {
   Profile,
   Reminder,
   Share,
+  Transaction,
   ShareLink,
   Vehicle,
   VaultDocument,
@@ -38,6 +39,7 @@ export type Collections = {
   notes: NoteItem[];
   holdings: Holding[];
   reminders: Reminder[];
+  transactions: Transaction[];
 };
 
 export type CollectionKey = keyof Collections;
@@ -141,6 +143,7 @@ export const COLLECTION_KEYS = [
   "notes",
   "holdings",
   "reminders",
+  "transactions",
 ] as const satisfies readonly CollectionKey[];
 
 export const PROFILE_ID = "profile";
@@ -221,8 +224,14 @@ function withoutItem(state: VaultState, key: CollectionKey, id: string): VaultSt
 
   if (key === "contacts") {
     next.credentials = state.credentials.map((c) =>
-      c.contactId === id || c.recoveryContactId === id
-        ? { ...c, contactId: c.contactId === id ? undefined : c.contactId, recoveryContactId: c.recoveryContactId === id ? undefined : c.recoveryContactId }
+      c.contactId === id || c.recoveryContactId === id || c.twoFactorContactId === id || c.recoveryContactIds?.includes(id)
+        ? {
+            ...c,
+            contactId: c.contactId === id ? undefined : c.contactId,
+            recoveryContactId: c.recoveryContactId === id ? undefined : c.recoveryContactId,
+            recoveryContactIds: c.recoveryContactIds?.filter((contactId) => contactId !== id),
+            twoFactorContactId: c.twoFactorContactId === id ? undefined : c.twoFactorContactId,
+          }
         : c
     );
     next.bankAccounts = state.bankAccounts.map((a) =>
@@ -262,6 +271,7 @@ function emptyCollections(): Collections {
     notes: [],
     holdings: [],
     reminders: [],
+    transactions: [],
   };
 }
 

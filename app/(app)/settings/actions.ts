@@ -1,44 +1,21 @@
 "use server";
 
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { createLogger } from "@/lib/security/logger";
 import { LOGIN_KDF_KEY } from "@/lib/auth/owner";
-import { classifyPasswordError } from "@/lib/auth/messages";
 import { clearLocalSession, getLiveUser, recordSecurityEvent } from "@/lib/auth/server-session";
 import { createSupabaseAccountAdmin } from "./_lib/account-admin";
+import { verifyPassword } from "./_lib/verify-password";
 import {
   runChangeAccountPassword,
   runDeleteAccount,
   runVerifyErase,
   type AccountDeps,
-  type PasswordCheck,
 } from "./_lib/account-actions";
 import type { SettingsActionState } from "./_lib/account-schemas";
 
 const log = createLogger("settings");
-
-async function verifyPassword(email: string, password: string): Promise<PasswordCheck> {
-  const { supabaseUrl, supabaseAnonKey } = getPublicEnv();
-  const probe = createSupabaseClient<Database>(supabaseUrl, supabaseAnonKey, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  try {
-    const { data, error } = await probe.auth.signInWithPassword({ email, password });
-    if (error) {
-      const outcome = classifyPasswordError(error);
-      if (outcome !== "wrong") log.error("Password check failed", { code: error.code ?? "unknown", status: error.status ?? 0 });
-      return outcome === "misconfigured" ? "unavailable" : outcome;
-    }
-    if (data.session) await probe.auth.signOut({ scope: "local" }).catch(() => undefined);
-    return "ok";
-  } catch {
-    return "unavailable";
-  }
-}
 
 async function deps(): Promise<AccountDeps> {
   const supabase = await createClient();

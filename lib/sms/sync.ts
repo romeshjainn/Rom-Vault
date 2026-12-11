@@ -1,5 +1,5 @@
 import type { BankAccount, CreditCard } from "@/lib/types";
-import type { SmsReader, SmsState } from "@/lib/sms/types";
+import type { SmsReader, SmsRecord, SmsState } from "@/lib/sms/types";
 import { SMS_SYNC, type SmsSyncConfig } from "@/lib/sms/config";
 import { addRecord, fingerprintOf } from "@/lib/sms/dedupe";
 import { matchTarget, type SmsOwners } from "@/lib/sms/match";
@@ -15,6 +15,7 @@ export type SmsSyncDeps = {
   owners: () => SmsOwners;
   saveAccount: (account: BankAccount) => void;
   saveCard: (card: CreditCard) => void;
+  saveRecords?: (records: SmsRecord[]) => void;
   isActive: () => boolean;
   now?: () => number;
   config?: SmsSyncConfig;
@@ -57,6 +58,9 @@ export async function runSmsSync(deps: SmsSyncDeps): Promise<SmsState> {
   const changes = reconcile(owners(), next);
   for (const account of changes.bankAccounts) saveAccount(account);
   for (const card of changes.creditCards) saveCard(card);
+  const known = new Set(state.records.map((record) => record.fingerprint));
+  const added = next.records.filter((record) => !known.has(record.fingerprint));
+  if (added.length) deps.saveRecords?.(added);
 
   const cursor = hasMore ? since : until;
   const finished = pruneRecords(

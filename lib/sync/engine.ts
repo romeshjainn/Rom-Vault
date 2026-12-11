@@ -35,6 +35,7 @@ export type SyncEngineOptions = {
   pageSize?: number;
   intervalMs?: number;
   liveIntervalMs?: number;
+  fallbackIntervalMs?: number;
   backoffBaseMs?: number;
   backoffMaxMs?: number;
   debounceMs?: number;
@@ -90,6 +91,7 @@ const DEFAULTS = {
   securityCheckMs: 5 * 60_000,
   wakeThrottleMs: 5_000,
   liveIntervalMs: 10 * 60_000,
+  fallbackIntervalMs: 3 * 60_000,
   attachmentCacheBytes: 64 * 1024 * 1024,
 };
 const MAX_PUSH_PASSES = 5;
@@ -132,6 +134,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const pageSize = options.pageSize ?? DEFAULTS.pageSize;
   const intervalMs = options.intervalMs ?? DEFAULTS.intervalMs;
   const liveIntervalMs = options.liveIntervalMs ?? DEFAULTS.liveIntervalMs;
+  const fallbackIntervalMs = options.fallbackIntervalMs ?? DEFAULTS.fallbackIntervalMs;
   const attachmentCacheBytes = options.attachmentCacheBytes ?? DEFAULTS.attachmentCacheBytes;
   const backoffBaseMs = options.backoffBaseMs ?? DEFAULTS.backoffBaseMs;
   const backoffMaxMs = options.backoffMaxMs ?? DEFAULTS.backoffMaxMs;
@@ -951,7 +954,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
 
   function onInterval() {
     if (status.pending === 0 && typeof document !== "undefined" && document.visibilityState === "hidden") return;
-    if (live && status.state === "idle" && status.pending === 0 && Date.now() - lastCycleAt < liveIntervalMs) return;
+    if (status.state === "idle" && status.pending === 0 && Date.now() - lastCycleAt < (live ? liveIntervalMs : fallbackIntervalMs)) return;
     void requestSync(false);
   }
 

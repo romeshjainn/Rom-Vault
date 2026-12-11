@@ -42,6 +42,16 @@ describe("money totals", () => {
     expect(net).toBe(8000);
   });
 
+  it("keeps a card surplus out of what you owe but counts it as money you have", () => {
+    const withSurplus = vaultState({
+      bankAccounts: [account("a1", { balance: 1000 })],
+      creditCards: [creditCard("c1", undefined, { outstanding: 600 }), creditCard("c2", undefined, { outstanding: -250.5 })],
+    });
+    const summary = getMoneySummary(withSurplus);
+    expect(summary.categories.find((category) => category.id === "cards")!.total).toBe(600);
+    expect(summary).toMatchObject({ total: 1000, outstanding: 600, surplus: 250.5, net: 650.5 });
+  });
+
   it("is zero for an empty vault", () => {
     expect(getMoneySummary(vaultState())).toMatchObject({ total: 0, outstanding: 0, net: 0, count: 0, hasCards: false });
   });

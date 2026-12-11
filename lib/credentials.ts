@@ -35,6 +35,11 @@ export function safeHref(url: string | undefined) {
   return url ? normalizeSafeUrl(url) : null;
 }
 
+export function recoveryContactIdsOf(credential: Pick<Credential, "recoveryContactId" | "recoveryContactIds">) {
+  const ids = [...(credential.recoveryContactIds ?? []), ...(credential.recoveryContactId ? [credential.recoveryContactId] : [])];
+  return [...new Set(ids.filter(Boolean))];
+}
+
 export function lastUsedLabel(iso?: string) {
   if (!iso) return "Never used";
   const label = formatRelative(iso);

@@ -18,6 +18,7 @@ import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
 import { ModuleGrid } from "@/components/dashboard/module-grid";
 import { MoneyKpis } from "@/components/dashboard/money-kpis";
+import { PinnedModules } from "@/components/dashboard/pinned-modules";
 import { RecentList } from "@/components/dashboard/recent-list";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
 import { SecurityPanel } from "@/components/dashboard/security-panel";
@@ -104,7 +105,8 @@ export function DashboardView() {
         )}
         <DueRemindersCard due={dueDates} expiring={expiring} now={now} />
         <MoneyKpis summary={money} show={show} className="lg:hidden" />
-        <ModuleGrid counts={counts} className="lg:hidden" />
+        <PinnedModules counts={counts} />
+        <ModuleGrid counts={counts} pinned={state.preferences.pinnedModules} className="lg:hidden" />
         {recent.length > 0 && <RecentList items={recent} />}
       </div>
 

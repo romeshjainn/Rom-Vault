@@ -13,6 +13,7 @@ import { CibilScoreCard } from "@/components/money/cibil-score-card";
 import { CreditUtilization } from "@/components/money/credit-utilization";
 import { MoneySection } from "@/components/money/money-section";
 import { SmsSyncStatus } from "@/components/money/sms-sync-status";
+import { TransactionHistory } from "@/components/money/transaction-history";
 import { useMoneyEditor } from "@/components/money/use-money-editor";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
@@ -31,7 +32,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const state = useVault();
   const [show] = useShowAmounts();
   const editor = useMoneyEditor(startAdding);
-  const { categories, total, outstanding, net, owed, creditLimit, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
+  const { categories, total, outstanding, surplus, net, owed, creditLimit, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
 
   const section = ({ id, label, icon, tint, kinds, entries }: MoneyCategory) => (
     <MoneySection
@@ -77,10 +78,11 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
           <dl className="mt-4 max-w-sm border-t pt-2">
             {[
               { label: "Total money", value: total, sign: "" },
+              { label: "Surplus on cards", value: surplus, sign: "+" },
               { label: "You owe on cards", value: outstanding, sign: "−" },
               { label: "Money you owe", value: owed, sign: "−" },
             ]
-              .filter((row) => row.label !== "Money you owe" || row.value > 0)
+              .filter((row) => (row.label !== "Money you owe" && row.label !== "Surplus on cards") || row.value > 0)
               .map((row) => (
               <div key={row.label} className="flex items-baseline justify-between gap-4 py-1">
                 <dt className="text-sm">{row.label}</dt>
@@ -142,6 +144,8 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
       </section>
 
       <MoneyOwedSection show={show} />
+
+      <TransactionHistory show={show} />
 
       <MoneyControls />
 

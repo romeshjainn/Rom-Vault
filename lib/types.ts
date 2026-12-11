@@ -304,6 +304,10 @@ export type Credential = {
   username: string;
   contactId?: string;
   recoveryContactId?: string;
+  recoveryContactIds?: string[];
+  twoFactor?: boolean;
+  twoFactorMethod?: "contact" | "app";
+  twoFactorContactId?: string;
   password: string;
   passwordCheck?: PasswordCheck;
   category: CredentialCategory;
@@ -363,6 +367,31 @@ export type Holding = BalanceTracking & {
   name: string;
   amount: number;
   invested?: number;
+};
+
+export type MoneyCollection = "bankAccounts" | "creditCards" | "holdings";
+
+export type TransactionSource = "sms" | "manual" | "edit";
+
+export type TransactionMode = "set" | "spent" | "paid" | "move";
+
+export type Transaction = {
+  id: string;
+  source: TransactionSource;
+  target: { collection: MoneyCollection; id: string };
+  title: string;
+  at: string;
+  device: "web" | "android";
+  from?: number;
+  to?: number;
+  mode?: TransactionMode;
+  delta?: number;
+  undo?: boolean;
+  syncedAt?: string;
+  direction?: "debit" | "credit";
+  amount?: number;
+  counterparty?: string;
+  reference?: string;
 };
 
 export type NoteType = "note" | "link";
@@ -439,4 +468,5 @@ export type Preferences = {
   moneyExcluded?: MoneyCountable[];
   moneyOwed?: OwedEntry[];
   cardReminders?: CardReminderSettings;
+  pinnedModules?: string[];
 };

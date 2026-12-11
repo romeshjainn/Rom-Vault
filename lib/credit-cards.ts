@@ -11,12 +11,20 @@ export function ordinal(day: number) {
   return `${day}${suffixes[(value - 20) % 10] ?? suffixes[value] ?? suffixes[0]}`;
 }
 
+export function owedOf(card: Pick<CreditCard, "outstanding">) {
+  return Math.max(0, card.outstanding);
+}
+
+export function surplusOf(card: Pick<CreditCard, "outstanding">) {
+  return Math.max(0, -card.outstanding);
+}
+
 export function utilizationOf(card: Pick<CreditCard, "outstanding" | "creditLimit">) {
-  return card.creditLimit > 0 ? (card.outstanding / card.creditLimit) * 100 : 0;
+  return card.creditLimit > 0 ? (owedOf(card) / card.creditLimit) * 100 : 0;
 }
 
 export function availableOf(card: Pick<CreditCard, "outstanding" | "creditLimit" | "availableCredit">) {
-  if (card.availableCredit !== undefined) return Math.min(card.availableCredit, card.creditLimit);
+  if (card.availableCredit !== undefined) return Math.min(card.availableCredit, card.creditLimit + surplusOf(card));
   return Math.max(0, card.creditLimit - card.outstanding);
 }
 
@@ -28,7 +36,7 @@ export function creditUsage(cards: CreditCard[]): CreditUsage {
   const limited = cards.filter((card) => card.creditLimit > 0);
   const sum = (amounts: number[]) => amounts.reduce((total, value) => total + Math.round(value * 100), 0) / 100;
   const limit = sum(limited.map((card) => card.creditLimit));
-  const used = sum(limited.map((card) => card.outstanding));
+  const used = sum(limited.map(owedOf));
   return {
     limit,
     used,
@@ -110,6 +118,7 @@ export function monthDay(iso: string) {
 export type BillingAmounts = { creditLimit?: number; outstanding?: number; minimumDue?: number };
 
 export function billingWarning({ creditLimit, outstanding, minimumDue }: BillingAmounts) {
+  if (outstanding !== undefined && outstanding < 0) return null;
   if (creditLimit && outstanding !== undefined && outstanding > creditLimit) {
     return "Outstanding is more than the credit limit. Double-check both amounts.";
   }

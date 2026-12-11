@@ -177,13 +177,16 @@ describe("request reduction", () => {
     expect(remote.calls.select).toBeGreaterThan(selects);
   });
 
-  it("keeps polling when realtime is unavailable", async () => {
+  it("keeps polling every three minutes when realtime is unavailable", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
     const remote = new FakeRemote();
     const engine = makeEngine(remote, randomUUID(), { intervalMs: 60_000 });
     engine.start();
     await tick(60);
     const selects = remote.calls.select;
+    vi.advanceTimersByTime(2 * 60_000);
+    await tick();
+    expect(remote.calls.select).toBe(selects);
     vi.advanceTimersByTime(60_000);
     await tick();
     expect(remote.calls.select).toBe(selects + 1);

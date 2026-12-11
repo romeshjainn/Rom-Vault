@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
+import { runningBuild } from "@/lib/ota/build-info";
 import { OTA_SHELL_URLS } from "@/lib/ota/shell-urls";
 import {
   applyUpdate,
@@ -17,7 +18,7 @@ import { isNativeAndroid } from "@/lib/sms/native";
 import { getOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
 
 const UPDATE_TOAST_ID = "vault-app-update";
-const WARMED_KEY = "vault:pwa-warmed";
+export const WARMED_KEY = "vault:pwa-warmed";
 const DEFAULT_WARM_URLS = OTA_SHELL_URLS;
 
 type PwaControllerProps = {
@@ -27,13 +28,21 @@ type PwaControllerProps = {
 };
 
 function markWarmed(): boolean {
+  if (navigator.onLine === false) return false;
+  const build = runningBuild?.id ?? "dev";
   try {
-    if (window.sessionStorage.getItem(WARMED_KEY) === "1") return false;
-    window.sessionStorage.setItem(WARMED_KEY, "1");
+    if (window.localStorage.getItem(WARMED_KEY) === build) return false;
+    window.localStorage.setItem(WARMED_KEY, build);
   } catch {
     return true;
   }
   return true;
+}
+
+function forgetWarmed() {
+  try {
+    window.localStorage.removeItem(WARMED_KEY);
+  } catch {}
 }
 
 function showUpdateToast(worker: ServiceWorker) {
@@ -65,7 +74,10 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
           await clearPwaCaches();
           return;
         }
-        if (!enabled) await clearShellCaches();
+        if (!enabled) {
+          forgetWarmed();
+          await clearShellCaches();
+        }
         const registration = await registerServiceWorker();
         if (!registration || disposed) return;
         stopWatching = watchForUpdates(registration, showUpdateToast);

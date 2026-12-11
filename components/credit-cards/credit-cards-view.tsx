@@ -6,6 +6,7 @@ import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { CreditCard } from "@/lib/types";
 import { plural } from "@/lib/format";
+import { owedOf } from "@/lib/credit-cards";
 import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
 import { withBillingDays } from "@/lib/card-bills";
@@ -117,7 +118,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           </div>
           <div className="flex min-w-0 items-center gap-1 max-sm:w-full max-sm:justify-between">
             <p className="min-w-0 text-sm text-muted-foreground">
-              <Amount value={sumMoney(cards.map((card) => card.outstanding))} show={showAmounts} className="font-semibold text-foreground" /> owed across{" "}
+              <Amount value={sumMoney(cards.map(owedOf))} show={showAmounts} className="font-semibold text-foreground" /> owed across{" "}
               {plural(cards.length, "card")}
             </p>
             <AmountsToggle className="max-sm:-mr-2" />
