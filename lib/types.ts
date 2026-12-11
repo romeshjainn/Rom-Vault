@@ -303,6 +303,8 @@ export type Credential = {
   url: string;
   username: string;
   contactId?: string;
+  emailContactIds?: string[];
+  phoneContactId?: string | null;
   recoveryContactId?: string;
   recoveryContactIds?: string[];
   twoFactor?: boolean;

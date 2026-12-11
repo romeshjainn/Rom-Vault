@@ -10,6 +10,8 @@ import {
   categoryFromUrl,
   categoryIds,
   credentialCategories,
+  linkedEmailIdsOf,
+  linkedPhoneIdOf,
   normalizeUrl,
   PASSWORD_MAX_LENGTH,
   recoveryContactIdsOf,
@@ -32,7 +34,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FormField, triggerClass } from "@/components/common/form-field";
 import { SecretInput } from "@/components/common/secret-input";
 import { CustomFieldsEditor } from "@/components/common/custom-fields-editor";
-import { FilterChip } from "@/components/common/filter-chip";
 import { useChangedSinceMount, useReportUnsaved } from "@/components/common/form-overlay";
 import { SiteMark } from "@/components/passwords/site-mark";
 import { StrengthMeter } from "@/components/passwords/strength-meter";
@@ -40,6 +41,7 @@ import { PasswordGenerator } from "@/components/passwords/password-generator";
 import { UsernameField } from "@/components/passwords/username-field";
 import { PersonalSuggestions } from "@/components/personal/personal-suggestions";
 import { findContactByValue } from "@/components/contacts/contact-kinds";
+import { ContactSelectList } from "@/components/passwords/contact-select-list";
 
 export const CREDENTIAL_FORM_ID = "credential-form";
 
@@ -54,6 +56,7 @@ type CredentialFormProps = {
 type Errors = CredentialFieldErrors;
 
 const AUTHENTICATOR_APP = "app";
+const NO_PHONE = "none";
 const FIELD_IDS: Record<FieldKey, string> = {
   name: "credential-name",
   url: "credential-url",
@@ -76,6 +79,16 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   const [password, setPassword] = useState(c ? sealed : initialPassword);
   const [unsealing, setUnsealing] = useState(Boolean(c && sealed));
   const [category, setCategory] = useState<CredentialCategory>(c?.category ?? "custom");
+  const emailContacts = contacts.filter((contact) => contact.kind === "email");
+  const phoneContacts = contacts.filter((contact) => contact.kind === "phone");
+  const primaryPhoneId =
+    factsFor(details, "phone")[0]?.contactId ?? phoneContacts.find((contact) => contact.primary)?.id ?? (phoneContacts.length === 1 ? phoneContacts[0].id : undefined);
+  const [emailContactIds, setEmailContactIds] = useState<string[]>(() => (c ? linkedEmailIdsOf(c, contacts) : []));
+  const [phoneContactId, setPhoneContactId] = useState<string>(() => {
+    const saved = c ? linkedPhoneIdOf(c, contacts) : undefined;
+    if (saved === null) return NO_PHONE;
+    return saved ?? primaryPhoneId ?? NO_PHONE;
+  });
   const [recoveryContactIds, setRecoveryContactIds] = useState<string[]>(() => (c ? recoveryContactIdsOf(c) : []));
   const [twoFactor, setTwoFactor] = useState(c?.twoFactor ?? false);
   const [twoFactorTarget, setTwoFactorTarget] = useState(c?.twoFactorMethod === "app" ? AUTHENTICATOR_APP : (c?.twoFactorContactId ?? ""));
@@ -91,6 +104,8 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
     url,
     username,
     category,
+    emailContactIds,
+    phoneContactId,
     recoveryContactIds,
     twoFactor,
     twoFactorTarget,
@@ -128,6 +143,8 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
   const keptContact = c?.contactId && username === c.username ? contacts.find((contact) => contact.id === c.contactId) : undefined;
   const linkedContact = keptContact ?? findContactByValue(contacts, username);
   const keptRecoveryIds = recoveryContactIds.filter((id) => contacts.some((contact) => contact.id === id));
+  const keptEmailIds = emailContactIds.filter((id) => emailContacts.some((contact) => contact.id === id));
+  const keptPhoneId = phoneContacts.some((contact) => contact.id === phoneContactId) ? phoneContactId : null;
   const twoFactorContact = twoFactorTarget && twoFactorTarget !== AUTHENTICATOR_APP ? contacts.find((contact) => contact.id === twoFactorTarget) : undefined;
   const twoFactorMethod = twoFactorTarget === AUTHENTICATOR_APP ? "app" : twoFactorContact ? "contact" : undefined;
   const reusedBy = findReuse(typedPassword, credentials, c?.id);
@@ -159,10 +176,6 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
 
   function leaveField(event: React.FocusEvent<HTMLFormElement>) {
     if (event.target.id === FIELD_IDS.username) checkField("username", username);
-  }
-
-  function toggleRecovery(id: string) {
-    setRecoveryContactIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
   }
 
   function changePassword(value: string) {
@@ -209,6 +222,8 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
       url: normalizeUrl(url),
       username: username.trim(),
       contactId: linkedContact?.id,
+      emailContactIds: keptEmailIds,
+      phoneContactId: keptPhoneId,
       recoveryContactId: undefined,
       recoveryContactIds: keptRecoveryIds.length > 0 ? keptRecoveryIds : undefined,
       twoFactor: twoFactor || undefined,
@@ -384,6 +399,42 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         </div>
       )}
 
+      <ContactSelectList
+        id="credential-emails"
+        label="Linked email"
+        placeholder="Choose an email"
+        addLabel="Add another email"
+        hint="Emails this account is registered with."
+        emptyHint="Add emails in Emails & mobile to pick them here"
+        contacts={emailContacts}
+        value={emailContactIds}
+        onChange={setEmailContactIds}
+      />
+
+      <FormField
+        id="credential-phone"
+        label="Mobile number"
+        optional
+        hint={phoneContacts.length === 0 ? "Add numbers in Emails & mobile to pick one here" : "The number registered with this account."}
+      >
+        {(control) => (
+          <Select value={phoneContacts.some((contact) => contact.id === phoneContactId) ? phoneContactId : NO_PHONE} onValueChange={setPhoneContactId}>
+            <SelectTrigger {...control} className={triggerClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_PHONE}>None</SelectItem>
+              {phoneContacts.map((contact) => (
+                <SelectItem key={contact.id} value={contact.id}>
+                  <span className="truncate font-mono tabular-nums">{contact.value}</span>
+                  <span className="text-muted-foreground">· {contact.label}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </FormField>
+
       <label htmlFor="credential-two-factor" className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">Two-factor authentication</span>
@@ -420,29 +471,17 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
         </FormField>
       )}
 
-      <div className="space-y-1.5">
-        <p id="credential-recovery-label" className="text-xs font-medium text-muted-foreground">
-          Recovery emails &amp; phones<span className="font-normal"> · optional</span>
-        </p>
-        {contacts.length > 0 && (
-          <div role="group" aria-labelledby="credential-recovery-label" aria-describedby="credential-recovery-hint" className="flex flex-wrap gap-1.5">
-            {contacts.map((contact) => (
-              <FilterChip
-                key={contact.id}
-                active={keptRecoveryIds.includes(contact.id)}
-                onClick={() => toggleRecovery(contact.id)}
-                className="max-w-full"
-              >
-                <span className={cn("min-w-0 truncate", contact.kind === "phone" && "font-mono tabular-nums")}>{contact.value}</span>
-                <span className="shrink-0 opacity-80">· {contact.label}</span>
-              </FilterChip>
-            ))}
-          </div>
-        )}
-        <p id="credential-recovery-hint" className="text-xs text-muted-foreground">
-          {contacts.length === 0 ? "Add emails and numbers in Emails & mobile to pick them here" : "Where the site sends reset links. Pick any that apply."}
-        </p>
-      </div>
+      <ContactSelectList
+        id="credential-recovery"
+        label="Recovery email or number"
+        placeholder="Choose an email or number"
+        addLabel="Add another"
+        hint="Where the site sends reset links."
+        emptyHint="Add emails and numbers in Emails & mobile to pick them here"
+        contacts={contacts}
+        value={recoveryContactIds}
+        onChange={setRecoveryContactIds}
+      />
 
       <FormField id="credential-category" label="Category">
         <Select

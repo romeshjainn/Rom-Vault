@@ -265,13 +265,44 @@ describe("CredentialForm", () => {
     const existing = credential("pw1", { recoveryContactId: "ct-mail", twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
     const onSave = await renderCredentialForm({ credential: existing, contacts: [mail, phone] });
     expect(el("#credential-two-factor-target")).not.toBeNull();
-    const chips = [...document.querySelectorAll<HTMLButtonElement>('[aria-labelledby="credential-recovery-label"] button')];
-    expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
-    await act(async () => chips[1].click());
+    const recovery = el('[role="group"][aria-labelledby="credential-recovery-label"]');
+    expect(recovery.textContent).toContain("me@example.com");
+    const add = [...recovery.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Add another");
+    await act(async () => add?.click());
+    expect(recovery.querySelectorAll('[role="combobox"]').length).toBe(2);
     await submit(CREDENTIAL_FORM_ID);
     const saved = onSave.mock.calls[0][0] as Credential;
-    expect(saved).toMatchObject({ recoveryContactIds: ["ct-mail", "ct-phone"], twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
+    expect(saved).toMatchObject({ recoveryContactIds: ["ct-mail"], twoFactor: true, twoFactorMethod: "contact", twoFactorContactId: "ct-phone" });
     expect(saved.recoveryContactId).toBeUndefined();
+  });
+
+  it("reads a legacy sign-in contact as the linked mobile and keeps linked emails", async () => {
+    const mail = contact("ct-mail", { value: "me@example.com" });
+    const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio" });
+    const existing = credential("pw1", { username: "+91 98765 43210", contactId: "ct-phone", emailContactIds: ["ct-mail"] });
+    const onSave = await renderCredentialForm({ credential: existing, contacts: [mail, phone] });
+    expect(el('[role="group"][aria-labelledby="credential-emails-label"]').textContent).toContain("me@example.com");
+    expect(el("#credential-phone").textContent).toContain("+91 98765 43210");
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ emailContactIds: ["ct-mail"], phoneContactId: "ct-phone" });
+  });
+
+  it("preselects the primary number on a new login and keeps None on a login saved without one", async () => {
+    const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio", primary: true });
+    const onSave = await renderCredentialForm({ contacts: [phone] });
+    expect(el("#credential-phone").textContent).toContain("+91 98765 43210");
+    await type(el("#credential-name"), "Bank");
+    await type(el("#credential-password"), "Zq8!mR2#vL9@pW4$");
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ phoneContactId: "ct-phone", emailContactIds: [] });
+  });
+
+  it("shows None for the mobile number when a login was saved without one", async () => {
+    const phone = contact("ct-phone", { kind: "phone", value: "+91 98765 43210", label: "Jio", primary: true });
+    const onSave = await renderCredentialForm({ credential: credential("pw1", { phoneContactId: null }), contacts: [phone] });
+    expect(el("#credential-phone").textContent).toContain("None");
+    await submit(CREDENTIAL_FORM_ID);
+    expect(onSave.mock.calls[0][0]).toMatchObject({ phoneContactId: null });
   });
 
   it("focuses an invalid custom field", async () => {

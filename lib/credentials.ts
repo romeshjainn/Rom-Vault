@@ -1,5 +1,5 @@
 import { Briefcase, Landmark, Mail, ShoppingBag, Tag, Users, type LucideIcon } from "lucide-react";
-import type { Credential, CredentialCategory, CustomField } from "@/lib/types";
+import type { Contact, Credential, CredentialCategory, CustomField } from "@/lib/types";
 import { formatRelative } from "@/lib/format";
 import { normalizeUrl as normalizeSafeUrl, validateUrl } from "@/lib/validation/url";
 import { validateCustomField, validateLength, validateNotes, validateTitle } from "@/lib/validation/text";
@@ -38,6 +38,18 @@ export function safeHref(url: string | undefined) {
 export function recoveryContactIdsOf(credential: Pick<Credential, "recoveryContactId" | "recoveryContactIds">) {
   const ids = [...(credential.recoveryContactIds ?? []), ...(credential.recoveryContactId ? [credential.recoveryContactId] : [])];
   return [...new Set(ids.filter(Boolean))];
+}
+
+export function linkedEmailIdsOf(credential: Pick<Credential, "contactId" | "emailContactIds">, contacts: Pick<Contact, "id" | "kind">[]) {
+  if (credential.emailContactIds) return credential.emailContactIds;
+  const legacy = contacts.find((contact) => contact.id === credential.contactId);
+  return legacy?.kind === "email" ? [legacy.id] : [];
+}
+
+export function linkedPhoneIdOf(credential: Pick<Credential, "contactId" | "phoneContactId">, contacts: Pick<Contact, "id" | "kind">[]) {
+  if (credential.phoneContactId !== undefined) return credential.phoneContactId;
+  const legacy = contacts.find((contact) => contact.id === credential.contactId);
+  return legacy?.kind === "phone" ? legacy.id : undefined;
 }
 
 export function lastUsedLabel(iso?: string) {

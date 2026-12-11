@@ -224,10 +224,17 @@ function withoutItem(state: VaultState, key: CollectionKey, id: string): VaultSt
 
   if (key === "contacts") {
     next.credentials = state.credentials.map((c) =>
-      c.contactId === id || c.recoveryContactId === id || c.twoFactorContactId === id || c.recoveryContactIds?.includes(id)
+      c.contactId === id ||
+      c.recoveryContactId === id ||
+      c.twoFactorContactId === id ||
+      c.recoveryContactIds?.includes(id) ||
+      c.emailContactIds?.includes(id) ||
+      c.phoneContactId === id
         ? {
             ...c,
             contactId: c.contactId === id ? undefined : c.contactId,
+            emailContactIds: c.emailContactIds?.filter((contactId) => contactId !== id),
+            phoneContactId: c.phoneContactId === id ? null : c.phoneContactId,
             recoveryContactId: c.recoveryContactId === id ? undefined : c.recoveryContactId,
             recoveryContactIds: c.recoveryContactIds?.filter((contactId) => contactId !== id),
             twoFactorContactId: c.twoFactorContactId === id ? undefined : c.twoFactorContactId,

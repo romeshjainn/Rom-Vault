@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Contact, Credential } from "@/lib/types";
 import type { CredentialHealth } from "@/lib/password-health";
 import { PASSWORD_MAX_AGE_DAYS } from "@/lib/password-health";
-import { credentialCategories, hostOf, lastUsedLabel, recoveryContactIdsOf, safeHref } from "@/lib/credentials";
+import { credentialCategories, hostOf, lastUsedLabel, linkedEmailIdsOf, linkedPhoneIdOf, recoveryContactIdsOf, safeHref } from "@/lib/credentials";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { byId } from "@/lib/selectors";
 import { useVault } from "@/lib/vault-store";
@@ -64,6 +64,10 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
         ? `On — codes go to ${twoFactorContact.value}`
         : "On";
   const usernameContact = byId(contacts, credential.contactId);
+  const linkedEmails = linkedEmailIdsOf(credential, contacts)
+    .map((id) => byId(contacts, id))
+    .filter((contact): contact is Contact => Boolean(contact));
+  const linkedPhone = byId(contacts, linkedPhoneIdOf(credential, contacts) ?? undefined);
   const warnings = [
     health?.weak && {
       title: "This password is weak",
@@ -161,6 +165,10 @@ export function CredentialDetail({ credential, health, open, onOpenChange, onEdi
               </div>
             </div>
           )}
+          {linkedEmails.map((contact) => (
+            <CopyField key={contact.id} label={`Linked email · ${contact.label}`} value={contact.value} />
+          ))}
+          {linkedPhone && <CopyField label={`Mobile number · ${linkedPhone.label}`} value={linkedPhone.value} mono />}
           <CopyField label="Two-factor authentication" value={twoFactorStatus} copyable={false} />
           {recoveryContacts.map((contact) => (
             <CopyField
