@@ -45,12 +45,14 @@ export function CredentialRow({ credential, health, onOpen, onPasswordCopied, me
             {account ? credential.username || "No username" : credential.name}
           </button>
           {credential.favorite && <Pin className="size-3.5 shrink-0 text-primary" role="img" aria-label="Pinned" />}
-          <HealthIndicator health={health} display="compact" className="md:hidden" />
         </div>
-        <p className="truncate text-xs text-muted-foreground">
-          {secondary || host || "No username"}
-          {secondary && host && <span className="hidden sm:inline"> · {host}</span>}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <HealthIndicator health={health} display="compact" className="md:hidden" />
+          <p className="truncate text-xs text-muted-foreground">
+            {secondary || host || "No username"}
+            {secondary && host && <span className="hidden sm:inline"> · {host}</span>}
+          </p>
+        </div>
       </div>
 
       <div className="hidden w-36 shrink-0 md:block">

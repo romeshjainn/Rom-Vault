@@ -54,7 +54,7 @@ export function QuickActions({ className }: { className?: string }) {
             <span className="min-w-0 flex-1 text-sm leading-tight font-medium">Change master password</span>
           </button>
         </li>
-        <li className={`${tileClass} items-start`}>
+        <li className={`${tileClass} col-span-2 items-center gap-3 px-3`}>
           <span className={iconClass}>
             <CloudOff className="size-4" aria-hidden />
           </span>
@@ -71,7 +71,7 @@ export function QuickActions({ className }: { className?: string }) {
             onCheckedChange={(checked) => void offline.toggle(checked)}
           />
         </li>
-        <li className={`${tileClass} items-start`}>
+        <li className={`${tileClass} col-span-2 items-center gap-3 px-3`}>
           <span className={iconClass}>
             <LockOpen className="size-4" aria-hidden />
           </span>

@@ -105,7 +105,7 @@ The temporary password stops working after this, so you can empty `INITIAL_PASSW
 
 ## Environment variables
 
-The required ones are in [step 4](#4-fill-in-envlocal). Set the same names in Vercel, with `NEXT_PUBLIC_SITE_URL` as your `https://` address. `.env.example` explains each one, and [env.md](env.md) has the detail.
+The required ones are in [step 4](#4-fill-in-envlocal). Set the same names in Vercel, with `NEXT_PUBLIC_SITE_URL` as your `https://` address. `.env.example` explains each one.
 
 Optional:
 
@@ -115,7 +115,7 @@ Optional:
 | `RECOVERY_TIME_ZONE` | Time zone for the recovery sign-in code. Default `Asia/Kolkata` |
 | `VAULT_APP_URL` | Only with your own domain. Set it in the terminal before `npx cap sync android` |
 
-GitHub secrets are separate: signing keys are listed in [RELEASING_ANDROID.md](docs/romos/RELEASING_ANDROID.md), database backup keys in [OPERATIONS.md](docs/OPERATIONS.md). With your own domain, also set the `OTA_ORIGIN` GitHub variable. `.env.example` ends with the full checklist.
+GitHub secrets are separate: signing keys are listed in [RELEASING_ANDROID.md](docs/romos/RELEASING_ANDROID.md), database backup keys in [OPERATIONS.md](docs/OPERATIONS.md). With your own domain, also set the `OTA_ORIGIN` GitHub variable.
 
 ## Commands
 
@@ -175,7 +175,7 @@ Setup: [SETUP.md, step 10](SETUP.md#10-android-app). Releases and signing: [RELE
 | Topic | Guide |
 |---|---|
 | **Set up from nothing** | [SETUP.md](SETUP.md) |
-| Environment variables | [env.md](env.md) |
+| Environment variables | [.env.example](.env.example) |
 | Database, local stores, migrations | [docs/romos/DATABASE.md](docs/romos/DATABASE.md) |
 | Web updates, rollback, previews | [docs/romos/OTA.md](docs/romos/OTA.md) |
 | GitHub Actions, signing, Android releases | [docs/romos/RELEASING_ANDROID.md](docs/romos/RELEASING_ANDROID.md) |

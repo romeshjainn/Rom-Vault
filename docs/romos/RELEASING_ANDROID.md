@@ -69,7 +69,7 @@ gh secret set ANDROID_KEY_PASSWORD --env android-release
 The fingerprint is public. The committed `public/downloads/rom-vault.apk` (1.0.4) is signed with:
 
 ```
-bc641f41b3567111543d014a7e6f6cd770abe847224243a7bf4a92a333911f98
+acc8c4227050790397055ed13c4dcbbf728f755bd0bc959daba2c47de17e8c12
 ```
 
 Check that your keystore shows the same value after `SHA256:` before you use it. Colons and capitals don't matter. `keytool` asks for the password:

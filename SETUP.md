@@ -1,3 +1,4 @@
+
 # Vault setup guide
 
 Set up Vault from nothing: a new Supabase project, the database, the keys, the website and the Android app. Allow about 45 minutes; Android is extra.

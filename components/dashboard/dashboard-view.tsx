@@ -91,7 +91,7 @@ export function DashboardView() {
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-2 lg:row-start-2">
         <MoneyKpis summary={summary} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
-        <QuickActions className="max-lg:order-3" />
+        <QuickActions className="max-lg:order-6" />
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-1 lg:row-start-2">

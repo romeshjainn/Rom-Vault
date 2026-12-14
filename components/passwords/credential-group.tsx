@@ -36,13 +36,15 @@ export function CredentialGroup({ group, health, open, onOpenChange, children }:
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5">
                 <span className="truncate text-sm font-medium">{group.name}</span>
-                <span className="shrink-0 rounded-md bg-muted px-1.5 font-mono text-xs leading-5 text-muted-foreground tabular-nums">
+                <span className="shrink-0 rounded-md bg-muted px-1.5 max-md:hiddenfont-mono text-xs leading-5 text-muted-foreground tabular-nums">
                   {count}
                 </span>
                 {pinned && <Pin className="size-3.5 shrink-0 text-primary" role="img" aria-label="Has pinned account" />}
-                <HealthIndicator health={health} display="compact" group className="md:hidden" />
               </span>
-              <span className="block truncate text-xs font-normal text-muted-foreground md:hidden">{count} accounts</span>
+              <span className="flex min-w-0 items-center gap-2 md:hidden">
+                <HealthIndicator health={health} display="compact" group />
+                <span className="truncate text-xs font-normal text-muted-foreground">{count} accounts</span>
+              </span>
             </span>
             <span className="hidden w-36 shrink-0 font-normal md:block">
               <span className="block text-sm text-muted-foreground">{count} accounts</span>
