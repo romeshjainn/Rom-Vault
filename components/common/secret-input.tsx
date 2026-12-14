@@ -16,7 +16,7 @@ type SecretInputProps = Omit<React.ComponentProps<typeof Input>, "type" | "value
   mono?: boolean;
 };
 
-export function SecretInput({ id, value, label, copyable = false, mono = false, className, ...props }: SecretInputProps) {
+export function SecretInput({ id, value, label, copyable = false, mono = false, className, disabled, ...props }: SecretInputProps) {
   const [shown, setShown] = useState(false);
   const { copied, copy } = useCopy();
   const name = label.toLowerCase();
@@ -32,13 +32,15 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
         autoCorrect="off"
         className={cn(inputClass, canCopy ? "pr-21 md:pr-17" : "pr-11 md:pr-9", mono && "font-mono tabular-nums", className)}
         {...props}
-        type={shown ? "text" : "password"}
+        disabled={disabled}
+        type={shown && !disabled ? "text" : "password"}
       />
       <div className="absolute inset-y-0 right-0.5 flex items-center">
         <Button
           type="button"
           variant="ghost"
           size="icon"
+          disabled={disabled}
           aria-pressed={shown}
           aria-controls={id}
           aria-label={shown ? `Hide ${name}` : `Show ${name}`}
@@ -52,6 +54,7 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
             type="button"
             variant="ghost"
             size="icon"
+            disabled={disabled}
             aria-label={`Copy ${name}`}
             onClick={() => copy(value, label)}
             className={cn("size-10 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}

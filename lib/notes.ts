@@ -70,10 +70,6 @@ export function looksLikeUrl(value: string) {
   return Boolean(trimmed) && !/\s/.test(trimmed) && isSafeUrl(trimmed);
 }
 
-export function siteLabel(note: Pick<NoteItem, "siteName" | "url">) {
-  return note.siteName?.trim() || domainOf(note.url);
-}
-
 export function normalizeCategory(value: string) {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -312,16 +308,6 @@ export function firstError(errors: NoteDraftErrors) {
 
 export function hasErrors(errors: NoteDraftErrors) {
   return firstError(errors) !== undefined;
-}
-
-export function isDraftBlank(draft: NoteDraft) {
-  return (
-    !draft.title.trim() &&
-    !draft.url.trim() &&
-    !draft.content.trim() &&
-    !draft.checklist.some((item) => item.text.trim()) &&
-    !draft.category.trim()
-  );
 }
 
 export function applyDraft(base: Partial<NoteItem> | undefined, draft: NoteDraft, { id, now }: { id: string; now: string }): NoteItem {

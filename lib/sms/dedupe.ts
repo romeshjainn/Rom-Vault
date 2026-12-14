@@ -14,30 +14,42 @@ export async function fingerprintOf({ address, body, date }: SmsMessage) {
 
 export const sameTarget = (a: SmsRecord, b: SmsRecord) => a.target.type === b.target.type && a.target.id === b.target.id;
 
+const statedDiffers = (a: SmsRecord, b: SmsRecord) => STATED.some((key) => a[key] !== undefined && b[key] !== undefined && a[key] !== b[key]);
+
+const repeatsStated = (a: SmsRecord, b: SmsRecord) => !statedDiffers(a, b) && STATED.some((key) => a[key] !== undefined && a[key] === b[key]);
+
 function isDuplicate(a: SmsRecord, b: SmsRecord) {
   if (a.fingerprint === b.fingerprint) return true;
-  if (!a.direction || a.direction !== b.direction || a.amount !== b.amount || !sameTarget(a, b)) return false;
+  if (!sameTarget(a, b)) return false;
   const gap = Math.abs(a.at - b.at);
+  if (!a.direction || !b.direction) return gap <= REPEAT_WINDOW_MS && repeatsStated(a, b);
+  if (a.direction !== b.direction || a.amount !== b.amount) return false;
   if (a.reference && b.reference) return a.reference === b.reference && gap <= REFERENCE_WINDOW_MS;
-  const differ = STATED.some((key) => a[key] !== undefined && b[key] !== undefined && a[key] !== b[key]);
-  return !differ && gap <= REPEAT_WINDOW_MS;
+  return !statedDiffers(a, b) && gap <= REPEAT_WINDOW_MS;
 }
 
+const MERGED = ["direction", "amount", ...STATED, "reference", "counterparty", "hint"] as const;
+
 function merge(existing: SmsRecord, next: SmsRecord): SmsRecord {
+  if (!MERGED.some((key) => existing[key] === undefined && next[key] !== undefined)) return existing;
   const addsStated = STATED.some((key) => existing[key] === undefined && next[key] !== undefined);
   return {
     ...existing,
     at: addsStated ? Math.max(existing.at, next.at) : existing.at,
+    direction: existing.direction ?? next.direction,
+    amount: existing.amount ?? next.amount,
     balance: existing.balance ?? next.balance,
     outstanding: existing.outstanding ?? next.outstanding,
     available: existing.available ?? next.available,
     reference: existing.reference ?? next.reference,
     counterparty: existing.counterparty ?? next.counterparty,
+    hint: existing.hint ?? next.hint,
   };
 }
 
 export function addRecord(records: SmsRecord[], next: SmsRecord): SmsRecord[] {
   const index = records.findIndex((record) => isDuplicate(record, next));
   if (index < 0) return [...records, next];
-  return records.map((record, at) => (at === index ? merge(record, next) : record));
+  const merged = merge(records[index], next);
+  return merged === records[index] ? records : records.map((record, at) => (at === index ? merged : record));
 }

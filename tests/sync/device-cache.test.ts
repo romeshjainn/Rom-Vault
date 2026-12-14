@@ -242,7 +242,8 @@ describe("request reduction", () => {
     engine.start();
     await tick(60);
     await engine.enqueue({ id: "mine", collection: "notes", envelope: makeEnvelope() });
-    await tick(60);
+    await vi.waitFor(() => expect(engine.status).toMatchObject({ state: "idle", pending: 0 }), { timeout: 3000 });
+    await tick();
     const selects = remote.calls.select;
     const [onItems] = remote.realtimeHandlers as ((payload: unknown) => void)[];
     onItems({ new: { id: "mine", seq: remote.rows.get("mine")!.seq } });

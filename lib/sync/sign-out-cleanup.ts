@@ -2,6 +2,7 @@ import { disableOfflineShell } from "@/lib/pwa/register";
 import { createSyncEngine, type SyncEngine, type SyncSupabaseClient } from "@/lib/sync/engine";
 import { openLocalDb } from "@/lib/sync/local-db";
 import { setOfflineEnabled } from "@/lib/sync/offline-flag";
+import { clearErrors } from "@/lib/diagnostics/error-log";
 import { clearShareInbox } from "@/lib/share-inbox/native";
 import { clearSmsState } from "@/lib/sms/state-store";
 import { createLogger } from "@/lib/security/logger";
@@ -11,6 +12,7 @@ import { clearDeviceKey } from "@/lib/vault/device-key-store";
 import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { forgetOfflineUser } from "@/lib/vault/offline-identity";
 import { createPasskeyBiometricStore } from "@/lib/vault/passkey-store";
+import { clearWidgets } from "@/lib/widgets/native";
 
 export const SIGN_OUT_FLUSH_TIMEOUT_MS = 5_000;
 
@@ -60,6 +62,8 @@ export async function clearLocalDataOnSignOut(options: SignOutCleanupOptions): P
   await cancelAllNotifications().catch(() => undefined);
   await clearSmsState(userId).catch(() => undefined);
   await clearShareInbox().catch(() => undefined);
+  await clearWidgets().catch(() => undefined);
+  await clearErrors();
   await clearBiometric(userId).catch(() => undefined);
   if (options.engine) await options.engine.stop().catch(() => undefined);
 

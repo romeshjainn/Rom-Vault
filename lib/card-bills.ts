@@ -1,4 +1,4 @@
-import type { CardStatement, CreditCard } from "@/lib/types";
+import type { CardStatement, CreditCard, Transaction } from "@/lib/types";
 import { daysUntil, formatShortDate, localDateIso, newId, nowIso, plural, todayIso, SOON_DAYS, URGENT_DAYS } from "@/lib/format";
 import { dueDateAfter, lastStatementDate, nextStatementDate } from "@/lib/credit-cards";
 
@@ -163,6 +163,13 @@ export function getBills(cards: CreditCard[], today = todayIso()) {
   return sortBills(cards.flatMap((card) => getCardBills(card, today)));
 }
 
+export function lastPaymentDueDate(card: CreditCard, today = todayIso()) {
+  const recorded = statementsOf(card)[0]?.dueDate;
+  if (recorded) return recorded;
+  if (!card.statementDay || !card.dueDay) return undefined;
+  return dueDateAfter(lastStatementDate(card.statementDay, today), card.dueDay);
+}
+
 export function isOpenBill(bill: CardBill) {
   return bill.tone !== "paid" && bill.tone !== "idle";
 }
@@ -225,7 +232,32 @@ export function outstandingAfterBill(card: CreditCard, amount: number, statement
   return stale && card.outstanding < amount ? amount : card.outstanding;
 }
 
-export function outstandingAfterPayment(card: CreditCard, amount: number) {
+export function loweredBy(card: CreditCard, amount: number, since: string, until = "9999-12-31") {
+  const paise = Math.round(amount * 100);
+  return (card.balanceHistory ?? []).some(({ from, to, at }) => dayOf(at) >= since && dayOf(at) <= until && Math.round(from * 100) - Math.round(to * 100) === paise);
+}
+
+function paymentAlreadyCounted(card: CreditCard, amount: number, transactions: readonly Transaction[]) {
+  const open = openStatement(card);
+  if (!open) return false;
+  const paise = Math.round(amount * 100);
+  const inMessages = transactions.some(
+    ({ source, target, direction, amount: paid = 0, at }) =>
+      source === "sms" && target.collection === "creditCards" && target.id === card.id && direction === "credit" && Math.round(paid * 100) === paise && dayOf(at) >= open.statementDate
+  );
+  return inMessages || loweredBy(card, amount, open.statementDate);
+}
+
+export const STATEMENT_PAYMENT = "statement:";
+
+export const statementPaymentId = (cardId: string, statementId: string) => `${STATEMENT_PAYMENT}${cardId}:${statementId}`;
+
+export function isStatementPaymentUndone(cards: CreditCard[], id: string) {
+  return cards.some((card) => card.statements?.some((statement) => statement.paidOn === undefined && statementPaymentId(card.id, statement.id) === id));
+}
+
+export function outstandingAfterPayment(card: CreditCard, amount: number, transactions: readonly Transaction[] = []) {
+  if (paymentAlreadyCounted(card, amount, transactions)) return card.outstanding;
   return card.outstanding >= amount ? Math.round((card.outstanding - amount) * 100) / 100 : card.outstanding;
 }
 

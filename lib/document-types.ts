@@ -348,17 +348,73 @@ export function reminderLabel(doc: Pick<VaultDocument, "expiresOn" | "reminderDa
   return days === 0 ? "On the expiry date" : `${plural(days, "day")} before expiry`;
 }
 
-export type MissingPart = "number" | "expiry" | "file";
+export type MissingPart = "number" | "expiry" | "file" | `field:${string}`;
 
-export const missingPartLabel: Record<MissingPart, string> = { number: "number", expiry: "expiry date", file: "file" };
+export const missingPartLabel: Record<"number" | "expiry" | "file", string> = { number: "number", expiry: "expiry date", file: "file" };
 
-export function missingParts(doc: Pick<VaultDocument, "type" | "number" | "expiresOn" | "files">): MissingPart[] {
+const OPTIONAL_FIELDS: Partial<Record<DocumentTypeId, string[]>> = {
+  aadhaar: ["mobile", "address"],
+  pan: ["category"],
+  passport: ["fileNumber", "placeOfBirth"],
+  "driving-license": ["bloodGroup"],
+  "voter-id": ["part"],
+  certificate: ["grade"],
+  insurance: ["cover"],
+};
+
+const SHORT_FIELD_NAMES: Record<string, string> = { dob: "DOB", fileNumber: "file no." };
+
+export function isFieldPart(part: MissingPart): part is `field:${string}` {
+  return part.startsWith("field:");
+}
+
+export function missingPartName(type: DocumentTypeId, part: MissingPart) {
+  if (!isFieldPart(part)) return missingPartLabel[part];
+  const key = part.slice(6);
+  const field = getDocumentType(type).fields.find((item) => item.key === key);
+  return field ? field.label.toLowerCase() : key;
+}
+
+export function missingPartChip(type: DocumentTypeId, part: MissingPart) {
+  if (!isFieldPart(part)) return `No ${missingPartLabel[part] === "expiry date" ? "expiry" : missingPartLabel[part]}`;
+  const key = part.slice(6);
+  return `No ${SHORT_FIELD_NAMES[key] ?? missingPartName(type, part)}`;
+}
+
+export function missingParts(doc: Pick<VaultDocument, "type" | "number" | "expiresOn" | "files"> & { values?: Record<string, string> }): MissingPart[] {
   const config = getDocumentType(doc.type);
   const missing: MissingPart[] = [];
   if (config.numberRequired && !doc.number?.trim()) missing.push("number");
   if (config.expires && config.id !== "custom" && config.id !== "medical" && !doc.expiresOn) missing.push("expiry");
+  if (doc.values) {
+    const optional = OPTIONAL_FIELDS[config.id] ?? [];
+    for (const field of config.fields) {
+      if (optional.includes(field.key)) continue;
+      if (!doc.values[field.key]?.trim()) missing.push(`field:${field.key}`);
+    }
+  }
   if (!doc.files?.length) missing.push("file");
   return missing;
+}
+
+export const MAX_PINNED_DOCUMENTS = 5;
+
+export function isPinned(doc: Pick<VaultDocument, "pinnedAt">) {
+  return Boolean(doc.pinnedAt);
+}
+
+export function pinnedCount(docs: Pick<VaultDocument, "pinnedAt">[]) {
+  return docs.filter(isPinned).length;
+}
+
+export function canPinDocument(docs: Pick<VaultDocument, "pinnedAt">[], doc: Pick<VaultDocument, "pinnedAt">) {
+  return isPinned(doc) || pinnedCount(docs) < MAX_PINNED_DOCUMENTS;
+}
+
+export const PIN_LIMIT_MESSAGE = `You can pin up to ${MAX_PINNED_DOCUMENTS} documents. Unpin one first.`;
+
+export function pinnedFirst<T extends Pick<VaultDocument, "pinnedAt">>(docs: T[]): T[] {
+  return [...docs.filter(isPinned), ...docs.filter((doc) => !isPinned(doc))];
 }
 
 export function needsDocumentRenewal(doc: Pick<VaultDocument, "expiresOn" | "reminderDays">) {
@@ -373,8 +429,8 @@ export function titleFromFileName(name: string) {
   return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 80).trim();
 }
 
-export function describeMissing(parts: MissingPart[]) {
-  const labels = parts.map((part) => missingPartLabel[part]);
+export function describeMissing(parts: MissingPart[], type?: DocumentTypeId) {
+  const labels = parts.map((part) => (isFieldPart(part) ? missingPartName(type ?? "custom", part) : missingPartLabel[part]));
   if (labels.length === 0) return "";
   const list = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
   return `Missing ${list}`;

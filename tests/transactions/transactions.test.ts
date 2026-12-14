@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
 import type { Envelope } from "@/lib/crypto/types";
-import { planMoneySave, withPending, type MoneyItem, type MoneyState } from "@/lib/transactions/balance";
+import { planMoneySave, replayPending, withPending, type MoneyItem, type MoneyState } from "@/lib/transactions/balance";
 import { createPendingQueue, type PendingStorage } from "@/lib/transactions/pending-store";
 import { syncPendingTransactions } from "@/lib/transactions/sync-pending";
-import { smsTransaction } from "@/components/money/sms-sync-provider";
+import { ledgerPostings } from "@/lib/finance/ledger";
+import { matchPostings } from "@/lib/sms/questions";
+import type { SmsRecord } from "@/lib/sms/types";
+import { smsLogUpdates, smsTransaction } from "@/components/money/sms-sync-provider";
 import type { BankAccount, MoneyCollection, Transaction } from "@/lib/types";
 import { account, creditCard } from "../relations/fixtures";
 
@@ -140,6 +143,54 @@ describe("pending queue", () => {
     const other = createPendingQueue({ userId: "u1", vaultKey: await generateVaultKey(), storage });
     await expect(other.add(pending("p2", { to: 2 }))).rejects.toThrow();
     expect(storage.saved.get("u1")).toBe(before);
+  });
+});
+
+describe("replayPending", () => {
+  it("keeps the newer balance date when an older spend is replayed on top", () => {
+    const base = account("a1", { balance: 900, balanceUpdatedOn: "2026-12-11T12:00:00.000Z" });
+    expect(replayPending("bankAccounts", base, pending("p1", { mode: "spent", delta: -50 }), AT).item).toMatchObject({ balance: 850, balanceUpdatedOn: "2026-12-11T12:00:00.000Z" });
+    expect(replayPending("bankAccounts", base, pending("p2", { mode: "set", to: 10 }), AT).item).toMatchObject({ balance: 10, balanceUpdatedOn: AT });
+  });
+});
+
+describe("SMS history", () => {
+  const record = { fingerprint: "abc", target: { type: "bank", id: "a1" }, at: Date.parse(AT), direction: "credit", amount: 250 } as const;
+
+  it("updates the saved entry for a merged alert and skips one that didn't change", () => {
+    const state = { bankAccounts: [account("a1")], creditCards: [], transactions: [] as Transaction[] };
+    const [saved] = smsLogUpdates([record], state);
+    const linked: Transaction = { ...saved, kind: "salary", idempotencyKey: "salary:r1:2026-12" };
+    const next = { ...state, transactions: [linked] };
+    expect(smsLogUpdates([record], next)).toEqual([]);
+    expect(smsLogUpdates([{ ...record, balance: 750 }], next)).toEqual([{ ...linked, to: 750 }]);
+  });
+
+  it("finds a posting made by hand for the same money, once", () => {
+    const posted: Transaction = {
+      id: "salary:r1:2026-12",
+      source: "manual",
+      target: { collection: "bankAccounts", id: "a1" },
+      title: "",
+      at: AT,
+      device: "web",
+      direction: "credit",
+      amount: 250,
+      kind: "salary",
+      idempotencyKey: "salary:r1:2026-12",
+    };
+    const card = { bankAccounts: [account("a1")], creditCards: [] };
+    const fresh = { ...record, hint: "salary" as const };
+    const match = (records: SmsRecord[], transactions: Transaction[]) => {
+      const ids = new Set(transactions.map(({ id }) => id));
+      const context = { postings: ledgerPostings(transactions, card), effects: {}, isUndone: (id: string) => ids.has(`${id}:undo`), rowOf: () => undefined };
+      return matchPostings(records, context).map(({ postedId }) => postedId);
+    };
+    expect(match([fresh], [posted])).toEqual([posted.id]);
+    expect(match([fresh, { ...fresh, fingerprint: "second" }], [posted])).toEqual([undefined, undefined]);
+    expect(match([{ ...fresh, postedId: posted.id }, { ...fresh, fingerprint: "second" }], [posted])).toEqual([posted.id, undefined]);
+    expect(match([{ ...fresh, amount: 300 }], [posted])).toEqual([undefined]);
+    expect(match([{ ...fresh, postedId: posted.id }], [posted, { ...posted, id: `${posted.id}:undo`, undo: true }])).toEqual([undefined]);
   });
 });
 

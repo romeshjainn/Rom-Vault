@@ -8,11 +8,12 @@ import { useVault } from "@/lib/vault-store";
 import { contactValue } from "@/lib/selectors";
 import { formatDate, initialsOf, todayIso } from "@/lib/format";
 import { MAX_AGE_YEARS, isIsoDate, validateDateOfBirth, validateLength } from "@/lib/validation";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ProfileAvatar } from "@/components/account/profile-avatar";
 import { accountReference, useAccount, type AccountState } from "@/components/account/use-account";
 import { ProfileContactRow } from "@/components/settings/profile-contact-row";
 import { ProfileFieldRow } from "@/components/settings/profile-field-row";
+import { ProfilePictureRow } from "@/components/settings/profile-picture-row";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 
@@ -74,11 +75,12 @@ export function ProfileDetails() {
         className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-card sm:flex-row sm:items-center sm:gap-6 md:p-5"
       >
         <div className="flex min-w-0 flex-1 items-center gap-3.5 md:gap-4">
-          <Avatar className="size-14 ring-1 ring-border ring-offset-2 ring-offset-card">
-            <AvatarFallback className="bg-primary/10 text-base font-medium text-primary">
-              {displayName ? initialsOf(displayName) : <UserRound className="size-6" aria-hidden />}
-            </AvatarFallback>
-          </Avatar>
+          <ProfileAvatar
+            avatar={profile.avatar}
+            fallback={displayName ? initialsOf(displayName) : <UserRound className="size-6" aria-hidden />}
+            className="size-14 ring-1 ring-border ring-offset-2 ring-offset-card"
+            fallbackClassName="bg-primary/10 text-base font-medium text-primary"
+          />
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold tracking-tight">{displayName || "Add your name"}</p>
             <p className="truncate text-sm text-muted-foreground">{subtitle}</p>
@@ -90,6 +92,7 @@ export function ProfileDetails() {
       </section>
 
       <SettingsGroup title="Personal details" description="Encrypted in your vault. Used to pre-fill forms and match your documents.">
+        <ProfilePictureRow />
         <ProfileFieldRow
           label="Full name"
           value={profile.name}

@@ -6,7 +6,7 @@ import { iciciParser } from "@/lib/sms/parsers/icici";
 import { kotakParser } from "@/lib/sms/parsers/kotak";
 import { parseGeneric } from "@/lib/sms/parsers/other";
 import { sbiParser } from "@/lib/sms/parsers/sbi";
-import { findCounterparty, findReference, findTime } from "@/lib/sms/parsers/shared";
+import { findCounterparty, findHint, findReference, findTime } from "@/lib/sms/parsers/shared";
 import { issuerOfSender } from "@/lib/sms/senders";
 
 const parsers = new Map<string, SmsParser>(
@@ -21,11 +21,13 @@ export function parseSms({ address, body, date }: SmsMessage): ParsedSms | null 
   const draft = parsers.get(issuer.id)?.parse(text) ?? parseGeneric(text);
   if (!draft) return null;
   const { asOfDate, ...fields } = draft;
+  const hint = findHint(text, draft.direction);
   return {
     ...fields,
     issuer: issuer.id,
     at: findTime(text, date, asOfDate),
     reference: findReference(text),
     counterparty: findCounterparty(text, draft.tail),
+    ...(hint ? { hint } : {}),
   };
 }

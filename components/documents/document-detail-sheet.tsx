@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { AlertTriangle, CalendarClock, ChevronRight, CircleCheck, CircleDashed, Clock, Download, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Share2, Star, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { AlertTriangle, CalendarClock, ChevronRight, CircleCheck, CircleDashed, Clock, Download, FileStack, FilePlus2, IdCard, Link2, ListPlus, MoreHorizontal, Pencil, Pin, ScanLine, Share2, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import {
@@ -10,7 +10,7 @@ import {
   documentTags,
   documentTypeLabel,
   getDocumentType,
-  missingPartLabel,
+  missingPartName,
   missingParts,
   reminderLabel,
 } from "@/lib/document-types";
@@ -32,6 +32,8 @@ import { MaskedValue } from "@/components/common/masked-value";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 import { DocumentFace } from "@/components/documents/document-face";
 import { DocumentPreview } from "@/components/documents/document-preview";
+import { GeneratedPdfs } from "@/components/documents/generated-pdfs";
+import { ATTACHMENT_ACCEPT } from "@/components/files/attachment-ref";
 
 type DocumentDetailSheetProps = {
   document: VaultDocument | null;
@@ -42,6 +44,12 @@ type DocumentDetailSheetProps = {
   onDownload?: () => void;
   onDelete?: () => void;
   onToggleFavorite?: () => void;
+  onTogglePin?: () => void;
+  onAddFiles?: (files: File[]) => void;
+  onScan?: () => void;
+  onImageToPdf?: () => void;
+  onSharePdf?: (fileId: string) => void;
+  addingFiles?: boolean;
   onNavigate?: () => void;
 };
 
@@ -73,9 +81,16 @@ export function DocumentDetailSheet({
   onDownload,
   onDelete,
   onToggleFavorite,
+  onTogglePin,
+  onAddFiles,
+  onScan,
+  onImageToPdf,
+  onSharePdf,
+  addingFiles,
   onNavigate,
 }: DocumentDetailSheetProps) {
   const { shares } = useVault();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [held, setHeld] = useState(document);
   if (document && document !== held) setHeld(document);
   const doc = document ?? held;
@@ -128,6 +143,19 @@ export function DocumentDetailSheet({
           </span>
           <div className="ml-auto flex items-center gap-1">
             {status && !needsAttention && <Badge className={expiryToneClass[status.tone]}><CircleCheck aria-hidden />{status.label}</Badge>}
+            {onTogglePin && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={cn("size-11 shrink-0 md:size-8", doc.pinnedAt ? "text-primary hover:text-primary" : "text-muted-foreground")}
+                aria-label="Pin to top"
+                aria-pressed={Boolean(doc.pinnedAt)}
+                onClick={onTogglePin}
+              >
+                <Pin className={cn(doc.pinnedAt && "fill-current")} aria-hidden />
+              </Button>
+            )}
             {onToggleFavorite && (
               <Button
                 type="button"
@@ -207,12 +235,12 @@ export function DocumentDetailSheet({
           <div className="flex items-center gap-3 rounded-lg border border-dashed px-3.5 py-2.5">
             <CircleDashed className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             <p className="min-w-0 flex-1 text-sm">
-              <span className="font-medium">{describeMissing(missing)}</span>
+              <span className="font-medium">{describeMissing(missing, doc.type)}</span>
               <span className="block text-xs text-muted-foreground">Add it so it&apos;s ready when you need it.</span>
             </p>
             {onEdit && (
               <Button size="sm" variant="outline" className="h-11 shrink-0 bg-card md:h-8" onClick={onEdit}>
-                {missing.length === 1 ? `Add ${missingPartLabel[missing[0]]}` : "Add missing info"}
+                {missing.length === 1 ? `Add ${missingPartName(doc.type, missing[0])}` : "Add missing info"}
               </Button>
             )}
           </div>
@@ -233,6 +261,47 @@ export function DocumentDetailSheet({
             </div>
           }
         />
+
+        {(onAddFiles || onScan || onImageToPdf) && (
+          <div className="flex flex-wrap gap-2">
+            {onAddFiles && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  accept={ATTACHMENT_ACCEPT}
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden
+                  onChange={(event) => {
+                    const files = Array.from(event.target.files ?? []);
+                    event.target.value = "";
+                    if (files.length > 0) onAddFiles(files);
+                  }}
+                />
+                <Button variant="outline" disabled={addingFiles} onClick={() => fileInput.current?.click()} className="h-11 bg-card md:h-9">
+                  <FilePlus2 aria-hidden />
+                  {addingFiles ? "Adding…" : "Add file"}
+                </Button>
+              </>
+            )}
+            {onScan && (
+              <Button variant="outline" onClick={onScan} className="h-11 bg-card md:h-9">
+                <ScanLine aria-hidden />
+                Scan pages
+              </Button>
+            )}
+            {onImageToPdf && doc.files.some((file) => file.kind === "image") && (
+              <Button variant="outline" onClick={onImageToPdf} className="h-11 bg-card md:h-9">
+                <FileStack aria-hidden />
+                Image to PDF
+              </Button>
+            )}
+          </div>
+        )}
+
+        <GeneratedPdfs files={doc.files} onShare={onSharePdf} />
 
         {doc.number && (
           <div className="rounded-xl border bg-subtle px-3.5 pt-3 pb-2">

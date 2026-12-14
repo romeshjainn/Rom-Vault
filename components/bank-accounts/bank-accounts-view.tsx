@@ -16,6 +16,7 @@ import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
+import { useAccountReveal } from "@/components/finance/use-reveal-flip";
 import { BankAccountCarousel } from "@/components/bank-accounts/bank-account-carousel";
 import { BankAccountDetails } from "@/components/bank-accounts/bank-account-details";
 import { BankAccountForm } from "@/components/bank-accounts/bank-account-form";
@@ -42,6 +43,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   const { bankAccounts, debitCards, creditCards, contacts, actions } = useVault();
   const router = useRouter();
   const [showBalances] = useShowAmounts();
+  const reveal = useAccountReveal();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
   const [formOpen, setFormOpen] = useState(startAdding);
@@ -113,6 +115,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     const isNew = !byId(bankAccounts, account.id);
     actions.save("bankAccounts", isNew ? { ...account, primary: bankAccounts.length === 0 } : account);
     setSelectedId(account.id);
+    reveal.hide();
     setFormOpen(false);
     haptic("success");
     toast.success(isNew ? "Bank account added" : "Bank account saved");
@@ -122,6 +125,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     const cards = cardsForAccount({ debitCards }, account.id).length;
     const autopay = autopayFor(account.id).length;
     const undo = actions.remove("bankAccounts", account.id);
+    reveal.hide();
     const description = [cards > 0 && `${plural(cards, "debit card")} deleted with it`, autopay > 0 && `Autopay turned off on ${plural(autopay, "credit card")}`]
       .filter(Boolean)
       .join(". ");
@@ -168,6 +172,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         accounts={bankAccounts}
         selectedId={selected.id}
         onSelect={setSelectedId}
+        reveal={reveal}
         showBalance={showBalances}
         cardCountOf={(account) => cardsForAccount({ debitCards }, account.id).length + autopayFor(account.id).length}
       />

@@ -130,9 +130,13 @@ describe("Credential detail", () => {
     expect(document.body.textContent).not.toContain(SECRET);
 
     await click('[role="dialog"] button[aria-label="Show password"]');
-    await act(async () => {
-      await vi.waitFor(() => expect(dialog().textContent).toContain(SECRET), { timeout: 3000 });
-    });
+    await vi.waitFor(
+      async () => {
+        await act(async () => undefined);
+        expect(dialog().textContent).toContain(SECRET);
+      },
+      { timeout: 3000 },
+    );
 
     await click('[role="dialog"] button[aria-label="Hide password"]');
     expect(document.body.textContent).not.toContain(SECRET);

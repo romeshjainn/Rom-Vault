@@ -73,7 +73,7 @@ export function PasswordsToolbar({ query, onQueryChange, filter, onFilterChange,
               size="icon"
               onClick={() => onQueryChange("")}
               aria-label="Clear search"
-              className="absolute top-1/2 right-0 size-11 -translate-y-1/2 text-muted-foreground md:right-1 md:size-7"
+              className="absolute inset-y-0 right-0 my-auto size-11 text-muted-foreground active:not-aria-[haspopup]:translate-y-0 md:right-1 md:size-7"
             >
               <X aria-hidden />
             </Button>

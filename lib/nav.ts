@@ -11,7 +11,6 @@ import {
   NotebookPen,
   ReceiptText,
   Settings,
-  Share2,
   WalletCards,
   type LucideIcon,
 } from "lucide-react";
@@ -40,7 +39,6 @@ export const navGroups: NavGroup[] = [
       { label: "Documents", href: "/documents", icon: FileText, tint: "text-cat-document", addLabel: "Add document" },
       { label: "Bills & Dates", href: "/notes/dates", icon: CalendarClock, tint: "text-cat-bill", addLabel: "Add bill or date" },
       { label: "Vehicles", href: "/vehicle", icon: Car, tint: "text-cat-vehicle", addLabel: "Add vehicle" },
-      { label: "Shared Documents", href: "/shared", icon: Share2, tint: "text-cat-identity" },
       { label: "Notes", href: "/notes", icon: NotebookPen, tint: "text-cat-note", addLabel: "Add note" },
     ],
   },

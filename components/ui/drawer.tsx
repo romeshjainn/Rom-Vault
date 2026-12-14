@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { useOverlayContent } from "@/lib/use-overlay-content"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 function Drawer({
@@ -49,6 +50,8 @@ function DrawerContent({
   children,
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Content>) {
+  const handlers = useOverlayContent(props)
+
   return (
     <DrawerPortal data-slot="drawer-portal">
       <DrawerOverlay />
@@ -59,6 +62,7 @@ function DrawerContent({
           className
         )}
         {...props}
+        {...handlers}
       >
         <div className="mx-auto mt-4 hidden h-1 w-[100px] shrink-0 rounded-full bg-muted group-data-[vaul-drawer-direction=bottom]/drawer-content:block" />
         {children}

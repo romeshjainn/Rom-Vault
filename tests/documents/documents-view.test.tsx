@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
-import type { DocumentFile, VaultDocument } from "@/lib/types";
+import { getDocumentType } from "@/lib/document-types";
+import type { DocumentFile, DocumentTypeId, VaultDocument } from "@/lib/types";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 
 const toastMock = vi.hoisted(() => {
@@ -79,9 +80,11 @@ const doc = (id: string, extra: Partial<VaultDocument> = {}): VaultDocument => (
   ...extra,
 });
 
+const filled = (type: DocumentTypeId) => Object.fromEntries(getDocumentType(type).fields.map((field) => [field.key, field.options?.[0] ?? (field.type === "date" ? "1990-01-01" : "Sample")]));
+
 const fixtures = () => [
-  doc("d-pass", { expiresOn: shiftDays(12), files: [file("f-pass", "passport.pdf")], tags: ["travel"] }),
-  doc("d-pan", { type: "pan", title: "PAN card", number: "ABCPE1234F", files: [storedFile("f-pan1", "front.pdf"), file("f-pan2", "back.pdf")] }),
+  doc("d-pass", { values: filled("passport"), expiresOn: shiftDays(12), files: [file("f-pass", "passport.pdf")], tags: ["travel"] }),
+  doc("d-pan", { type: "pan", values: filled("pan"), title: "PAN card", number: "ABCPE1234F", files: [storedFile("f-pan1", "front.pdf"), file("f-pan2", "back.pdf")] }),
   doc("d-policy", { type: "custom", title: "Star Health", customTypeLabel: "Insurance policy", number: "", tags: ["family"], files: [] }),
 ];
 

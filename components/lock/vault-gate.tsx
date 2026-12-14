@@ -31,11 +31,18 @@ export function VaultGate({ userId, children }: VaultGateProps) {
 
 function VaultGateContent({ children }: { children: React.ReactNode }) {
   const session = useVaultSession();
-  const { onLock } = session;
+  const { onLock, userId: lockedUserId } = session;
   const [pending, setPending] = useState<PendingRecoveryKey | null>(null);
   const [mode, setMode] = useState<"password" | "recovery">("password");
 
   const { waiting, ready, holding, mismatch, begin, cancel, complete, attempt } = usePasswordHandoff();
+
+  const promptedFor = useRef<string | null>(null);
+  const claimAutoPrompt = useCallback(() => {
+    if (!lockedUserId || promptedFor.current === lockedUserId) return false;
+    promptedFor.current = lockedUserId;
+    return true;
+  }, [lockedUserId]);
 
   const heldKey = useRef<string | null>(null);
   const holdKey = useCallback((recoveryKey: string | null) => {
@@ -45,6 +52,7 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
   useEffect(
     () =>
       onLock((reason) => {
+        promptedFor.current = null;
         const held = heldKey.current;
         heldKey.current = null;
         const keep = reason !== "signed_out";
@@ -60,12 +68,13 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!ready || (session.status !== "locked" && session.status !== "needs-setup")) return;
+    claimAutoPrompt();
     void attempt({
       onStart: () => setPending({ key: null, reason: "setup" }),
       onCreated: (key, password) => setPending({ key, reason: "setup", password }),
       onFailed: () => setPending(null),
     });
-  }, [ready, session.status, attempt]);
+  }, [ready, session.status, attempt, claimAutoPrompt]);
 
   function finishRecoveryKey() {
     if (pending?.password) void complete(pending.password);
@@ -115,6 +124,7 @@ function VaultGateContent({ children }: { children: React.ReactNode }) {
       ) : (
         <LockScreen
           mismatch={mismatch}
+          claimAutoPrompt={claimAutoPrompt}
           onStart={begin}
           onUnlocked={complete}
           onFailed={cancel}

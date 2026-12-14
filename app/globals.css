@@ -61,7 +61,6 @@
 
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
-  --ease-in-out-quart: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 @theme inline {
@@ -100,12 +99,32 @@
   --color-bank-icici: var(--bank-icici);
   --color-bank-axis: var(--bank-axis);
   --color-bank-kotak: var(--bank-kotak);
+  --color-bank-au: var(--bank-au);
+  --color-bank-yes: var(--bank-yes);
+  --color-bank-indusind: var(--bank-indusind);
+  --color-bank-idfc: var(--bank-idfc);
+  --color-bank-pnb: var(--bank-pnb);
+  --color-bank-bob: var(--bank-bob);
+  --color-bank-canara: var(--bank-canara);
+  --color-bank-union: var(--bank-union);
+  --color-bank-federal: var(--bank-federal);
+  --color-bank-idbi: var(--bank-idbi);
   --color-bank-other: var(--bank-other);
   --color-face-hdfc: var(--face-hdfc);
   --color-face-sbi: var(--face-sbi);
   --color-face-icici: var(--face-icici);
   --color-face-axis: var(--face-axis);
   --color-face-kotak: var(--face-kotak);
+  --color-face-au: var(--face-au);
+  --color-face-yes: var(--face-yes);
+  --color-face-indusind: var(--face-indusind);
+  --color-face-idfc: var(--face-idfc);
+  --color-face-pnb: var(--face-pnb);
+  --color-face-bob: var(--face-bob);
+  --color-face-canara: var(--face-canara);
+  --color-face-union: var(--face-union);
+  --color-face-federal: var(--face-federal);
+  --color-face-idbi: var(--face-idbi);
   --color-face-other: var(--face-other);
   --color-face-moss: var(--face-moss);
   --color-face-teal: var(--face-teal);
@@ -190,6 +209,16 @@
   --bank-icici: oklch(0.52 0.11 42);
   --bank-axis: oklch(0.45 0.11 2);
   --bank-kotak: oklch(0.5 0.12 25);
+  --bank-au: oklch(0.47 0.1 62);
+  --bank-yes: oklch(0.47 0.1 285);
+  --bank-indusind: oklch(0.47 0.1 12);
+  --bank-idfc: oklch(0.47 0.1 335);
+  --bank-pnb: oklch(0.47 0.1 95);
+  --bank-bob: oklch(0.47 0.1 50);
+  --bank-canara: oklch(0.47 0.1 200);
+  --bank-union: oklch(0.47 0.1 262);
+  --bank-federal: oklch(0.47 0.1 222);
+  --bank-idbi: oklch(0.47 0.1 168);
   --bank-other: oklch(0.48 0.03 255);
 
   --face-hdfc: oklch(0.31 0.075 262);
@@ -197,6 +226,16 @@
   --face-icici: oklch(0.36 0.07 38);
   --face-axis: oklch(0.31 0.08 2);
   --face-kotak: oklch(0.34 0.08 24);
+  --face-au: oklch(0.33 0.07 62);
+  --face-yes: oklch(0.33 0.07 285);
+  --face-indusind: oklch(0.33 0.07 12);
+  --face-idfc: oklch(0.33 0.07 335);
+  --face-pnb: oklch(0.33 0.07 95);
+  --face-bob: oklch(0.33 0.07 50);
+  --face-canara: oklch(0.33 0.07 200);
+  --face-union: oklch(0.33 0.07 262);
+  --face-federal: oklch(0.33 0.07 222);
+  --face-idbi: oklch(0.33 0.07 168);
   --face-other: oklch(0.27 0.015 260);
   --face-moss: oklch(0.33 0.055 155);
   --face-teal: oklch(0.33 0.055 198);
@@ -280,6 +319,16 @@
   --bank-icici: oklch(0.78 0.08 48);
   --bank-axis: oklch(0.75 0.08 2);
   --bank-kotak: oklch(0.76 0.08 25);
+  --bank-au: oklch(0.77 0.08 62);
+  --bank-yes: oklch(0.77 0.08 285);
+  --bank-indusind: oklch(0.77 0.08 12);
+  --bank-idfc: oklch(0.77 0.08 335);
+  --bank-pnb: oklch(0.77 0.08 95);
+  --bank-bob: oklch(0.77 0.08 50);
+  --bank-canara: oklch(0.77 0.08 200);
+  --bank-union: oklch(0.77 0.08 262);
+  --bank-federal: oklch(0.77 0.08 222);
+  --bank-idbi: oklch(0.77 0.08 168);
   --bank-other: oklch(0.74 0.02 255);
 
   --face-hdfc: oklch(0.33 0.07 262);
@@ -287,6 +336,16 @@
   --face-icici: oklch(0.37 0.065 38);
   --face-axis: oklch(0.33 0.075 2);
   --face-kotak: oklch(0.35 0.075 24);
+  --face-au: oklch(0.35 0.07 62);
+  --face-yes: oklch(0.35 0.07 285);
+  --face-indusind: oklch(0.35 0.07 12);
+  --face-idfc: oklch(0.35 0.07 335);
+  --face-pnb: oklch(0.35 0.07 95);
+  --face-bob: oklch(0.35 0.07 50);
+  --face-canara: oklch(0.35 0.07 200);
+  --face-union: oklch(0.35 0.07 262);
+  --face-federal: oklch(0.35 0.07 222);
+  --face-idbi: oklch(0.35 0.07 168);
   --face-other: oklch(0.3 0.015 260);
   --face-moss: oklch(0.35 0.05 155);
   --face-teal: oklch(0.35 0.05 198);

@@ -1,5 +1,5 @@
 import { formatDate, todayIso } from "@/lib/format";
-import { isBlank, numericInput, type FieldMeta, type ValidateOptions, type ValidationError } from "@/lib/validation/types";
+import { isBlank, type ValidateOptions, type ValidationError } from "@/lib/validation/types";
 
 export const MIN_DATE = "1900-01-01";
 export const MAX_DATE = "2200-12-31";
@@ -102,8 +102,3 @@ export function validateDayOfMonth(value: string | number | undefined, { require
   if (value === undefined || String(value).trim() === "") return required ? "Choose a day of the month" : null;
   return parseDayOfMonth(value) === undefined ? "Day must be between 1 and 31" : null;
 }
-
-export const dayOfMonthField: FieldMeta = {
-  input: numericInput({ maxLength: 2, placeholder: "15" }),
-  hint: "1 to 31. Shorter months use their last day",
-};

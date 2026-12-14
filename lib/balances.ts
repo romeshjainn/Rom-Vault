@@ -1,6 +1,6 @@
 import type { BalanceTracking, BankAccount, CreditCard, Holding } from "@/lib/types";
 import { settleStatements } from "@/lib/card-bills";
-import { nowIso } from "@/lib/format";
+import { localDateIso, nowIso } from "@/lib/format";
 
 export const BALANCE_HISTORY_LIMIT = 20;
 
@@ -24,6 +24,22 @@ export function withBankBalance(account: BankAccount, balance: number | undefine
   return { ...account, balance, ...track(account, account.balance, balance, at) };
 }
 
+export function withPostedBalance(account: BankAccount, balance: number, at = nowIso()): BankAccount {
+  if (account.balance === undefined || sameAmount(account.balance, balance)) return account;
+  return { ...account, balance, balanceHistory: track(account, account.balance, balance, at).balanceHistory };
+}
+
+export function lastChangedOn({ balanceUpdatedOn, balanceHistory }: BalanceTracking): string | undefined {
+  const changed = balanceHistory?.[0]?.at;
+  return changed && balanceUpdatedOn && changed > balanceUpdatedOn ? changed : balanceUpdatedOn;
+}
+
+function isBillPayment(card: CreditCard, outstanding: number, at: string) {
+  const paise = toPaise(card.outstanding) - toPaise(outstanding);
+  const day = localDateIso(new Date(at));
+  return card.balanceUpdatedOn !== undefined && Boolean(card.statements?.some(({ paidOn, amount }) => paidOn === day && toPaise(amount) === paise));
+}
+
 export function withOutstanding(card: CreditCard, outstanding: number, at = nowIso()): CreditCard {
   if (sameAmount(card.outstanding, outstanding)) return card;
   return {
@@ -32,6 +48,7 @@ export function withOutstanding(card: CreditCard, outstanding: number, at = nowI
     availableCredit: undefined,
     minimumDue: Math.max(0, Math.min(card.minimumDue, outstanding)),
     ...track(card, card.outstanding, outstanding, at),
+    ...(isBillPayment(card, outstanding, at) ? { balanceUpdatedOn: card.balanceUpdatedOn } : {}),
   };
 }
 

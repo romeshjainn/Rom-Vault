@@ -50,7 +50,7 @@ vi.mock("@/app/(app)/settings/recovery-actions", () => ({
   saveRemoteRecovery: async () => ({ status: "ok" }),
   removeRemoteRecovery: async () => ({ status: "ok" }),
 }));
-vi.mock("@/lib/vault-store", () => ({ useVaultSync: () => ({ engine: null, status: null }), useVault: () => ({}) }));
+vi.mock("@/lib/vault-store", () => ({ useVaultSync: () => ({ engine: null, status: null }), useVault: () => ({ preferences: { maskByDefault: true }, bankAccounts: [], creditCards: [], actions: {} }) }));
 vi.mock("@/components/settings/use-sync-engine", () => ({ useSyncEngine: () => null }));
 vi.mock("@/components/auth/end-client-session", () => ({ endClientSession: mocks.endClientSession }));
 vi.mock("@/app/(app)/settings/actions", () => ({

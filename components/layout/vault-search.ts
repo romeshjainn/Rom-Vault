@@ -45,8 +45,6 @@ export type SearchResultGroup = {
 };
 
 export type SearchOptions = { masked?: boolean; limitPerGroup?: number };
-
-export const MIN_QUERY_LENGTH = 1;
 const SNIPPET_RADIUS = 28;
 
 export function normalizeSearch(value: string) {

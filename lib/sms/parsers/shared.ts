@@ -1,4 +1,4 @@
-import type { SmsDirection, SmsDraft, SmsParser, SmsTargetKind } from "@/lib/sms/types";
+import type { SmsDirection, SmsDraft, SmsHint, SmsParser, SmsTargetKind } from "@/lib/sms/types";
 
 export const AMOUNT = "(?:Rs\\.?|INR|\\u20B9)\\s*:?\\s*([0-9][0-9,]*(?:\\.[0-9]{1,2})?)";
 export const TAIL = "(?:\\d{0,6}[Xx*]+)?(\\d{3,18})\\b";
@@ -57,6 +57,17 @@ export function findCounterparty(text: string, ownTail: string) {
     if (!tail.endsWith(ownTail) && !ownTail.endsWith(tail)) return tail;
   }
   return undefined;
+}
+
+const ATM = /\b(?:cash\s+)?withdrawn\b|\bwithdrawal\b|\bATM\s*(?:wdl|cash)\b/i;
+const SALARY = /\bsalary\b/i;
+const BANK_TRANSFER = /\b(?:NEFT|IMPS|RTGS|NACH|ACH)\b/i;
+
+export function findHint(text: string, direction: SmsDirection | undefined): SmsHint | undefined {
+  if (direction === "debit" && ATM.test(text)) return "atm";
+  if (direction !== "credit") return undefined;
+  if (SALARY.test(text)) return "salary";
+  return BANK_TRANSFER.test(text) ? "bank-transfer" : undefined;
 }
 
 function midnightOf(value: string) {

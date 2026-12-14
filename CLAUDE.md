@@ -74,6 +74,12 @@ Calm, minimal and trustworthy.
 - Touch targets ≥ 44px, no horizontal page scroll.
 - Dialogs become bottom drawers on mobile.
 
+## RomOS work
+- Requirements: `docs/ROMOS_SCREEN_REQUIREMENTS.md` (source of truth). Plan, requirement IDs, contracts, file ownership and waves: `docs/romos/IMPLEMENTATION_PLAN.md`.
+- Specialist agents live in `.claude/agents/`. Each edits only the files it owns (plan §6); shared contracts (`lib/types.ts`, vault store, sync/backup lists, migrations) belong to `foundation-architect`.
+- All money movement goes through `lib/finance` (`postTransaction`/`commit`); all totals come from `getFinancialSummary`.
+- Waves follow the requirement phases; each wave ends with typecheck, lint, tests and a 375/768/1280 light/dark check before the next starts.
+
 ## Skills
 Before changing UI, load the skills that apply, then check the result at 375/768/1280 in light and dark.
 

@@ -12,6 +12,7 @@ export type VaultCollection =
   | "holdings"
   | "reminders"
   | "transactions"
+  | "debts"
   | "shares"
   | "profile"
   | "preferences";
@@ -435,6 +436,10 @@ export type Database = {
       list_my_sessions: {
         Args: Record<PropertyKey, never>;
         Returns: MySession[];
+      };
+      vault_migration_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: { version: string; name: string | null }[];
       };
       revoke_my_session: {
         Args: { p_session_id: string };

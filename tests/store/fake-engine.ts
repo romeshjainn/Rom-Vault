@@ -87,6 +87,15 @@ export function createFakeEngine(initial: RemoteRow[] = []): FakeEngine {
       engine.enqueued.push(change);
       publish({ pending: status.pending + 1 });
     },
+    async enqueueAll(changes) {
+      const before = engine.enqueued.length;
+      try {
+        for (const change of changes) await engine.enqueue(change);
+      } catch (error) {
+        engine.enqueued.length = before;
+        throw error;
+      }
+    },
     async syncNow() {
       engine.syncCalls++;
       if (engine.failNextSync) {

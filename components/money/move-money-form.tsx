@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { flushSync } from "react-dom";
 import { canMove, getMoveSources, getMoveTargets, type MoneyEntry } from "@/lib/money";
-import { formatInr } from "@/lib/format";
+import type { SameAnswer, SmsLeg } from "@/lib/finance/history";
+import { formatInr, todayIso } from "@/lib/format";
 import { parseMoney, validateMoney } from "@/lib/validation";
 import { useVault } from "@/lib/vault-store";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,17 +13,27 @@ import { FormField, triggerClass, type FieldControlProps } from "@/components/co
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
 import { Amount } from "@/components/money/amount";
+import { useSamePayment } from "@/components/money/same-payment-field";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 
 type MoveMoneyFormProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMove: (from: MoneyEntry, to: MoneyEntry, amount: number) => void;
+  onMove: (from: MoneyEntry, to: MoneyEntry, amount: number, answer: SameAnswer) => void;
 };
 
 type Errors = { from?: string | null; to?: string | null; amount?: string | null };
 
 const FORM_ID = "move-money-form";
+
+const numberOf = (entry?: MoneyEntry) => (entry?.source.type === "bank" ? entry.source.account.accountNumber : undefined);
+
+function bankLegs(from: MoneyEntry | undefined, to: MoneyEntry | undefined, amount: number | undefined): SmsLeg[] {
+  if (!from || !to || !amount) return [];
+  const leg = (entry: MoneyEntry, other: MoneyEntry, direction: SmsLeg["direction"]): SmsLeg[] =>
+    entry.source.type === "bank" ? [{ accountId: entry.id, direction, amount, on: todayIso(), kind: "transfer", otherNumber: numberOf(other) }] : [];
+  return [...leg(from, to, "debit"), ...leg(to, from, "credit")];
+}
 
 function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
   const state = useVault();
@@ -38,6 +49,13 @@ function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
   const [errors, setErrors] = useState<Errors>({});
   useUnsavedChanges({ fromId, toId, amount });
   const targets = allTargets.filter((entry) => entry.id !== fromId);
+  const samePayment = useSamePayment(
+    bankLegs(
+      sources.find((entry) => entry.id === fromId),
+      targets.find((entry) => entry.id === toId),
+      parseMoney(amount)
+    )
+  );
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,7 +74,8 @@ function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
       focusField(found.from ? "move-from" : found.to ? "move-to" : "move-amount");
       return;
     }
-    onMove(from, to, value);
+    const answer = samePayment.check();
+    if (answer) onMove(from, to, value, answer);
   }
 
   function picker(control: FieldControlProps, value: string, onChange: (id: string) => void, options: MoneyEntry[]) {
@@ -108,6 +127,7 @@ function MoveFields({ onMove }: Pick<MoveMoneyFormProps, "onMove">) {
           />
         )}
       </FormField>
+      {samePayment.fields}
     </form>
   );
 }

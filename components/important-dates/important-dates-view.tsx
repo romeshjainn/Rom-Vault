@@ -19,6 +19,7 @@ import {
 } from "@/lib/important-dates";
 import { getExpiringItems } from "@/lib/selectors";
 import { getOpenBills } from "@/lib/card-bills";
+import { getDebts } from "@/lib/finance/selectors";
 import { haptic } from "@/lib/haptics";
 import { localDateIso, nowIso, plural } from "@/lib/format";
 import { refreshReminderPermission, requestReminderPermission } from "@/lib/reminders/native";
@@ -34,6 +35,10 @@ import { NotesTabs } from "@/components/notes/notes-tabs";
 import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+import { MoneyOwedSection, pendingDebts } from "@/components/money/money-owed-section";
+import { useReceiveSalary } from "@/components/important-dates/salary-received-sheet";
+import { SalarySection } from "@/components/important-dates/salary-section";
+import { useSalaryEditor } from "@/components/important-dates/use-salary-editor";
 import { NotificationNotice } from "@/components/important-dates/notification-notice";
 import { ReminderDetail } from "@/components/important-dates/reminder-detail";
 import { REMINDER_FORM_ID, ReminderForm } from "@/components/important-dates/reminder-form";
@@ -52,6 +57,8 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const state = useVault();
   const { reminders, actions } = state;
   const toggleReminder = useToggleReminder();
+  const salaryEditor = useSalaryEditor();
+  const receiving = useReceiveSalary();
   const billing = useBillActions();
   const [showAmounts] = useShowAmounts();
   const router = useRouter();
@@ -95,8 +102,10 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const allCardBills = getOpenBills(state.creditCards, localDateIso(now));
   const cardBills = cardBillsInFilter(allCardBills, filter, query);
   const trimmed = query.trim();
-  const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0;
-  const noResults = !isEmpty && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
+  const debts = getDebts(state);
+  const hasDebts = pendingDebts(debts, "i-owe").length + pendingDebts(debts, "owed-to-me").length > 0;
+  const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0 && !hasDebts;
+  const noResults = !isEmpty && !(hasDebts && filter === "all" && !trimmed) && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
   const allDone = !isEmpty && !trimmed && filter === "all" && totals.completed.length === reminders.length;
   const summary = [
     totals.overdue.length > 0 && `${totals.overdue.length} overdue`,
@@ -109,6 +118,11 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
     .join(" · ");
 
   function openForm(editingId?: string) {
+    if (editingId && reminders.find((reminder) => reminder.id === editingId)?.salary) {
+      setSelected((current) => ({ ...current, open: false }));
+      salaryEditor.open(editingId);
+      return;
+    }
     setSelected((current) => ({ ...current, open: false }));
     setForm((current) => ({ open: true, key: current.key + 1, editingId }));
   }
@@ -134,6 +148,11 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   }
 
   function toggle(reminder: Reminder) {
+    if (reminder.salary) {
+      setSelected((current) => ({ ...current, open: false }));
+      receiving.receive();
+      return;
+    }
     if (toggleReminder(reminder)) setSelected((current) => ({ ...current, open: false }));
   }
 
@@ -212,6 +231,9 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
             <Plus aria-hidden />
             Add bill or date
           </Button>
+          <Button variant="outline" className="h-11 px-4 md:h-9" onClick={() => salaryEditor.open()}>
+            Set up salary
+          </Button>
         </EmptyState>
       ) : noResults ? (
         <EmptyState icon={SearchX} title={trimmed ? `Nothing matches “${trimmed}”` : `Nothing under “${reminderFilters[filter]}”`}
@@ -223,6 +245,16 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </EmptyState>
       ) : (
         <>
+          {filter === "all" && !trimmed && (
+            <SalarySection
+              salary={receiving.salary}
+              configured={reminders.some((reminder) => reminder.salary)}
+              show={showAmounts}
+              onSetup={() => salaryEditor.open()}
+              onEdit={() => salaryEditor.open(receiving.salary?.reminder.id ?? reminders.find((reminder) => reminder.salary)?.id)}
+              onReceive={receiving.receive}
+            />
+          )}
           {allDone && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
           {cardBills.length > 0 && <BillAlerts bills={cardBills} show={showAmounts} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />}
           {reminderStatusIds.map((status) => (
@@ -243,7 +275,11 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </>
       )}
 
+      {filter === "all" && !trimmed && hasDebts && <MoneyOwedSection show={showAmounts} />}
+
       {billing.overlay}
+      {salaryEditor.overlay}
+      {receiving.overlay}
       <ReminderDetail
         reminder={detail}
         now={now}
@@ -255,7 +291,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         onDelete={requestDelete}
       />
       <FormOverlay
-        key={form.key}
+        key={`form-${form.key}`}
         open={form.open}
         onOpenChange={(open) => setForm((current) => ({ ...current, open }))}
         title={form.editingId ? (editing?.bill ? "Edit bill" : "Edit date") : "Add bill or date"}

@@ -101,8 +101,9 @@ describe("VaultStoreProvider", () => {
     const engine = createFakeEngine();
     engine.failNextSync = true;
     await renderWith(engine, key);
-    await act(async () => {
-      await vi.waitFor(() => expect(container.textContent).toContain("You're offline"));
+    await vi.waitFor(async () => {
+      await act(async () => undefined);
+      expect(container.textContent).toContain("You're offline");
     });
     const button = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Try again"))!;
     await act(async () => {
@@ -116,8 +117,9 @@ describe("VaultStoreProvider", () => {
     const key = await generateVaultKey();
     const engine = createFakeEngine([await encryptedRow(key, "notes", { id: "nt-1", title: "Locker code" })]);
     const { lock } = await renderWith(engine, key);
-    await act(async () => {
-      await vi.waitFor(() => expect(container.textContent).toContain("Locker code"));
+    await vi.waitFor(async () => {
+      await act(async () => undefined);
+      expect(container.textContent).toContain("Locker code");
     });
     await act(async () => {
       lock();

@@ -57,7 +57,7 @@ vi.mock("@/app/(app)/settings/recovery-actions", () => ({
 }));
 vi.mock("@/lib/vault-store", () => ({
   useVaultSync: () => ({ engine: mocks.engine, status: mocks.engine.status }),
-  useVault: () => ({}),
+  useVault: () => ({ preferences: { maskByDefault: true }, bankAccounts: [], creditCards: [], actions: {} }),
 }));
 vi.mock("@/app/(app)/settings/actions", () => ({
   changeAccountPassword: async () => ({ status: "idle" }),
@@ -171,6 +171,12 @@ describe("SecuritySettings", () => {
     const toggle = document.querySelector<HTMLButtonElement>('[aria-label="Lock when hidden"]')!;
     act(() => toggle.click());
     expect(mocks.session.setLockOnHide).toHaveBeenCalledWith(true);
+  });
+
+  it("includes the privacy switch", async () => {
+    await act(async () => root.render(<SecuritySettings />));
+    await flush();
+    expect(document.querySelector('[aria-label="Privacy mode"]')).toBeTruthy();
   });
 
   it("lists devices from the devices table and marks this one", async () => {

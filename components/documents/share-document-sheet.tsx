@@ -83,6 +83,7 @@ type ShareDocumentSheetProps = {
   onOpenChange: (open: boolean) => void;
   onCreated?: (share: Share) => void;
   onRevoke: (share: Share) => void;
+  initialFileIds?: string[];
 };
 
 const FIELD_IDS: Record<ShareFormField, string> = {
@@ -241,7 +242,7 @@ function ShareResult({ generated, onAnother }: { generated: Generated; onAnother
 
 const FORM_ID = "share-document-form";
 
-export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, onRevoke }: ShareDocumentSheetProps) {
+export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, onRevoke, initialFileIds }: ShareDocumentSheetProps) {
   const { actions } = useVault();
   const session = useVaultSession();
   const { views, now, refresh } = useShareViews();
@@ -252,7 +253,7 @@ export function ShareDocumentSheet({ documents, open, onOpenChange, onCreated, o
   const [password, setPassword] = useState("");
   const [maxViews, setMaxViews] = useState("");
   const [protectionOpen, setProtectionOpen] = useState(false);
-  const [fileIds, setFileIds] = useState<string[]>(() => defaultFileIds(documents));
+  const [fileIds, setFileIds] = useState<string[]>(() => initialFileIds ?? defaultFileIds(documents));
   const [submitted, setSubmitted] = useState(false);
   const [progress, setProgress] = useState<Progress>({ phase: "idle" });
   const [error, setError] = useState<string | null>(null);

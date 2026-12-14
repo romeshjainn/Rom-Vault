@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useVault } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
+import { formatDateTime } from "@/lib/format";
 import { totalItems } from "@/lib/selectors";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +15,7 @@ import { BackupExportDialog } from "@/components/settings/backup-export-dialog";
 import { BackupRestoreDialog } from "@/components/settings/backup-restore-dialog";
 import { STORAGE_QUOTA_BYTES, fetchStorageUsage } from "@/components/settings/backup-service";
 import { EraseDataButton } from "@/components/settings/erase-data-button";
-import { SampleDataButton } from "@/components/settings/sample-data-button";
+import { OfflineSettings } from "@/components/settings/offline-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { formatBytes, usageSegments } from "@/components/settings/settings-format";
@@ -100,6 +101,7 @@ export function DataSettings() {
   const engine = useSyncEngine();
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const close = (open: boolean) => !open && setOverlay(null);
+  const lastBackupAt = vault.preferences.lastBackupAt;
   const items = totalItems(vault);
   const erasable = items - vault.contacts.length;
   const files = vault.documents.reduce((sum, doc) => sum + doc.files.length, 0);
@@ -107,11 +109,12 @@ export function DataSettings() {
 
   return (
     <>
-      <SettingsGroup title="Storage" description="Encrypted files stored with your account.">
-        <StorageUsage items={items} />
-      </SettingsGroup>
-
       <SettingsGroup title="Backup & restore" description="Backups are encrypted on this device. Vault never sees what's inside.">
+        <SettingRow label="Backup status" description="When you last exported a backup, on any device.">
+          <span className="text-right text-sm text-muted-foreground tabular-nums">
+            {lastBackupAt ? formatDateTime(lastBackupAt) : "No backup yet"}
+          </span>
+        </SettingRow>
         <SettingRow label="Export backup" description="Download an encrypted .vaultbackup file with every item and file.">
           <Button variant="outline" className="h-11 gap-1.5 md:h-8" disabled={!unlocked} onClick={() => setOverlay("export")}>
             <Download aria-hidden />
@@ -130,29 +133,29 @@ export function DataSettings() {
         Only the backup files you download are guaranteed. Vault doesn&apos;t keep copies of them, so store one somewhere safe.
       </p>
 
-      <SettingsGroup title="Sample data">
-        <SettingRow
-          label="Add sample data"
-          description="Add made-up documents, logins, cards and more to edit later. Items already in your vault are never changed."
-        >
-          <SampleDataButton />
-        </SettingRow>
-      </SettingsGroup>
-
-      <SettingsGroup title="Danger zone" tone="destructive">
-        <SettingRow
-          label="Erase vault data"
-          description="Delete your vault items on all devices. Your profile, emails and numbers, account and master password stay."
-        >
-          <EraseDataButton items={erasable} files={files} onErase={vault.actions.eraseAll} />
-        </SettingRow>
-        <SettingRow label="Delete account" description="Delete your account and everything in it. You can't sign in again afterwards.">
-          <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
-            <Trash2 aria-hidden />
-            Delete account
-          </Button>
-        </SettingRow>
-      </SettingsGroup>
+      <OfflineSettings
+        accountStorage={
+          <SettingsGroup title="Account storage" description="Encrypted files stored with your account.">
+            <StorageUsage items={items} />
+          </SettingsGroup>
+        }
+        dangerRows={
+          <>
+            <SettingRow
+              label="Erase vault data"
+              description="Delete your vault items on all devices. Your profile, emails and numbers, account and master password stay."
+            >
+              <EraseDataButton items={erasable} files={files} onErase={vault.actions.eraseAll} />
+            </SettingRow>
+            <SettingRow label="Delete account" description="Delete your account and everything in it. You can't sign in again afterwards.">
+              <Button variant="destructive" className="h-11 gap-1.5 md:h-8" disabled={!session.userId} onClick={() => setOverlay("delete")}>
+                <Trash2 aria-hidden />
+                Delete account
+              </Button>
+            </SettingRow>
+          </>
+        }
+      />
 
       {session.userId && (
         <>

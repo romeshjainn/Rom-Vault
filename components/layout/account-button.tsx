@@ -7,7 +7,6 @@ import { useTheme } from "next-themes";
 import { initialsOf } from "@/lib/format";
 import { useVault, useVaultSync } from "@/lib/vault-store";
 import { useVaultSession } from "@/lib/vault/session-provider";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ProfileAvatar } from "@/components/account/profile-avatar";
 import { useSignOut } from "@/components/auth/use-sign-out";
 import { SessionWatchdog } from "@/components/auth/session-watchdog";
 
@@ -41,9 +41,12 @@ export function AccountButton() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-10 gap-2.5 rounded-full p-1 md:h-auto lg:rounded-lg lg:pr-3" aria-label={`Account menu for ${title}`}>
-            <Avatar className="size-8 ring-1 ring-border ring-offset-1 ring-offset-background">
-              <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">{initials}</AvatarFallback>
-            </Avatar>
+            <ProfileAvatar
+              avatar={profile.avatar}
+              fallback={initials}
+              className="size-8 ring-1 ring-border ring-offset-1 ring-offset-background"
+              fallbackClassName="bg-primary/10 text-xs font-medium text-primary"
+            />
             <span className="hidden min-w-0 flex-col items-start text-left leading-tight lg:flex">
               <span className="max-w-40 truncate text-sm font-medium">{title}</span>
               <span className="max-w-40 truncate text-xs font-normal text-muted-foreground">Personal vault</span>

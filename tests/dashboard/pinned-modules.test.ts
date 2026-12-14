@@ -16,12 +16,12 @@ describe("resolvePinnedModules", () => {
   });
 
   it("caps pins at three and leaves the rest in the default order", () => {
-    const { pinned, rest } = resolvePinnedModules(["/notes", "/vehicle", "/shared", "/documents"]);
+    const { pinned, rest } = resolvePinnedModules(["/notes", "/vehicle", "/money", "/documents"]);
     expect(MAX_PINNED_MODULES).toBe(3);
-    expect(hrefs(pinned)).toEqual(["/notes", "/vehicle", "/shared"]);
+    expect(hrefs(pinned)).toEqual(["/notes", "/vehicle", "/money"]);
     expect(hrefs(rest)).toContain("/documents");
     expect(rest).toHaveLength(orderedModules.length - 3);
-    expect(hrefs(rest)).toEqual(hrefs(orderedModules).filter((href) => !["/notes", "/vehicle", "/shared"].includes(href)));
+    expect(hrefs(rest)).toEqual(hrefs(orderedModules).filter((href) => !["/notes", "/vehicle", "/money"].includes(href)));
   });
 
   it("ignores a malformed preference value", () => {

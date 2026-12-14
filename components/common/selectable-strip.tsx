@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { Button } from "@/components/ui/button";
 
-type SelectableStripProps<T> = {
+export type SelectableStripProps<T> = {
   items: T[];
   selectedId: string;
   onSelect: (id: string) => void;

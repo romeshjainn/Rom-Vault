@@ -48,6 +48,7 @@ export function createAutoLock(options: AutoLockOptions): AutoLock {
   }
 
   function onActivity() {
+    check();
     if (done) return;
     lastActivity = now();
   }
@@ -73,6 +74,7 @@ export function createAutoLock(options: AutoLockOptions): AutoLock {
   for (const type of ACTIVITY_EVENTS) target.addEventListener(type, onActivity, listenerOptions);
   target.addEventListener("focus", check, listenerOptions);
   doc.addEventListener("visibilitychange", onVisibility);
+  doc.addEventListener("resume", check);
   scheduleIdle();
   if (lockOnHide && hiddenAt !== null) hideTimer = setTimeout(check, hideGraceMs);
 
@@ -84,6 +86,7 @@ export function createAutoLock(options: AutoLockOptions): AutoLock {
     for (const type of ACTIVITY_EVENTS) target.removeEventListener(type, onActivity, listenerOptions);
     target.removeEventListener("focus", check, listenerOptions);
     doc.removeEventListener("visibilitychange", onVisibility);
+    doc.removeEventListener("resume", check);
   }
 
   return { touch: onActivity, dispose };

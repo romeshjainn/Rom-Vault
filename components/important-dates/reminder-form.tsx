@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Cake, CalendarDays, ChevronDown, ReceiptText, SlidersHorizontal } from "lucide-react";
+import { Cake, CalendarDays, ChevronDown, ReceiptText, SlidersHorizontal, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import type { Reminder, ReminderRepeat } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
   const removeRef = useRef(remove);
   const filesRef = useRef(draft.files);
   const now = useNow();
-  const missed = draft.notify && missesNotification(draft, now);
+  const missed = draft.notify && missesNotification({ ...draft, date: draft.isRecharge ? draft.remindOn || draft.validUntil || "" : draft.date }, now) && Boolean(draft.isRecharge ? draft.remindOn || draft.validUntil : draft.date);
   const unsaved = draft.files.some((file) => !originalIds.has(file.id));
 
   useUnsavedChanges(
@@ -109,6 +109,7 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
     update({
       isBirthday,
       isBill,
+      ...(!isBill ? { isRecharge: false } : {}),
       ...(switched && (!isBirthday || isYearlessDate(draft.date)) ? { date: "" } : {}),
       ...(isBirthday ? { repeat: "none" } : {}),
       ...(!reminder && isBill ? { alertDays: [3, 1, 0], repeat: "monthly" } : {}),
@@ -239,7 +240,38 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
         </FormField>
       )}
 
-      <div className="space-y-2">
+      {draft.isBill && (
+        <div className="space-y-3">
+          <div className="flex min-h-11 items-center justify-between gap-4 rounded-lg border px-3 py-2.5">
+            <div>
+              <Label htmlFor="reminder-recharge" className="flex items-center gap-2 text-sm font-medium">
+                <Smartphone className="size-4 text-muted-foreground" aria-hidden />
+                Recharge
+              </Label>
+              <p className="text-xs text-muted-foreground">Track when a plan expires</p>
+            </div>
+            <Switch id="reminder-recharge" checked={Boolean(draft.isRecharge)} onCheckedChange={(isRecharge) => update({ isRecharge, ...(isRecharge && !reminder ? { repeat: "none", alertDays: [1, 0] } : {}) })} />
+          </div>
+          {draft.isRecharge && (
+            <div className="space-y-4 rounded-lg border p-3">
+              <FormField id="reminder-provider" label="Provider" optional>
+                {(control) => <Input {...control} value={draft.provider ?? ""} onChange={(event) => update({ provider: event.target.value })} placeholder="e.g. Jio, Airtel" maxLength={40} autoComplete="off" className={inputClass} />}
+              </FormField>
+              <FormField id="reminder-number" label="Number" optional>
+                {(control) => <Input {...control} value={draft.number ?? ""} onChange={(event) => update({ number: event.target.value })} inputMode="tel" placeholder="Mobile, DTH or account number" maxLength={24} autoComplete="off" className={inputClass} />}
+              </FormField>
+              <FormField id="reminder-valid-until" label="Valid until" required error={errors.validUntil}>
+                {(control) => <DatePicker {...control} value={draft.validUntil ?? ""} onValueChange={(validUntil) => update({ validUntil })} />}
+              </FormField>
+              <FormField id="reminder-remind-on" label="Remind me on" optional hint="Leave empty to remind on the valid until date" error={errors.remindOn}>
+                {(control) => <DatePicker {...control} value={draft.remindOn ?? ""} onValueChange={(remindOn) => update({ remindOn })} />}
+              </FormField>
+            </div>
+          )}
+        </div>
+      )}
+
+      {!draft.isRecharge && <div className="space-y-2">
         <div className="grid gap-3">
           <FormField
             id="reminder-date"
@@ -279,9 +311,9 @@ export function ReminderForm({ reminder, startAsBill = false, onSubmit }: Remind
             })}
           </div>
         )}
-      </div>
+      </div>}
 
-      {!draft.isBirthday && (
+      {!draft.isBirthday && !draft.isRecharge && (
         <fieldset className="space-y-1.5">
           <legend className="text-xs font-medium text-muted-foreground">Repeats</legend>
           <ToggleGroup

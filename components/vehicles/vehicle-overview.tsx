@@ -40,9 +40,9 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
 
   return (
     <div className={cn("space-y-6", className)} {...props}>
-      <NeedsAttention renewals={renewals} onEdit={onEdit} />
-
       <VehicleDocuments vehicle={vehicle} />
+
+      <NeedsAttention renewals={renewals} onEdit={onEdit} />
 
       <RelatedItemsSection item={{ collection: "vehicles", id: vehicle.id }} title="Linked items" />
 

@@ -1,16 +1,28 @@
 "use client";
 
 import { useId, useState } from "react";
-import { Check, ChevronDown, Clock, FileText, ImageIcon, Link2, Maximize2, Pencil, Share2, Star, TriangleAlert } from "lucide-react";
+import { Check, ChevronDown, Clock, FileText, ImageIcon, Link2, Maximize2, Pencil, Pin, Share2, Star, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentTypeId, VaultDocument } from "@/lib/types";
-import { documentExpiryStatus, documentTypeLabel, getDocumentType } from "@/lib/document-types";
+import { documentExpiryStatus, documentTypeLabel, getDocumentType, missingPartChip, missingParts } from "@/lib/document-types";
 import { expiryTextClass, formatDate, formatFileSize } from "@/lib/format";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { MaskedValue } from "@/components/common/masked-value";
 import { DocumentActionsMenu, type DocumentAction } from "@/components/documents/document-actions-menu";
-import { typeEdge } from "@/components/documents/document-card";
+
+const typeEdge: Record<DocumentTypeId, string> = {
+  aadhaar: "bg-doc-aadhaar",
+  pan: "bg-doc-pan",
+  passport: "bg-doc-passport",
+  "driving-license": "bg-doc-license",
+  "voter-id": "bg-doc-voter",
+  certificate: "bg-doc-certificate",
+  marksheet: "bg-doc-marksheet",
+  medical: "bg-cat-medical",
+  insurance: "bg-cat-insurance",
+  custom: "bg-cat-document",
+};
 
 type Fact = { label: string; value: string; tone?: string; mono?: boolean; wide?: boolean };
 
@@ -31,6 +43,7 @@ export function DocumentRow({ document, selection, onOpen, onOpenDocument, onAct
   const status = documentExpiryStatus(document);
   const flagged = status && status.tone !== "valid" ? status : null;
   const StatusIcon = flagged?.tone === "expired" ? TriangleAlert : Clock;
+  const missing = missingParts(document);
   const selected = selection === "selected";
   const open = expanded && !selection;
   const linked = (document.links ?? []).flatMap((link) => {
@@ -82,7 +95,20 @@ export function DocumentRow({ document, selection, onOpen, onOpenDocument, onAct
               {document.title}
             </span>
             <span className={cn("block truncate text-xs font-medium", config.tint)}>{documentTypeLabel(document)}</span>
+            {missing.length > 0 && (
+              <span className="mt-1 flex flex-wrap gap-1" aria-label="Missing information">
+                {missing.slice(0, 4).map((part) => (
+                  <span key={part} className="rounded-md border border-dashed px-1.5 py-0.5 text-[11px] leading-none font-medium text-muted-foreground">
+                    {missingPartChip(document.type, part)}
+                  </span>
+                ))}
+                {missing.length > 4 && (
+                  <span className="rounded-md border border-dashed px-1.5 py-0.5 text-[11px] leading-none font-medium text-muted-foreground">+{missing.length - 4} more</span>
+                )}
+              </span>
+            )}
           </span>
+          {document.pinnedAt && <Pin className="size-3.5 shrink-0 fill-primary text-primary" role="img" aria-label="Pinned" />}
           {document.favorite && <Star className="size-3.5 shrink-0 fill-primary text-primary" role="img" aria-label="Favorite" />}
           {flagged && (
             <span className={cn("ml-auto flex shrink-0 items-center gap-1 text-xs font-medium", expiryTextClass[flagged.tone])}>

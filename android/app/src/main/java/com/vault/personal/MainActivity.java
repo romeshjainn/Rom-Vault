@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShareInboxPlugin.class);
         registerPlugin(AppInfoPlugin.class);
         registerPlugin(BiometricVaultPlugin.class);
+        registerPlugin(WidgetBridgePlugin.class);
+        registerPlugin(AppUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         EdgeToEdge.enable(this);

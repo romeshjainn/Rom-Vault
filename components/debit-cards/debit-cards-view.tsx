@@ -16,11 +16,11 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { toastWithUndo } from "@/components/common/undo-toast";
-import { SelectableStrip } from "@/components/common/selectable-strip";
 import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { PaymentCard } from "@/components/cards/payment-card";
 import { CardBack } from "@/components/cards/card-back";
 import { useCardReveal } from "@/components/cards/use-card-reveal";
+import { FlipCard } from "@/components/finance/flip-card";
 import { DebitCardDetails } from "@/components/debit-cards/debit-card-details";
 import { DEBIT_CARD_FORM_ID, DebitCardForm } from "@/components/debit-cards/debit-card-form";
 import { RevealedForm } from "@/components/cards/revealed-form";
@@ -158,24 +158,17 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
         </Button>
       </div>
 
-      <SelectableStrip
+      <FlipCard
         items={cards}
         selectedId={selected.id}
-        onSelect={(id) => {
-          setSelectedId(id);
-          reveal.hide();
-        }}
-        onActivate={reveal.toggle}
+        onSelect={setSelectedId}
+        reveal={reveal}
         getId={(card) => card.id}
         getLabel={(card) => `${nameOf(card, accounts)}, ${faceOf(card, accounts).bankName} card ending ${lastFour(card.number)}`}
         label="Your debit cards"
         noun="Card"
-        renderItem={(card) => <PaymentCard card={faceOf(card, accounts)} />}
-        renderBack={(card) =>
-          card.id === selected.id && card.id === reveal.revealed?.id ? (
-            <CardBack face={faceOf(card, accounts)} details={reveal.revealed} onFlipBack={() => reveal.flipBack(card.id)} />
-          ) : null
-        }
+        renderFront={(card) => <PaymentCard card={faceOf(card, accounts)} />}
+        renderBack={(card, revealed, flipBack) => <CardBack face={faceOf(card, accounts)} details={revealed} onFlipBack={flipBack} />}
         renderCaption={(card, isSelected) => {
           const account = byId(accounts, card.accountId);
           const expiry = getCardExpiry(card.expiry);

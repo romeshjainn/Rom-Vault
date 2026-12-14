@@ -1,13 +1,17 @@
 import { todayIso } from "@/lib/format";
 import { isBlank, numericInput, type FieldMeta, type ValidateOptions, type ValidationError } from "@/lib/validation/types";
 
-export type CardNetworkId = "visa" | "mastercard" | "rupay" | "amex";
+export type CardNetworkId = "visa" | "mastercard" | "rupay" | "amex" | "diners" | "discover" | "jcb" | "unionpay";
 
 export const cardNetworkLabels: Record<CardNetworkId, string> = {
   visa: "Visa",
   mastercard: "Mastercard",
   rupay: "RuPay",
   amex: "American Express",
+  diners: "Diners Club",
+  discover: "Discover",
+  jcb: "JCB",
+  unionpay: "UnionPay",
 };
 
 const NETWORK_LENGTHS: Record<CardNetworkId, number[]> = {
@@ -15,6 +19,10 @@ const NETWORK_LENGTHS: Record<CardNetworkId, number[]> = {
   mastercard: [16],
   rupay: [16],
   amex: [15],
+  diners: [14, 15, 16, 17, 18, 19],
+  discover: [16, 17, 18, 19],
+  jcb: [16, 17, 18, 19],
+  unionpay: [16, 17, 18, 19],
 };
 
 export const CARD_NUMBER_MAX_DIGITS = 19;
@@ -23,18 +31,33 @@ export function cardDigits(value: string) {
   return value.replace(/\D/g, "");
 }
 
-export function detectCardNetwork(value: string): CardNetworkId | null {
+const NETWORK_RULES: [CardNetworkId, (digits: string) => boolean][] = [
+  ["amex", (digits) => /^3[47]/.test(digits)],
+  ["visa", (digits) => /^4/.test(digits)],
+  ["mastercard", (digits) => /^5[1-5]/.test(digits)],
+  [
+    "mastercard",
+    (digits) => {
+      if (!/^2/.test(digits)) return false;
+      if (digits.length < 4) return /^2[2-7]/.test(digits);
+      const prefix = Number(digits.slice(0, 4));
+      return prefix >= 2221 && prefix <= 2720;
+    },
+  ],
+  ["rupay", (digits) => /^(60|65|81|82|508)/.test(digits)],
+  ["discover", (digits) => /^64[4-9]/.test(digits)],
+  ["unionpay", (digits) => /^62/.test(digits)],
+  ["diners", (digits) => /^(30[0-5]|3095|3[689])/.test(digits)],
+  ["jcb", (digits) => /^35(2[89]|[3-8]\d)/.test(digits)],
+];
+
+export function matchingCardNetworks(value: string): CardNetworkId[] {
   const digits = cardDigits(value);
-  if (/^3[47]/.test(digits)) return "amex";
-  if (/^4/.test(digits)) return "visa";
-  if (/^5[1-5]/.test(digits)) return "mastercard";
-  if (/^2/.test(digits)) {
-    if (digits.length < 4) return /^2[2-7]/.test(digits) ? "mastercard" : null;
-    const prefix = Number(digits.slice(0, 4));
-    return prefix >= 2221 && prefix <= 2720 ? "mastercard" : null;
-  }
-  if (/^(60|65|81|82|508)/.test(digits)) return "rupay";
-  return null;
+  return NETWORK_RULES.filter(([, matches]) => matches(digits)).map(([network]) => network);
+}
+
+export function detectCardNetwork(value: string): CardNetworkId | null {
+  return matchingCardNetworks(value)[0] ?? null;
 }
 
 export function luhnValid(value: string) {

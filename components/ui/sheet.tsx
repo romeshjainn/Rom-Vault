@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { useOverlayContent } from "@/lib/use-overlay-content"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
@@ -55,6 +56,8 @@ function SheetContent({
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const handlers = useOverlayContent(props)
+
   return (
     <SheetPortal>
       <SheetOverlay />
@@ -66,6 +69,7 @@ function SheetContent({
           className
         )}
         {...props}
+        {...handlers}
       >
         {children}
         {showCloseButton && (

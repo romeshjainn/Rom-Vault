@@ -4,12 +4,18 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
+import { undoIdOf } from "@/lib/finance/history";
 import { clearSmsState } from "@/lib/sms/state-store";
+import { createPendingQueue, type PendingStorage } from "@/lib/transactions/pending-store";
+import type { Transaction } from "@/lib/types";
+import type { VaultProviderDeps } from "@/lib/vault-store";
 import { account } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 
 const key = await generateVaultKey();
 const native = vi.hoisted(() => ({ android: true, permission: "granted", requested: "granted", read: vi.fn(), settings: vi.fn() }));
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => ({ userId: USER_ID, getVaultKey: () => key, onLock: () => () => undefined }) }));
 vi.mock("@/lib/sms/native", () => ({
@@ -30,10 +36,12 @@ const { SmsSyncStatus } = await import("@/components/money/sms-sync-status");
 
 let container: HTMLDivElement;
 let root: Root;
-const probe: { balance?: number } = {};
+const probe: { balance?: number; smsRows?: number; vault?: ReturnType<typeof useVault> } = {};
 
-function Probe({ onBalance }: { onBalance: (balance?: number) => void }) {
-  onBalance(useVault().bankAccounts[0]?.balance);
+function Probe({ onBalance }: { onBalance: (balance?: number, smsRows?: number, vault?: ReturnType<typeof useVault>) => void }) {
+  const vault = useVault();
+  const { bankAccounts, transactions } = vault;
+  onBalance(bankAccounts[0]?.balance, transactions?.filter(({ source }) => source === "sms").length, vault);
   return null;
 }
 
@@ -46,6 +54,7 @@ beforeEach(() => {
     next: until,
   }));
   probe.balance = undefined;
+  toast.mockClear();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -57,14 +66,26 @@ afterEach(async () => {
   document.body.innerHTML = "";
 });
 
-async function render() {
-  const engine = createFakeEngine([await encryptedRow(key, "bankAccounts", account("a1", { balance: 1000, balanceUpdatedOn: "2026-01-01T00:00:00.000Z" }) as unknown as Record<string, unknown>)]);
-  const deps = { userId: USER_ID, getVaultKey: () => key, createEngine: () => engine, createServices: () => createFakeServices() };
+function queuedStorage(): PendingStorage {
+  let saved: unknown;
+  return {
+    read: async () => saved,
+    write: async (_userId, envelope) => void (saved = envelope),
+    clear: async () => void (saved = undefined),
+  };
+}
+
+async function render(extra: Partial<VaultProviderDeps> = {}, transactions: Transaction[] = []) {
+  const engine = createFakeEngine([
+    await encryptedRow(key, "bankAccounts", account("a1", { balance: 1000, balanceUpdatedOn: "2026-01-01T00:00:00.000Z" }) as unknown as Record<string, unknown>),
+    ...(await Promise.all(transactions.map((entry) => encryptedRow(key, "transactions", entry as unknown as Record<string, unknown>)))),
+  ]);
+  const deps = { userId: USER_ID, getVaultKey: () => key, createEngine: () => engine, createServices: () => createFakeServices(), ...extra };
   await act(async () => {
     root.render(
       <VaultStoreProvider deps={deps}>
         <SmsSyncProvider>
-          <Probe onBalance={(balance) => void (probe.balance = balance)} />
+          <Probe onBalance={(balance, smsRows, vault) => void Object.assign(probe, { balance, smsRows, vault })} />
           <SmsSyncStatus />
         </SmsSyncProvider>
       </VaultStoreProvider>
@@ -81,6 +102,20 @@ const until = (check: () => void) =>
 const button = (name: string) => [...container.querySelectorAll("button")].find((el) => el.textContent === name || el.getAttribute("aria-label") === name);
 
 describe("SMS sync on launch", () => {
+  it("settles a queued spend first, so its own SMS isn't counted again", async () => {
+    const storage = queuedStorage();
+    const at = new Date().toISOString();
+    await createPendingQueue({ userId: USER_ID, vaultKey: key, storage }).add({ id: "txn-1", source: "manual", target: { collection: "bankAccounts", id: "a1" }, title: "Salary", at, device: "android", mode: "spent", delta: -100, from: 1000, to: 900 });
+    native.read.mockImplementation(async ({ until: next }: { until: number }) => ({
+      messages: [{ address: "VM-HDFCBK", body: "Rs.100.00 debited from a/c XX5678.", date: Date.parse(at) - 60_000 }],
+      hasMore: false,
+      next,
+    }));
+    await render({ native: true, pendingStorage: storage });
+    await until(() => expect(container.textContent).toContain("1 message"));
+    expect(probe.balance).toBe(900);
+  });
+
   it("updates balances without a tap and shows the result", async () => {
     await render();
     await until(() => expect(container.textContent).toContain("1 message, 1 balance update"));
@@ -127,6 +162,72 @@ describe("SMS sync on launch", () => {
     await render();
     expect(container.textContent).toBe("");
     expect(native.read).not.toHaveBeenCalled();
+  });
+});
+
+describe("asking whether a bank message is a payment you recorded", () => {
+  const repaid = (): Transaction => ({
+    id: "txn-repay",
+    source: "manual",
+    target: { collection: "bankAccounts", id: "a1" },
+    title: "Salary",
+    at: new Date().toISOString(),
+    device: "web",
+    direction: "debit",
+    amount: 100,
+    delta: -100,
+    kind: "repay",
+    counterparty: "Ravi",
+    idempotencyKey: "repay:d1:1",
+  });
+  type Question = { duration: number; description: string; action: { onClick: () => void }; cancel: { onClick: () => void } };
+
+  beforeEach(() => {
+    const date = Date.now() - 1000;
+    native.read.mockImplementation(async ({ since, until: next }: { since: number; until: number }) => ({
+      messages: date >= since ? [{ address: "VM-HDFCBK", body: "Rs.100.00 debited from a/c XX5678 to VPA cafe@okaxis (UPI Ref No 633400001234).", date }] : [],
+      hasMore: false,
+      next,
+    }));
+  });
+
+  async function question() {
+    await render({}, [repaid()]);
+    await until(() => expect(toast).toHaveBeenCalledWith("Is this the same payment?", expect.anything()));
+    expect(probe).toMatchObject({ balance: 900, smsRows: 1 });
+    return toast.mock.calls[0][1] as Question;
+  }
+
+  it("stays open, and takes the message back out when it's the same", async () => {
+    const asked = await question();
+    expect(asked.duration).toBe(Number.POSITIVE_INFINITY);
+    expect(asked.description).toContain("Ravi");
+    expect(asked.description).toContain("to cafe@okaxis on ");
+    await act(async () => asked.action.onClick());
+    await until(() => expect(probe).toMatchObject({ balance: 1000, smsRows: 0 }));
+  });
+
+  it("goes away when the payment is undone, and a late answer does nothing", async () => {
+    const asked = await question();
+    toast.dismiss.mockClear();
+    const { transactions, actions } = probe.vault!;
+    const posting = transactions.find(({ id }) => id === "txn-repay")!;
+    await act(async () => actions.save("transactions", { ...posting, id: undoIdOf(posting.id), undo: true, direction: "credit" }));
+    await until(() => expect(toast.dismiss).toHaveBeenCalledWith("sms-same-payment"));
+    await act(async () => asked.action.onClick());
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))));
+    expect(probe.smsRows).toBe(1);
+  });
+
+  it("keeps both and stops asking when it's different", async () => {
+    const asked = await question();
+    toast.mockClear();
+    const reads = native.read.mock.calls.length;
+    await act(async () => asked.cancel.onClick());
+    await until(() => expect(native.read.mock.calls.length).toBeGreaterThan(reads));
+    await until(() => expect(button("Sync SMS now")?.hasAttribute("disabled") ?? false).toBe(false));
+    expect(probe).toMatchObject({ balance: 900, smsRows: 1 });
+    expect(toast).not.toHaveBeenCalled();
   });
 });
 

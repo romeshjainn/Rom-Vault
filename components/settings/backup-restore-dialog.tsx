@@ -1,5 +1,6 @@
 "use client";
 
+import { logError } from "@/lib/diagnostics/error-log";
 import { useState } from "react";
 import { FileUp } from "lucide-react";
 import { toast } from "sonner";
@@ -137,6 +138,7 @@ function BackupRestoreOverlay({ onOpenChange, userId, getVaultKey, engine }: Omi
       else toast.warning("Backup partly restored", { description: `${plural(report.failures.length, "entry", "entries")} couldn't be restored.` });
     } catch (error) {
       if (isBackupError(error) && error.code === "wrong_password") return setPhase({ step: "form", passwordError: error.message });
+      logError("restore", error);
       const message = isBackupError(error) || error instanceof BackupServiceError ? error.message : "The backup couldn't be restored. Try again.";
       setPhase({ step: "form", error: message });
     }

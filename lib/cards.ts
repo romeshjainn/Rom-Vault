@@ -13,7 +13,7 @@ import { validateCustomField } from "@/lib/validation/text";
 
 export const networkLabels: Record<CardNetwork, string> = cardNetworkLabels;
 
-export const networkShortLabels: Record<CardNetwork, string> = { ...cardNetworkLabels, amex: "Amex" };
+export const networkShortLabels: Record<CardNetwork, string> = { ...cardNetworkLabels, amex: "Amex", diners: "Diners" };
 
 export const cardTiers = ["Classic", "Gold", "Platinum", "Signature", "Select", "Business"];
 
@@ -75,10 +75,6 @@ export function cardExpiryIso(expiry: string) {
   const [month, year] = expiry.split("/").map(Number);
   const last = new Date(Date.UTC(2000 + year, month, 0)).getUTCDate();
   return `${2000 + year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}`;
-}
-
-export function maskedCardNumber(number: string) {
-  return `•••• ${lastFour(number) || "••••"}`;
 }
 
 export function cardDetailsText(face: CardFace, nickname: string) {

@@ -68,6 +68,7 @@ export function MaskedValue({ value, label, sensitive = true, requireReveal = fa
   const toggle = () => {
     if (revealed) return hide();
     withFull((full) => {
+      if (document.visibilityState === "hidden") return;
       setPlain(full);
       setRevealed(true);
     });

@@ -17,17 +17,17 @@ import { useRetryCountdown } from "@/components/lock/use-retry-countdown";
 
 type LockScreenProps = {
   mismatch?: boolean;
+  claimAutoPrompt: () => boolean;
   onStart?: () => Promise<void>;
   onUnlocked?: (password: string) => Promise<void>;
   onFailed?: () => void;
   onForgot: () => void;
 };
 
-export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, onForgot }: LockScreenProps) {
+export function LockScreen({ mismatch = false, claimAutoPrompt, onStart, onUnlocked, onFailed, onForgot }: LockScreenProps) {
   const { unlock, unlockRetryAt, keyringSource, lockNotice, biometricStatus, unlockWithBiometric } = useVaultSession();
   const online = useOnlineStatus();
   const [biometric, setBiometric] = useState(false);
-  const autoPrompted = useRef(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,6 +56,16 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
     const focusPassword = () => {
       if (live) inputRef.current?.focus();
     };
+    const promptWhenVisible = () => {
+      document.removeEventListener("visibilitychange", promptWhenVisible);
+      if (!live) return;
+      if (document.visibilityState === "hidden") {
+        document.addEventListener("visibilitychange", promptWhenVisible);
+        return;
+      }
+      if (claimAutoPrompt()) void tryBiometric();
+      else focusPassword();
+    };
     biometricStatus().then((status) => {
       if (!live) return;
       if (status !== "on") {
@@ -63,14 +73,13 @@ export function LockScreen({ mismatch = false, onStart, onUnlocked, onFailed, on
         return;
       }
       setBiometric(true);
-      if (autoPrompted.current) return;
-      autoPrompted.current = true;
-      void tryBiometric();
+      promptWhenVisible();
     }, focusPassword);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", promptWhenVisible);
     };
-  }, [biometricStatus, tryBiometric]);
+  }, [biometricStatus, tryBiometric, claimAutoPrompt]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

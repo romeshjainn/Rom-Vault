@@ -41,6 +41,27 @@ describe("auto-lock", () => {
     expect(onLock).toHaveBeenCalledWith("idle");
   });
 
+  it("checks the idle limit when the Android app resumes", () => {
+    const { onLock, doc } = setup();
+    vi.setSystemTime(Date.now() + 60_000);
+    (doc as unknown as EventTarget).dispatchEvent(new Event("resume"));
+    expect(onLock).toHaveBeenCalledWith("idle");
+  });
+
+  it("locks instead of resetting the timer when the first input comes after a long sleep", () => {
+    const { onLock, target } = setup();
+    vi.setSystemTime(Date.now() + 8 * 3_600_000);
+    target.dispatchEvent(new Event("pointermove"));
+    expect(onLock).toHaveBeenCalledWith("idle");
+  });
+
+  it("never locks on resume when no lock is configured", () => {
+    const { onLock, doc } = setup({ idleMs: 0 });
+    vi.setSystemTime(Date.now() + 86_400_000);
+    (doc as unknown as EventTarget).dispatchEvent(new Event("resume"));
+    expect(onLock).not.toHaveBeenCalled();
+  });
+
   it("pointer and keyboard activity postpone the lock", () => {
     const { onLock, target } = setup();
     vi.advanceTimersByTime(50_000);

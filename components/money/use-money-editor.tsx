@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { Holding } from "@/lib/types";
 import { haptic } from "@/lib/haptics";
-import { ADD_KINDS, sumMoney, type AddKind, type MoneyEntry, type MoneySource } from "@/lib/money";
+import { ADD_KINDS, type AddKind, type MoneyEntry, type MoneySource } from "@/lib/money";
+import type { SameAnswer } from "@/lib/finance/history";
+import { useFinance } from "@/lib/finance/use-finance";
 import { byId } from "@/lib/selectors";
+import { todayIso } from "@/lib/format";
 import { useVault } from "@/lib/vault-store";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { MoneyItemForm } from "@/components/money/money-item-form";
 import { MoveMoneyForm } from "@/components/money/move-money-form";
-import { useUpdateBalance } from "@/components/money/use-update-balance";
 
 const MOVE_TOAST_ID = "move-money";
 
@@ -20,7 +22,7 @@ type Form = { type: "item"; kinds: AddKind[]; holding?: Holding } | { type: "mov
 export function useMoneyEditor(startAdding = false) {
   const { bankAccounts, holdings, actions } = useVault();
   const router = useRouter();
-  const { setBalance, undoChanges } = useUpdateBalance();
+  const finance = useFinance();
   const addableKinds = ADD_KINDS.filter((kind) => kind !== "cash" || !holdings.some((holding) => holding.kind === "cash"));
   const quickAddKinds: AddKind[] = ["wallet", ...addableKinds.filter((kind) => kind !== "wallet")];
   const [form, setForm] = useState<Form>({ type: "item", kinds: startAdding ? quickAddKinds : addableKinds });
@@ -61,24 +63,16 @@ export function useMoneyEditor(startAdding = false) {
     toast.success(message);
   }
 
-  function move(from: MoneyEntry, to: MoneyEntry, amount: number) {
-    const fromAmount = sumMoney([from.amount, -amount]);
-    const toAmount = sumMoney([to.amount, amount]);
-    setBalance(from, fromAmount, { source: "manual", mode: "move", delta: -amount });
-    setBalance(to, toAmount, { source: "manual", mode: "move", delta: amount });
+  async function move(from: MoneyEntry, to: MoneyEntry, amount: number, answer: SameAnswer) {
+    const result = await finance.transfer({ fromAccountId: from.id, toAccountId: to.id, amount, on: todayIso(), ...answer });
+    if (!result.ok) {
+      toast.error(result.reason, { id: MOVE_TOAST_ID });
+      return;
+    }
     setOpen(false);
     haptic("success");
-    toast.success(`Moved from ${from.title} to ${to.title}`, {
-      id: MOVE_TOAST_ID,
-      action: {
-        label: "Undo",
-        onClick: () =>
-          undoChanges([
-            { source: from.source, amount: fromAmount },
-            { source: to.source, amount: toAmount },
-          ]),
-      },
-    });
+    if (result.duplicate) toast.info("That transfer is already recorded", { id: MOVE_TOAST_ID });
+    else toast.success(`Moved from ${from.title} to ${to.title}`, { id: MOVE_TOAST_ID, action: { label: "Undo", onClick: result.undo } });
   }
 
   const overlays = (

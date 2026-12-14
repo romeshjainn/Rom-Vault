@@ -34,10 +34,10 @@ export function CardNetworkField({ idPrefix, network, detected, networkError, on
           onValueChange={(value) => value && onChange(value as CardNetwork)}
           aria-invalid={Boolean(networkError)}
           aria-describedby={`${idPrefix}-network-message`}
-          className={cn("w-full", networkError && "rounded-lg ring-1 ring-destructive")}
+          className={cn("w-full flex-wrap", networkError && "rounded-lg ring-1 ring-destructive")}
         >
           {networks.map((item) => (
-            <ToggleGroupItem key={item} value={item} aria-label={networkLabels[item]} className="h-11 min-w-0 flex-1 px-2 md:h-9">
+            <ToggleGroupItem key={item} value={item} aria-label={networkLabels[item]} className="h-11 min-w-22 flex-1 px-2 md:h-9">
               {networkShortLabels[item]}
             </ToggleGroupItem>
           ))}

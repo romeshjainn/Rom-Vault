@@ -59,7 +59,7 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
             <>
               <Button variant={done ? "outline" : "default"} className="h-11 flex-1 md:h-9" onClick={() => onToggle(reminder)}>
                 {done ? <RotateCcw aria-hidden /> : <Check aria-hidden />}
-                {done ? "Mark not done" : reminder.bill ? "Mark paid" : "Mark done"}
+                {done ? "Mark not done" : reminder.salary ? "Mark as received" : reminder.bill ? "Mark paid" : "Mark done"}
               </Button>
               <Button variant="outline" size="icon" className="size-11 md:size-9" aria-label={`Edit ${reminder.title}`} onClick={() => onEdit(reminder)}>
                 <Pencil aria-hidden />
@@ -96,6 +96,47 @@ export function ReminderDetail({ reminder: current, now, open, onOpenChange, onT
               </time>
             </span>
           </p>
+        )}
+
+        {(reminder.salary || reminder.recharge) && (
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            {reminder.salary && (
+              <div>
+                <dt className="text-xs text-muted-foreground">Salary</dt>
+                <dd className="mt-0.5 font-medium">
+                  <Amount value={reminder.salary.amount} show={showAmounts} />
+                </dd>
+              </div>
+            )}
+            {reminder.salary?.pf && (
+              <div>
+                <dt className="text-xs text-muted-foreground">PF contribution</dt>
+                <dd className="mt-0.5 font-medium">
+                  <Amount value={reminder.salary.pf.employee} show={showAmounts} />
+                </dd>
+              </div>
+            )}
+            {reminder.recharge && (
+              <>
+                {(reminder.recharge.provider || reminder.recharge.number) && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Recharge</dt>
+                    <dd className="mt-0.5 font-medium">{[reminder.recharge.provider, reminder.recharge.number].filter(Boolean).join(" · ")}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-xs text-muted-foreground">Valid until</dt>
+                  <dd className="mt-0.5 font-medium">{formatDate(reminder.recharge.validUntil)}</dd>
+                </div>
+                {reminder.recharge.remindOn && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Remind me on</dt>
+                    <dd className="mt-0.5 font-medium">{formatDate(reminder.recharge.remindOn)}</dd>
+                  </div>
+                )}
+              </>
+            )}
+          </dl>
         )}
 
         {(reminder.bill?.amount !== undefined || reminder.repeat) && (

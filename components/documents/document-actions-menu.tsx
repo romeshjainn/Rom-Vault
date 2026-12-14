@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye, MoreHorizontal, Pencil, Share2, Star, Trash2 } from "lucide-react";
+import { Download, Eye, MoreHorizontal, Pencil, Pin, PinOff, Share2, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export type DocumentAction = "open" | "download" | "share" | "edit" | "favorite" | "delete";
+export type DocumentAction = "open" | "download" | "share" | "edit" | "favorite" | "pin" | "delete";
 
 type DocumentActionsMenuProps = {
   document: VaultDocument;
@@ -58,6 +58,10 @@ export function DocumentActionsMenu({ document, onAction, className }: DocumentA
         <DropdownMenuItem onSelect={() => onAction("favorite")}>
           <Star aria-hidden className={cn(document.favorite && "fill-current")} />
           {document.favorite ? "Remove from favorites" : "Add to favorites"}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => onAction("pin")}>
+          {document.pinnedAt ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+          {document.pinnedAt ? "Unpin from top" : "Pin to top"}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={() => onAction("delete")}>

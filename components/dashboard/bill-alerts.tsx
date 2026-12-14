@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { CircleCheck, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { bankFace, bankInitials } from "@/lib/banks";
 import { billUrgency, daysLeftLabel, type BillTone, type BillUrgency, type CardBill } from "@/lib/card-bills";
 import { endingOf, formatShortDate } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { BankMark } from "@/components/cards/bank-mark";
 import { Amount } from "@/components/money/amount";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
@@ -88,21 +88,16 @@ export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsPro
                       <span className="truncate text-xs text-muted-foreground">{card.nickname}</span>
                       <span className="ml-auto shrink-0 font-mono text-sm font-semibold tabular-nums">{endingOf(card.number, "••")}</span>
                     </span>
-                    <span className="flex items-end justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <span
-                          aria-hidden
-                          className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-face-foreground", bankFace(card.bank, card.bankName))}
-                        >
-                          {bankInitials(card.bank, card.bankName)}
-                        </span>
+                    <span className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+                      <span className="flex max-w-full shrink-0 items-center gap-3">
+                        <BankMark bank={card.bank} bankName={card.bankName} size="md" />
                         <span className="flex min-w-0 flex-col">
                           {bill.amount !== undefined ? (
                             <Amount value={bill.amount} show={show} className="font-sans text-xl leading-tight font-bold tracking-tight" />
                           ) : (
-                            <span className="text-sm leading-tight font-semibold text-muted-foreground">Amount not added</span>
+                            <span className="text-sm leading-tight font-semibold whitespace-nowrap text-muted-foreground">Amount not added</span>
                           )}
-                          <span className="truncate text-xs text-muted-foreground">
+                          <span className="text-xs whitespace-nowrap text-muted-foreground">
                             {dueDate ? `Due ${formatShortDate(dueDate)}` : "Due date not added"}
                             {card.autopay && ", autopay on"}
                           </span>

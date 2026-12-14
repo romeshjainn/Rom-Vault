@@ -20,6 +20,7 @@ const iconButton = "size-11 shrink-0 text-muted-foreground hover:text-foreground
 
 export function PasswordField({ password, reveal, onCopied }: PasswordFieldProps) {
   const [plain, setPlain] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const revealed = plain !== null;
   useAutoHide(revealed, () => setPlain(null));
   const { copied, copy } = useCopy();
@@ -33,13 +34,19 @@ export function PasswordField({ password, reveal, onCopied }: PasswordFieldProps
   }
 
   async function toggle() {
+    if (busy) return;
     if (revealed) return setPlain(null);
+    setBusy(true);
     const full = await load();
-    if (full !== null) setPlain(full);
+    setBusy(false);
+    if (full !== null && document.visibilityState !== "hidden") setPlain(full);
   }
 
   async function copyPassword() {
+    if (busy) return;
+    setBusy(true);
     const full = await load();
+    setBusy(false);
     if (full === null || !(await copy(full, "password"))) return;
     haptic("success");
     onCopied();
@@ -62,8 +69,10 @@ export function PasswordField({ password, reveal, onCopied }: PasswordFieldProps
           size="icon"
           aria-pressed={revealed}
           aria-label={revealed ? "Hide password" : "Show password"}
+          disabled={busy}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => void toggle()}
-          className={iconButton}
+          className={cn(iconButton, "active:not-aria-[haspopup]:translate-y-0")}
         >
           {revealed ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
         </Button>
@@ -71,17 +80,14 @@ export function PasswordField({ password, reveal, onCopied }: PasswordFieldProps
           variant="ghost"
           size="icon"
           aria-label="Copy password"
+          disabled={busy}
           onClick={() => void copyPassword()}
           className={cn(iconButton, copied && "text-success hover:text-success")}
         >
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>
       </div>
-      {plain !== null && (
-        <dd className="pb-1">
-          <StrengthMeter password={plain} />
-        </dd>
-      )}
+      <dd className="h-5 pb-1">{plain !== null && <StrengthMeter password={plain} />}</dd>
     </div>
   );
 }

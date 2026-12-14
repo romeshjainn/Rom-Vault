@@ -173,3 +173,29 @@ export function validateCredentialFields(values: {
   });
   return { errors, customFieldIndex };
 }
+
+export type ContactLinkRole = "sign-in" | "recovery" | "two-factor";
+
+export function credentialLinksOfContact(
+  credentials: Credential[],
+  contacts: Pick<Contact, "id" | "kind">[],
+  contactId: string
+): { credential: Credential; roles: ContactLinkRole[] }[] {
+  const found: { credential: Credential; roles: ContactLinkRole[] }[] = [];
+  for (const credential of credentials) {
+    const roles: ContactLinkRole[] = [];
+    if (credential.contactId === contactId || linkedEmailIdsOf(credential, contacts).includes(contactId) || linkedPhoneIdOf(credential, contacts) === contactId) {
+      roles.push("sign-in");
+    }
+    if (recoveryContactIdsOf(credential).includes(contactId)) roles.push("recovery");
+    if (credential.twoFactor && credential.twoFactorContactId === contactId) roles.push("two-factor");
+    if (roles.length > 0) found.push({ credential, roles });
+  }
+  return found.sort((a, b) => a.credential.name.localeCompare(b.credential.name));
+}
+
+export const contactLinkRoleLabels: Record<ContactLinkRole, string> = {
+  "sign-in": "Sign-in",
+  recovery: "Recovery",
+  "two-factor": "Two-factor codes",
+};

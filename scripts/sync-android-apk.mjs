@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeReleaseFiles } from "./android-package.mjs";
 
 const root = process.cwd();
 const apkDir = join(root, "android", "app", "build", "outputs", "apk", "release");
@@ -28,4 +29,8 @@ if (existsSync(metaPath)) {
       2,
     ) + "\n",
   );
+
+  if (!element.outputFile.includes("unsigned")) {
+    writeReleaseFiles(apkPath, element, join(root, "android", "app", "build", "outputs", "github-release"));
+  }
 }

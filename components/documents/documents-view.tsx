@@ -12,13 +12,16 @@ import {
   documentTags,
   documentTypes,
   matchesDocumentQuery,
+  canPinDocument,
   missingParts,
   needsDocumentRenewal,
   nextTitle,
+  PIN_LIMIT_MESSAGE,
+  pinnedFirst,
   sortDocuments,
   type DocumentSort,
 } from "@/lib/document-types";
-import { formatDateTime, plural } from "@/lib/format";
+import { formatDateTime, nowIso, plural } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { useBackHandler } from "@/lib/native/back-navigation";
 import { hasLink } from "@/lib/relations";
@@ -38,6 +41,10 @@ import { RecentDocuments } from "@/components/documents/recent-documents";
 import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
 import { storedFileRef } from "@/components/files/attachment-ref";
 import { useDownloadFiles } from "@/components/files/use-download-files";
+import { useAttachFiles } from "@/components/files/use-attach-files";
+import { fileErrorMessage } from "@/components/files/file-errors";
+import { DocumentScanner } from "@/components/scanner/document-scanner";
+import { ImageToPdfSheet } from "@/components/documents/image-to-pdf-sheet";
 import { ShareDocumentSheet } from "@/components/documents/share-document-sheet";
 import { SelectionBar } from "@/components/documents/selection-bar";
 import { VehiclePapers } from "@/components/documents/vehicle-papers";
@@ -49,7 +56,7 @@ type DocumentsViewProps = {
 
 type Panel = "detail" | "edit" | "add" | "delete" | "share" | "revoke" | "bulk-delete" | null;
 
-type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; revoke?: Share };
+type ShareTarget = { ids: string[]; fromDetail: boolean; key: number; revoke?: Share; fileIds?: string[] };
 
 const FORM_ID = "document-form";
 const OVERLAY_EXIT_MS = 200;
@@ -80,7 +87,7 @@ const emptyFilterCopy: Partial<Record<DocumentFilter, { title: string; descripti
   favorites: { title: "No favorites yet", description: "Open a document and tap the star to keep it here." },
   expired: { title: "Nothing has expired", description: "Every document with an expiry date is still valid." },
   attention: { title: "Nothing is due soon", description: "Documents close to their expiry date will show up here." },
-  incomplete: { title: "Everything is complete", description: "All documents have their number, expiry date and file." },
+  incomplete: { title: "Everything is complete", description: "All documents have their number, expiry date, details and files." },
 };
 
 function panelFor(initialId: string | undefined, startAdding: boolean | undefined): Panel {
@@ -92,6 +99,11 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
   const { documents, vehicles, shares, profile, actions } = useVault();
   const router = useRouter();
   const downloadFiles = useDownloadFiles();
+  const attach = useAttachFiles();
+  const documentsRef = useRef(documents);
+  const [scanner, setScanner] = useState<{ open: boolean; documentId?: string }>({ open: false });
+  const [pdfSheet, setPdfSheet] = useState<{ open: boolean; documentId?: string; key: number }>({ open: false, key: 0 });
+  const [addingFiles, setAddingFiles] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<DocumentFilter>("all");
   const [sort, setSort] = useState<DocumentSort>("urgency");
@@ -114,6 +126,10 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       setPanel(panelFor(initialId, startAdding));
     }
   }
+
+  useEffect(() => {
+    documentsRef.current = documents;
+  }, [documents]);
 
   const found = byId(documents, subjectId ?? undefined) ?? null;
   const [held, setHeld] = useState<VaultDocument | null>(found);
@@ -149,7 +165,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
       (doc) =>
         matchesFilter(doc, filter) && (activeTag === ALL_TAGS || documentTags(doc).includes(activeTag)) && matchesDocumentQuery(doc, query)
     );
-    return sortDocuments(matched, sort);
+    return pinnedFirst(sortDocuments(matched, sort));
   }, [documents, query, filter, activeTag, sort]);
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
 
@@ -251,8 +267,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     return downloadFiles(doc.files);
   }
 
-  function openShare(ids: string[], fromDetail: boolean) {
-    setShare((current) => ({ ids, fromDetail, key: current.key + 1 }));
+  function openShare(ids: string[], fromDetail: boolean, fileIds?: string[]) {
+    setShare((current) => ({ ids, fromDetail, key: current.key + 1, fileIds }));
     if (fromDetail) switchTo("share");
     else setPanel("share");
   }
@@ -299,6 +315,31 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     toast.success(favorite ? `${doc.title} added to favorites` : `${doc.title} removed from favorites`);
   }
 
+  function togglePin(doc: VaultDocument) {
+    if (!canPinDocument(documents, doc)) {
+      toast.error("Pin limit reached", { description: PIN_LIMIT_MESSAGE });
+      return;
+    }
+    const pinned = !doc.pinnedAt;
+    actions.save("documents", { ...doc, pinnedAt: pinned ? nowIso() : undefined });
+    toast.success(pinned ? `${doc.title} pinned to the top` : `${doc.title} unpinned`);
+  }
+
+  async function addFilesTo(doc: VaultDocument, files: File[]) {
+    setAddingFiles(true);
+    const toastId = toast.loading(`Adding ${plural(files.length, "file")}…`);
+    try {
+      const stored = await attach(files, doc.id);
+      const latest = byId(documentsRef.current, doc.id) ?? doc;
+      actions.save("documents", { ...latest, files: [...latest.files, ...stored], updatedAt: nowIso() });
+      toast.success(`${plural(stored.length, "file")} added to ${doc.title}`, { id: toastId });
+    } catch (error) {
+      toast.error(fileErrorMessage(error), { id: toastId });
+    } finally {
+      setAddingFiles(false);
+    }
+  }
+
   function confirmDelete() {
     if (!subject) return;
     reportedMissing.current = subject.id;
@@ -337,6 +378,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     else if (action === "download") void download(doc);
     else if (action === "share") openShare([id], false);
     else if (action === "favorite") toggleFavorite(doc);
+    else if (action === "pin") togglePin(doc);
     else {
       setSubjectId(id);
       if (action === "edit") {
@@ -365,6 +407,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         tag={activeTag}
         onTagChange={changeTag}
         onAdd={() => openAdd()}
+        onScan={() => setScanner({ open: true })}
+        onImageToPdf={() => setPdfSheet((current) => ({ open: true, key: current.key + 1 }))}
         selecting={selecting}
         onSelectingChange={setSelectMode}
       />
@@ -463,6 +507,20 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         onOpenChange={(isOpen) => (isOpen ? setPanel("detail") : closePanel())}
         onNavigate={closePanel}
         onToggleFavorite={() => subject && toggleFavorite(subject)}
+        onTogglePin={() => subject && togglePin(subject)}
+        onAddFiles={(files) => subject && void addFilesTo(subject, files)}
+        addingFiles={addingFiles}
+        onScan={() => {
+          if (!subject) return;
+          setPanel(null);
+          setScanner({ open: true, documentId: subject.id });
+        }}
+        onImageToPdf={() => {
+          if (!subject) return;
+          setPanel(null);
+          setPdfSheet((current) => ({ open: true, documentId: subject.id, key: current.key + 1 }));
+        }}
+        onSharePdf={(fileId) => subject && openShare([subject.id], true, [fileId])}
         onEdit={openEdit}
         onShare={() => subject && openShare([subject.id], true)}
         onDownload={() => subject && void download(subject)}
@@ -482,7 +540,7 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         submitLabel={editing ? "Save changes" : "Add document"}
       >
         <DocumentForm
-          key={form.key}
+          key={`form-${form.key}`}
           id={FORM_ID}
           document={editing ? (subject ?? undefined) : undefined}
           holder={profile.name}
@@ -492,8 +550,37 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         />
       </FormOverlay>
 
+      <DocumentScanner
+        open={scanner.open}
+        onOpenChange={(isOpen) => {
+          setScanner((current) => ({ ...current, open: isOpen }));
+          if (!isOpen && scanner.documentId && byId(documents, scanner.documentId)) setPanel("detail");
+        }}
+        documentId={scanner.documentId}
+        onSaved={(id) => {
+          setSubjectId(id);
+          setPanel("detail");
+        }}
+      />
+
+      <ImageToPdfSheet
+        key={`pdf-${pdfSheet.key}`}
+        open={pdfSheet.open}
+        onOpenChange={(isOpen) => {
+          setPdfSheet((current) => ({ ...current, open: isOpen }));
+          if (!isOpen && pdfSheet.documentId && byId(documents, pdfSheet.documentId)) setPanel("detail");
+        }}
+        documentId={pdfSheet.documentId}
+        onShare={(documentId, fileId) => {
+          setPdfSheet((current) => ({ ...current, open: false }));
+          setSubjectId(documentId);
+          window.setTimeout(() => openShare([documentId], false, [fileId]), OVERLAY_EXIT_MS);
+        }}
+      />
+
       <ShareDocumentSheet
-        key={share.key}
+        key={`share-${share.key}`}
+        initialFileIds={share.fileIds}
         documents={shareDocs}
         open={panel === "share"}
         onOpenChange={(isOpen) => (isOpen ? setPanel("share") : closeShare())}

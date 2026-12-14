@@ -6,6 +6,20 @@ export type SmsOwners = { bankAccounts: BankAccount[]; creditCards: CreditCard[]
 
 export const targetKey = ({ type, id }: SmsTarget) => `${type}:${id}`;
 
+export async function ownersKeyOf({ bankAccounts, creditCards, debitCards }: SmsOwners) {
+  const source = JSON.stringify(
+    [
+      ...bankAccounts.map(({ id, bank, bankName, accountNumber }) => ["bank", id, bank, bankName, accountNumber]),
+      ...creditCards.map(({ id, bank, bankName, number }) => ["card", id, bank, bankName, number]),
+      ...debitCards.map(({ id, accountId, number }) => ["debit", id, accountId, number]),
+    ]
+      .map((fields) => JSON.stringify(fields))
+      .sort()
+  );
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source)));
+  return Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 const endsWith = (number: string, tail: string) => number.replace(/\D/g, "").endsWith(tail);
 
 export function matchTarget({ issuer: issuerId, kind, tail }: Pick<ParsedSms, "issuer" | "kind" | "tail">, owners: SmsOwners): SmsTarget | null {

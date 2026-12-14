@@ -22,6 +22,7 @@ export const BACKUP_COLLECTIONS = [
   "holdings",
   "reminders",
   "transactions",
+  "debts",
   "shares",
   "profile",
   "preferences",

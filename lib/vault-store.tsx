@@ -29,7 +29,9 @@ import { createShareAttachmentFetcher } from "@/components/shared/share-attachme
 import {
   createVaultStore,
   emptyVaultState,
+  REJECTED_CHANGE_CODES,
   type CollectionKey,
+  type CommitSave,
   type ItemMeta,
   type ItemOf,
   type NewShare,
@@ -41,10 +43,13 @@ import {
   type VaultStoreSnapshot,
 } from "@/lib/vault-store-core";
 
-export type { CollectionKey, Collections, ConflictNotice, ItemMeta, ItemOf, NewShare, VaultAccount, VaultState } from "@/lib/vault-store-core";
+export type { CollectionKey, Collections, CommitSave, ConflictNotice, ItemMeta, ItemOf, NewShare, VaultAccount, VaultState } from "@/lib/vault-store-core";
 
 type VaultActions = {
   save: <K extends CollectionKey>(key: K, item: ItemOf<K>, edit?: BalanceEdit) => void;
+  commit: (saves: readonly CommitSave[]) => boolean;
+  commitSaved: (saves: readonly CommitSave[]) => Promise<boolean>;
+  settlePending: () => Promise<boolean>;
   reveal: <K extends CollectionKey>(key: K, id: string) => Promise<ItemOf<K> | null>;
   remove: <K extends CollectionKey>(key: K, id: string) => () => void;
   discardAttachments: (ids: string[]) => Promise<number>;
@@ -85,7 +90,58 @@ export type VaultProviderDeps = {
   pendingStorage?: PendingStorage;
 };
 
-type Mounted = { store: VaultStore; engine: StoreEngine; queries: QueryCache; pending: PendingQueue | null };
+type PendingReplay = (options?: { freshOnly?: boolean }) => Promise<PendingSyncResult>;
+
+type Mounted = { store: VaultStore; engine: StoreEngine; queries: QueryCache; pending: PendingQueue | null; replay: PendingReplay | null };
+
+const OFFLINE_SYNC = "You're offline. Connect to the internet and try again.";
+const REPLAY_NOT_SAVED = "Transaction records couldn't be saved. Try again.";
+
+function withSaves(state: VaultState, saves: Iterable<CommitSave>): VaultState {
+  const next = { ...state };
+  for (const { key, item } of saves) {
+    const list = next[key] as { id: string }[];
+    (next as Record<CollectionKey, { id: string }[]>)[key] = byId(list, item.id) ? list.map((entry) => (entry.id === item.id ? item : entry)) : [...list, item];
+  }
+  return next;
+}
+
+function createPendingReplay(store: VaultStore, engine: SyncEngine | null, queue: PendingQueue): PendingReplay {
+  let running: Promise<PendingSyncResult> | null = null;
+
+  const run = async (freshOnly: boolean) => {
+    const held = new Map<string, CommitSave>();
+    const reach = async () => {
+      if (engine) {
+        const status = await engine.syncNow();
+        if (status.state === "offline") throw new Error(OFFLINE_SYNC);
+        if (freshOnly && status.errorCode && !REJECTED_CHANGE_CODES.has(status.errorCode)) throw new Error(status.error);
+      }
+      await store.remoteApplied();
+      if (store.getSnapshot().phase !== "ready") throw new Error(REPLAY_NOT_SAVED);
+    };
+    return syncPendingTransactions({
+      queue,
+      pull: reach,
+      state: () => withSaves(store.getSnapshot().state, held.values()),
+      save: (collection, item) => void held.set(item.id, { key: collection, item } as CommitSave),
+      saveLog: (entry) => void held.set(entry.id, { key: "transactions", item: entry }),
+      flush: async () => {
+        // One write for every replayed balance and its record, so a failed try can't leave one without the other.
+        if (held.size && !(await store.commitSaved([...held.values()]))) throw new Error(REPLAY_NOT_SAVED);
+        await store.flush();
+      },
+      push: () => reach().catch(() => undefined),
+    });
+  };
+
+  return ({ freshOnly = false } = {}) => {
+    running ??= run(freshOnly).finally(() => {
+      running = null;
+    });
+    return running;
+  };
+}
 
 function createSlot() {
   let current: Mounted | null = null;
@@ -115,6 +171,7 @@ type VaultInternal = {
   store: VaultStore | null;
   engine: SyncEngine | null;
   pending: PendingQueue | null;
+  replay: PendingReplay | null;
   pendingEntries: readonly Transaction[];
 };
 
@@ -232,6 +289,7 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
   const mounted = useSyncExternalStore(slot.subscribe, slot.get, nullSnapshot);
   const store = mounted?.store ?? null;
   const pending = mounted?.pending ?? null;
+  const replay = mounted?.replay ?? null;
   const fullEngine = isSyncEngine(mounted?.engine) ? mounted.engine : null;
 
   useEffect(() => {
@@ -275,7 +333,8 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       : undefined;
     const pending = deps.native ? createPendingQueue({ userId: deps.userId, vaultKey, storage: deps.pendingStorage }) : null;
     void pending?.load().catch(() => toast.error("Pending transaction records couldn't be read on this device."));
-    slot.set({ store: created, engine, queries, pending });
+    const replay = pending && createPendingReplay(created, isSyncEngine(engine) ? engine : null, pending);
+    slot.set({ store: created, engine, queries, pending, replay });
     void created.hydrate();
     return () => {
       stopAccount?.();
@@ -310,8 +369,31 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       if (!pending) return store.save("transactions", plan.entry);
       void pending.add(plan.entry).catch(() => toast.error("That change couldn't be saved on this device. Try again."));
     };
+    const pendingBlocks = (saves: readonly CommitSave[]) => {
+      const queued = pending?.entries() ?? noPending;
+      const blocked = queued.length > 0 && saves.some(({ key, item }) => isMoneyCollection(key) && queued.some((entry) => entry.target.collection === key && entry.target.id === item.id));
+      if (blocked) toast.error("Sync this device's pending balance changes first, then try again.");
+      return blocked;
+    };
+    const settlePending = async () => {
+      if (!store) return false;
+      if (!pending || !replay) return true;
+      try {
+        await pending.load();
+        while (pending.entries().length) {
+          if (store.getSnapshot().phase !== "ready") return false;
+          await replay({ freshOnly: true });
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
     return {
       save,
+      commit: (saves) => store !== null && !pendingBlocks(saves) && store.commit(saves),
+      commitSaved: async (saves) => store !== null && !pendingBlocks(saves) && store.commitSaved(saves),
+      settlePending,
       reveal: (key, id) => (store ? store.reveal(key, id) : locked()),
       remove: (key, id) => store?.remove(key, id) ?? (() => undefined),
       discardAttachments: (ids) => (store ? store.discardAttachments(ids) : locked()),
@@ -328,12 +410,12 @@ export function VaultStoreProvider({ deps, children, onLock }: VaultStoreProvide
       link: (owner, refs) => store?.link(owner, refs) ?? 0,
       unlink: (a, b) => store?.unlink(a, b) ?? (() => undefined),
     };
-  }, [store, pending]);
+  }, [store, pending, replay]);
 
   const value = useMemo<VaultContextValue>(() => ({ ...withPending(snapshot.state, pendingEntries), actions }), [snapshot.state, pendingEntries, actions]);
   const { profile, contacts, documents } = snapshot.state;
   const personal = useMemo(() => buildPersonalDetails({ profile, contacts, documents }), [profile, contacts, documents]);
-  const internal = useMemo(() => ({ snapshot, store, engine: fullEngine, pending, pendingEntries }), [snapshot, store, fullEngine, pending, pendingEntries]);
+  const internal = useMemo(() => ({ snapshot, store, engine: fullEngine, pending, replay, pendingEntries }), [snapshot, store, fullEngine, pending, replay, pendingEntries]);
 
   return (
     <VaultSnapshotContext value={internal}>
@@ -417,10 +499,8 @@ export type PendingTransactions = {
   sync: () => Promise<PendingSyncResult>;
 };
 
-const OFFLINE_SYNC = "You're offline. Connect to the internet and try again.";
-
 export function usePendingTransactions(): PendingTransactions {
-  const { store, engine, pending, pendingEntries } = useVaultInternal();
+  const { pending, replay, pendingEntries } = useVaultInternal();
   const [syncing, setSyncing] = useState(false);
   const running = useRef(false);
   return {
@@ -428,24 +508,11 @@ export function usePendingTransactions(): PendingTransactions {
     entries: pendingEntries,
     syncing,
     sync: async () => {
-      if (!store || !pending || running.current) return { synced: 0, skipped: 0 };
+      if (!replay || running.current) return { synced: 0, skipped: 0 };
       running.current = true;
       setSyncing(true);
-      const reach = async () => {
-        if (!engine) return;
-        const status = await engine.syncNow();
-        if (status.state === "offline") throw new Error(OFFLINE_SYNC);
-      };
       try {
-        return await syncPendingTransactions({
-          queue: pending,
-          pull: reach,
-          state: () => store.getSnapshot().state,
-          save: (collection, item) => store.save(collection, item as ItemOf<typeof collection>),
-          saveLog: (entry) => store.save("transactions", entry),
-          flush: () => store.flush(),
-          push: () => reach().catch(() => undefined),
-        });
+        return await replay();
       } finally {
         running.current = false;
         setSyncing(false);

@@ -5,51 +5,52 @@ import { CloudOff, HardDrive, RefreshCw, Trash2, Wifi } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format";
-import { OTA_SHELL_URLS } from "@/lib/ota/shell-urls";
-import { disableOfflineShell, isServiceWorkerSupported, registerServiceWorker, warmAppShell } from "@/lib/pwa/register";
+import { isServiceWorkerSupported } from "@/lib/pwa/register";
 import { useInstallState } from "@/lib/pwa/install";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
-import { createClient } from "@/lib/supabase/client";
 import { isSessionEndedCode, syncErrorMessage } from "@/lib/sync/errors";
 import { getOfflineCopy, getServerOfflineCopy, subscribeOfflineCopy } from "@/lib/sync/offline-copy";
-import { getOfflineEnabled, setOfflineEnabled, subscribeOfflineEnabled } from "@/lib/sync/offline-flag";
-import { recordSecurityEvent } from "@/lib/sync/security-events";
 import { estimateStorage, requestPersistentStorage, type StorageEstimateResult } from "@/lib/sync/storage";
-import { clearCachedKeyring } from "@/lib/vault/keyring-cache";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
-import { deviceIdFor, setDeviceOfflineFlag } from "@/components/account/device-registry";
 import { InstallAppButton } from "@/components/offline/install-app-button";
 import { OfflineFilesRow } from "@/components/offline/offline-files-row";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { formatBytes } from "@/components/settings/settings-format";
+import { useOfflineToggle } from "@/components/settings/use-offline-toggle";
 import { useSyncEngine, useSyncStatus } from "@/components/settings/use-sync-engine";
 import { OFFLINE_TONES as TONES, offlineReadiness, syncSummary } from "@/components/settings/offline-status";
 
-type Busy = "toggle" | "persist" | "sync" | "clear" | "discard" | null;
+type Busy = "persist" | "sync" | "clear" | "discard" | null;
 
-export function OfflineSettings() {
+type OfflineSettingsProps = {
+  accountStorage?: React.ReactNode;
+  dangerRows?: React.ReactNode;
+};
+
+export function OfflineSettings({ accountStorage, dangerRows }: OfflineSettingsProps) {
   const session = useVaultSession();
   const engine = useSyncEngine();
   const status = useSyncStatus();
   const online = useOnlineStatus();
   const installState = useInstallState();
-  const enabled = useSyncExternalStore(subscribeOfflineEnabled, getOfflineEnabled, () => false);
   const copy = useSyncExternalStore(subscribeOfflineCopy, getOfflineCopy, getServerOfflineCopy);
   const [estimate, setEstimate] = useState<StorageEstimateResult | null | undefined>(undefined);
   const [busy, setBusy] = useState<Busy>(null);
   const [forceClear, setForceClear] = useState<number | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const readiness = offlineReadiness(enabled, status, online, copy);
   const userId = session.userId;
 
   const [estimateVersion, setEstimateVersion] = useState(0);
   const refreshEstimate = useCallback(() => setEstimateVersion((value) => value + 1), []);
+  const offlineToggle = useOfflineToggle({ onSettled: refreshEstimate });
+  const enabled = offlineToggle.enabled;
+  const readiness = offlineReadiness(enabled, status, online, copy);
   const offlineReady = status?.offlineReady;
 
   useEffect(() => {
@@ -59,42 +60,6 @@ export function OfflineSettings() {
       active = false;
     };
   }, [estimateVersion, offlineReady]);
-
-  async function updateDeviceFlag(value: boolean) {
-    if (!userId) return;
-    await setDeviceOfflineFlag(createClient(), deviceIdFor(userId), value).catch(() => undefined);
-  }
-
-  async function toggle(next: boolean) {
-    setBusy("toggle");
-    try {
-      if (next) {
-        if (engine) await engine.setOfflineEnabled(true);
-        else setOfflineEnabled(true);
-        const registration = await registerServiceWorker();
-        if (registration) {
-          const ready = await navigator.serviceWorker.ready.catch(() => registration);
-          warmAppShell(ready, OTA_SHELL_URLS);
-        }
-        toast.success("Offline access on", {
-          description: registration ? "Vault is saving an encrypted copy on this device." : "Your data is saved here, but this browser can't open Vault offline.",
-        });
-      } else {
-        if (engine) await engine.setOfflineEnabled(false);
-        else setOfflineEnabled(false);
-        if (userId) await clearCachedKeyring(userId).catch(() => undefined);
-        await disableOfflineShell();
-        toast.success("Offline access off", { description: "Offline keys and downloaded files were removed. An encrypted cache stays on this device until you sign out." });
-      }
-      await updateDeviceFlag(next);
-      if (online) void recordSecurityEvent(createClient(), next ? "offline_enabled" : "offline_disabled");
-    } catch {
-      toast.error("Couldn't change offline access", { description: "Try again in a moment." });
-    } finally {
-      setBusy(null);
-      refreshEstimate();
-    }
-  }
 
   async function persist() {
     setBusy("persist");
@@ -206,8 +171,8 @@ export function OfflineSettings() {
           <Switch
             aria-label="Use Vault offline"
             checked={enabled}
-            disabled={busy === "toggle" || (!online && !enabled)}
-            onCheckedChange={(checked) => void toggle(checked)}
+            disabled={!offlineToggle.canToggle}
+            onCheckedChange={(checked) => void offlineToggle.toggle(checked)}
           />
         </SettingRow>
         {enabled && !isServiceWorkerSupported() && (
@@ -256,7 +221,7 @@ export function OfflineSettings() {
         )}
       </SettingsGroup>
 
-      <SettingsGroup title="Storage on this device">
+      <SettingsGroup title="Encrypted offline storage" description="Space used by Vault's encrypted copy on this device.">
         <div className="space-y-1 px-4 py-4 md:px-5">
           {estimate === undefined ? (
             <p className="text-sm text-muted-foreground">Checking storage…</p>
@@ -295,6 +260,8 @@ export function OfflineSettings() {
         </SettingRow>
       </SettingsGroup>
 
+      {accountStorage}
+
       <SettingsGroup title="Danger zone" tone="destructive">
         <SettingRow
           label="Clear local data"
@@ -305,6 +272,7 @@ export function OfflineSettings() {
             {busy === "clear" ? "Clearing…" : "Clear"}
           </Button>
         </SettingRow>
+        {dangerRows}
       </SettingsGroup>
 
       <ConfirmDeleteDialog

@@ -20,6 +20,7 @@ export type SessionOptions = {
 
 export type TestDb = {
   pg: PGlite;
+  applyMigration: (file: string) => Promise<void>;
   createUser: (email?: string) => Promise<string>;
   createSession: (userId: string, options?: SessionOptions) => Promise<string>;
   sessionOf: (userId: string) => string;
@@ -174,16 +175,21 @@ async function withRole<T>(
   });
 }
 
-export async function createTestDb(): Promise<TestDb> {
+/** `through` stops after that migration version, to start from a database that isn't fully migrated. */
+export async function createTestDb(options: { through?: string } = {}): Promise<TestDb> {
   const pg = new PGlite();
   await pg.exec(SUPABASE_STUB);
-  for (const file of await listMigrations()) {
+  const applyMigration = async (file: string) => {
     const sql = await readFile(path.join(MIGRATIONS_DIR, file), "utf8");
     try {
       await pg.exec(sql);
     } catch (error) {
       throw new Error(`Migration ${file} failed: ${(error as Error).message}`);
     }
+  };
+  for (const file of await listMigrations()) {
+    if (options.through && file.slice(0, 14) > options.through) break;
+    await applyMigration(file);
   }
 
   // Most suites need several accounts to prove isolation; single-owner.test.ts re-enables the guard.
@@ -214,6 +220,7 @@ export async function createTestDb(): Promise<TestDb> {
 
   return {
     pg,
+    applyMigration,
     createUser: async (email) => {
       const id = randomUUID();
       await pg.query("insert into auth.users (id, email) values ($1, $2)", [

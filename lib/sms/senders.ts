@@ -10,18 +10,18 @@ export const smsIssuers: SmsIssuer[] = [
   issuer("icici", ["ICICI"], /icici/i, "icici"),
   issuer("axis", ["AXIS"], /axis/i, "axis"),
   issuer("kotak", ["KOTAK"], /kotak/i, "kotak"),
-  issuer("pnb", ["PNB"], /\bpnb\b|punjab national/i),
-  issuer("bob", ["BOB"], /\bbob\b|bank of baroda/i),
-  issuer("canara", ["CANB"], /canara/i),
-  issuer("union", ["UNION", "UBOI"], /union bank/i),
-  issuer("idfc", ["IDFC"], /idfc/i),
-  issuer("yes", ["YESB"], /yes bank/i),
-  issuer("indusind", ["INDUS"], /indus\s?ind/i),
-  issuer("federal", ["FEDB", "FEDSCP"], /federal|scapia/i),
+  issuer("pnb", ["PNB"], /\bpnb\b|punjab national/i, "pnb"),
+  issuer("bob", ["BOB"], /\bbob\b|bank of baroda/i, "bob"),
+  issuer("canara", ["CANB"], /canara/i, "canara"),
+  issuer("union", ["UNION", "UBOI"], /union bank/i, "union"),
+  issuer("idfc", ["IDFC"], /idfc/i, "idfc"),
+  issuer("yes", ["YESB"], /yes bank/i, "yes"),
+  issuer("indusind", ["INDUS"], /indus\s?ind/i, "indusind"),
+  issuer("federal", ["FEDB", "FEDSCP"], /federal|scapia/i, "federal"),
   issuer("rbl", ["RBL"], /\brbl\b/i),
-  issuer("au", ["AUBANK", "AUBSMS", "AUSFB"], /\bau\b/i),
+  issuer("au", ["AUBANK", "AUBSMS", "AUSFB"], /\bau\b/i, "au"),
   issuer("boi", ["BOI"], /\bboi\b|^bank of india/i),
-  issuer("idbi", ["IDBI"], /idbi/i),
+  issuer("idbi", ["IDBI"], /idbi/i, "idbi"),
   issuer("indian", ["INDBNK"], /^indian bank/i),
   issuer("iob", ["IOB"], /\biob\b|indian overseas/i),
   issuer("central", ["CENTBK", "CBOI"], /central bank/i),
@@ -59,5 +59,5 @@ export function issuerOfSender(address: string): SmsIssuer | null {
 }
 
 export function ownsIssuer(owner: { bank: BankId; bankName: string }, { bank, name }: SmsIssuer) {
-  return bank === "other" ? owner.bank === "other" && name.test(owner.bankName.trim()) : owner.bank === bank;
+  return owner.bank === "other" ? name.test(owner.bankName.trim()) : owner.bank === bank;
 }

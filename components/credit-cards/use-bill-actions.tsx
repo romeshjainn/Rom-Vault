@@ -21,7 +21,7 @@ import { useVault } from "@/lib/vault-store";
 import { BillForm } from "@/components/credit-cards/bill-form";
 
 export function useBillActions() {
-  const { creditCards, actions } = useVault();
+  const { creditCards, transactions, actions } = useVault();
   const [target, setTarget] = useState<{ cardId: string; statementId?: string } | undefined>();
   const [open, setOpen] = useState(false);
   const [session, setSession] = useState(0);
@@ -43,7 +43,7 @@ export function useBillActions() {
   function markPaid(owner: CreditCard, entry?: CardStatement) {
     const current = byId(creditCards, owner.id) ?? owner;
     const next = entry
-      ? withOutstanding(markStatementPaid(current, entry.id), outstandingAfterPayment(current, entry.amount))
+      ? withOutstanding(markStatementPaid(current, entry.id), outstandingAfterPayment(current, entry.amount, transactions))
       : withOutstanding(current, 0);
     commit(current, next, entry ? `${current.nickname} marked as paid` : `${current.nickname}: amount owed cleared`);
   }
@@ -54,7 +54,7 @@ export function useBillActions() {
     const saved = saveStatement(card, input, statement?.id);
     let outstanding = card.outstanding;
     if (!input.paid && !previous) outstanding = outstandingAfterBill(card, input.amount, input.statementDate);
-    if (input.paid && isOpenStatement(previous)) outstanding = outstandingAfterPayment(card, input.amount);
+    if (input.paid && isOpenStatement(previous)) outstanding = outstandingAfterPayment(card, input.amount, transactions);
     setOpen(false);
     commit(card, withOutstanding(saved, outstanding), `${card.nickname} bill saved`);
   }
@@ -73,7 +73,7 @@ export function useBillActions() {
 
   const overlay = card && (
     <BillForm
-      key={session}
+      key={`bill-${session}`}
       open={open}
       onOpenChange={setOpen}
       card={card}

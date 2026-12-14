@@ -407,11 +407,24 @@ async function otaCheck(data) {
   return otaResult(state, manifest, data);
 }
 
+function isStorageFull(error) {
+  const name = error && error.name;
+  return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED";
+}
+
+function releaseFullStorage(manifest) {
+  return async (error) => {
+    if (!isStorageFull(error)) throw error;
+    await caches.delete(otaBundleCache(manifest.id)).catch(() => false);
+    throw new Error("storage-full");
+  };
+}
+
 async function otaStage(data) {
   const manifest = await channelManifest(data);
   let state = await requireOtaState();
   if (otaStatus(state, manifest, data.runningId, Date.now()) === "available") {
-    await stageBundle(manifest, data.urls);
+    await stageBundle(manifest, data.urls).catch(releaseFullStorage(manifest));
     state = { ...(await requireOtaState()), staged: otaBuildOf(manifest) };
     await writeOtaState(state);
     await pruneBundles(state);

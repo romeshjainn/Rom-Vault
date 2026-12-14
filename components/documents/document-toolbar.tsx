@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDownUp, ListChecks, Search, Tag, Upload, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownUp, FileStack, Link2, ListChecks, ScanLine, Search, Tag, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentTypeId } from "@/lib/types";
 import { documentSortLabels, type DocumentSort } from "@/lib/document-types";
@@ -22,6 +23,8 @@ type DocumentToolbarProps = {
   tag: string;
   onTagChange: (tag: string) => void;
   onAdd: () => void;
+  onScan: () => void;
+  onImageToPdf: () => void;
   selecting: boolean;
   onSelectingChange: (selecting: boolean) => void;
 };
@@ -38,6 +41,8 @@ export function DocumentToolbar({
   tag,
   onTagChange,
   onAdd,
+  onScan,
+  onImageToPdf,
   selecting,
   onSelectingChange,
 }: DocumentToolbarProps) {
@@ -76,47 +81,69 @@ export function DocumentToolbar({
         </Button>
       </div>
 
-      {total > 0 && (
-        <div className="flex items-center gap-2">
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
-            {total > 1 && (
-              <Select value={sort} onValueChange={(value) => onSortChange(value as DocumentSort)}>
-                <SelectTrigger aria-label={`Sort by ${documentSortLabels[sort].toLowerCase()}`} size="sm" className={controlClass}>
-                  <ArrowDownUp className="text-muted-foreground" aria-hidden />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  {(Object.keys(documentSortLabels) as DocumentSort[]).map((key) => (
-                    <SelectItem key={key} value={key}>
-                      {documentSortLabels[key]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+      <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [scrollbar-width:none]">
+          {total > 0 && (
+            <>
+              {total > 1 && (
+                <Select value={sort} onValueChange={(value) => onSortChange(value as DocumentSort)}>
+                  <SelectTrigger aria-label={`Sort by ${documentSortLabels[sort].toLowerCase()}`} size="sm" className={controlClass}>
+                    <ArrowDownUp className="text-muted-foreground" aria-hidden />
+                    <span className="max-sm:sr-only">
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    {(Object.keys(documentSortLabels) as DocumentSort[]).map((key) => (
+                      <SelectItem key={key} value={key}>
+                        {documentSortLabels[key]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
-            {tags.length > 0 && (
-              <Select value={tag} onValueChange={onTagChange}>
-                <SelectTrigger
-                  aria-label={tag === ALL_TAGS ? "Filter by tag" : `Filtered by tag ${tag}`}
-                  size="sm"
-                  className={cn(controlClass, tag !== ALL_TAGS && "border-primary text-primary")}
-                >
-                  <Tag className={tag !== ALL_TAGS ? "text-primary" : "text-muted-foreground"} aria-hidden />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  <SelectItem value={ALL_TAGS}>All tags</SelectItem>
-                  {tags.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      #{item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
+              {tags.length > 0 && (
+                <Select value={tag} onValueChange={onTagChange}>
+                  <SelectTrigger
+                    aria-label={tag === ALL_TAGS ? "Filter by tag" : `Filtered by tag ${tag}`}
+                    size="sm"
+                    className={cn(controlClass, tag !== ALL_TAGS && "border-primary text-primary")}
+                  >
+                    <Tag className={tag !== ALL_TAGS ? "text-primary" : "text-muted-foreground"} aria-hidden />
+                    <span className="max-sm:sr-only">
+                      <SelectValue />
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectItem value={ALL_TAGS}>All tags</SelectItem>
+                    {tags.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        #{item}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </>
+          )}
+        </div>
 
+        <Button variant="outline" onClick={onScan} aria-label="Scan document" className="h-11 shrink-0 bg-card px-3 md:h-9">
+          <ScanLine aria-hidden />
+          <span className="max-sm:sr-only">Scan</span>
+        </Button>
+        <Button variant="outline" onClick={onImageToPdf} aria-label="Image to PDF" className="h-11 shrink-0 bg-card px-3 md:h-9">
+          <FileStack aria-hidden />
+          <span className="max-sm:sr-only">Image to PDF</span>
+        </Button>
+        <Button variant="outline" asChild className="h-11 shrink-0 bg-card px-3 md:h-9">
+          <Link href="/shared" aria-label="Shared links">
+            <Link2 aria-hidden />
+            <span className="max-sm:sr-only">Shared links</span>
+          </Link>
+        </Button>
+        {total > 0 && (
           <Button
             variant="outline"
             onClick={() => onSelectingChange(!selecting)}
@@ -127,8 +154,8 @@ export function DocumentToolbar({
             <ListChecks aria-hidden />
             <span className="max-sm:sr-only">{selecting ? "Done" : "Select"}</span>
           </Button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

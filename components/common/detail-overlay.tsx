@@ -24,7 +24,7 @@ export function DetailOverlay({ open, onOpenChange, title, description, header, 
           <SheetHeader className="gap-1 border-b p-5 pr-12">
             {header}
             <SheetTitle className="truncate text-base font-semibold tracking-tight">{title}</SheetTitle>
-            {description && <SheetDescription className="truncate">{description}</SheetDescription>}
+            {description && <SheetDescription className="line-clamp-2">{description}</SheetDescription>}
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
           {footer && <SheetFooter className="flex-row border-t bg-subtle p-4">{footer}</SheetFooter>}
@@ -39,7 +39,7 @@ export function DetailOverlay({ open, onOpenChange, title, description, header, 
         <DrawerHeader className="gap-1 text-left">
           {header}
           <DrawerTitle className="truncate text-base font-semibold tracking-tight">{title}</DrawerTitle>
-          {description && <DrawerDescription className="truncate">{description}</DrawerDescription>}
+          {description && <DrawerDescription className="line-clamp-2">{description}</DrawerDescription>}
         </DrawerHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{children}</div>
         {footer && <DrawerFooter className="flex-row border-t pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</DrawerFooter>}

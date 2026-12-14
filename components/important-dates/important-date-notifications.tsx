@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { planReminderNotifications, REMINDER_SOURCE } from "@/lib/important-dates";
+import { getDebts } from "@/lib/finance/selectors";
 import { remindersSupported, syncNotifications } from "@/lib/reminders/native";
 import { useReminderPermission } from "@/lib/reminders/use-reminder-permission";
 import { useVault, useVaultSync } from "@/lib/vault-store";
@@ -16,7 +17,11 @@ async function canScheduleExact() {
 }
 
 export function ImportantDateNotifications() {
-  const { reminders } = useVault();
+  const state = useVault();
+  const { reminders, preferences } = state;
+  const showAmounts = !preferences.maskByDefault;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const debts = useMemo(() => getDebts(state), [state.debts, preferences.moneyOwed]);
   const { phase, undecryptable, sessionEnded } = useVaultSync();
   const { permission } = useReminderPermission();
   const ready = phase === "ready" && !sessionEnded;
@@ -27,7 +32,7 @@ export function ImportantDateNotifications() {
     const sync = async () => {
       const exact = await canScheduleExact().catch(() => false);
       if (!active) return;
-      const plan = planReminderNotifications(reminders, new Date());
+      const plan = planReminderNotifications(reminders, new Date(), { showAmounts, debts });
       await syncNotifications({ source: REMINDER_SOURCE, ...plan, prune: undecryptable === 0, channel: CHANNEL, exact });
     };
     const run = () => void sync().catch(() => undefined);
@@ -38,7 +43,7 @@ export function ImportantDateNotifications() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", run);
     };
-  }, [ready, reminders, undecryptable, permission]);
+  }, [ready, reminders, debts, showAmounts, undecryptable, permission]);
 
   return null;
 }

@@ -2,7 +2,7 @@ import { decryptJson, encryptJson } from "@/lib/crypto/aead";
 import type { Envelope } from "@/lib/crypto/types";
 import { itemAad } from "@/lib/crypto/aad";
 import type { SyncEngine } from "@/lib/sync/engine";
-import type { RemoteChangeBatch, RemoteRow, SyncConflict, SyncStatus, VaultCollection } from "@/lib/sync/types";
+import type { LocalChange, RemoteChangeBatch, RemoteRow, SyncConflict, SyncStatus, VaultCollection } from "@/lib/sync/types";
 import { formatDate, localDateIso } from "@/lib/format";
 import { addLinks, hasLink, LINKABLE_COLLECTIONS, readLinks, refKey, removeLink, stripLinksFromState } from "@/lib/relations";
 import type {
@@ -10,6 +10,7 @@ import type {
   Contact,
   Credential,
   CreditCard,
+  Debt,
   DebitCard,
   DocumentFile,
   Holding,
@@ -40,6 +41,7 @@ export type Collections = {
   holdings: Holding[];
   reminders: Reminder[];
   transactions: Transaction[];
+  debts: Debt[];
 };
 
 export type CollectionKey = keyof Collections;
@@ -56,6 +58,8 @@ export type NewShare = Pick<ShareLink, "expiresAt" | "allowDownload" | "recipien
 export type ItemMeta = { createdAt: string; updatedAt: string; accessedAt?: string };
 
 export type VaultAccount = { userId: string; createdAt?: string | null };
+
+export type CommitSave = { [K in CollectionKey]: { key: K; item: ItemOf<K> } }[CollectionKey];
 
 export type VaultStorePhase = "loading" | "ready" | "error";
 
@@ -74,7 +78,7 @@ export type VaultStoreSnapshot = {
   sessionEnded: boolean;
 };
 
-export type StoreEngine = Pick<SyncEngine, "start" | "stop" | "loadLocal" | "enqueue" | "syncNow" | "status" | "subscribe" | "onRemoteChanges">;
+export type StoreEngine = Pick<SyncEngine, "start" | "stop" | "loadLocal" | "enqueue" | "enqueueAll" | "syncNow" | "status" | "subscribe" | "onRemoteChanges">;
 
 export type CreatedShare = { id: string; url: string; expiresAt: string; allowDownload: boolean; maxViews: number | null };
 
@@ -114,6 +118,10 @@ export type VaultStore = {
   hydrate(): Promise<void>;
   retry(): Promise<void>;
   save<K extends CollectionKey>(key: K, item: ItemOf<K>): void;
+  /** Shows every save at once and stores them together: all or none. A failed write undoes them and reports through onError. */
+  commit(saves: readonly CommitSave[]): boolean;
+  /** Like commit, but resolves once stored. False means nothing was kept; the caller tells the user. */
+  commitSaved(saves: readonly CommitSave[]): Promise<boolean>;
   reveal<K extends CollectionKey>(key: K, id: string): Promise<ItemOf<K> | null>;
   remove(key: CollectionKey, id: string): () => void;
   discardAttachments(ids: string[]): Promise<number>;
@@ -127,6 +135,7 @@ export type VaultStore = {
   eraseAll(): Promise<void>;
   setAccount(account: Omit<VaultAccount, "userId">): void;
   flush(): Promise<void>;
+  remoteApplied(): Promise<void>;
   endSession(): void;
   dispose(): Promise<void>;
 };
@@ -144,6 +153,7 @@ export const COLLECTION_KEYS = [
   "holdings",
   "reminders",
   "transactions",
+  "debts",
 ] as const satisfies readonly CollectionKey[];
 
 export const PROFILE_ID = "profile";
@@ -151,7 +161,7 @@ export const PREFERENCES_ID = "preferences";
 const KEPT_ON_ERASE = new Set<VaultCollection>(["contacts", "profile", "preferences"]);
 const DEFAULT_PREFERENCES: Preferences = { maskByDefault: true };
 const PAYLOAD_VERSION = 1;
-const REJECTED_CHANGE_CODES = new Set<string>(["invalid_item", "collection_mismatch", "quota_exceeded"]);
+export const REJECTED_CHANGE_CODES = new Set<string>(["invalid_item", "collection_mismatch", "quota_exceeded"]);
 const WRITE_FAILED = "A change couldn't be saved on this device, so it was undone. Try again.";
 export const UNDO_EXPIRED = "Too late to undo. The deleted item's files and share links were already removed.";
 const DELETE_RETRY_INTERVAL_MS = 60_000;
@@ -205,6 +215,7 @@ function attachmentsOfRecord(record: StoredRecord): string[] {
   if (record.collection === "vehicles")
     return attachmentIdsOf(((record.data as unknown as Vehicle).documents ?? []).map((doc) => doc.file).filter(Boolean));
   if (record.collection === "reminders") return attachmentIdsOf((record.data as unknown as Reminder).files ?? []);
+  if (record.collection === "profile") return attachmentIdsOf([(record.data as Partial<Profile>).avatar].filter((file) => file !== undefined));
   return [];
 }
 
@@ -279,6 +290,7 @@ function emptyCollections(): Collections {
     holdings: [],
     reminders: [],
     transactions: [],
+    debts: [],
   };
 }
 
@@ -519,20 +531,17 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
     });
   }
 
-  function persist(
-    collection: VaultCollection,
-    id: string,
-    data: Record<string, unknown> | null,
-    options: { touch?: boolean; createdAt?: string } = {}
-  ) {
-    if (disposed || closing || sessionEnded) return;
+  type PersistOptions = { touch?: boolean; createdAt?: string };
+  type PersistEntry = { collection: VaultCollection; id: string; data: Record<string, unknown> | null; options?: PersistOptions };
+
+  function stage({ collection, id, data, options = {} }: PersistEntry) {
     const at = now().toISOString();
     const previous = records.get(id);
     const hadUndecryptable = undecryptable.has(id);
     let clientUpdatedAt = at;
     let secrets: Record<string, string> = {};
     if (data === null) {
-      if (!previous) return;
+      if (!previous) return null;
       records.delete(id);
     } else {
       const meta: ItemMeta = options.touch
@@ -549,12 +558,11 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
     inflight.set(id, (inflight.get(id) ?? 0) + 1);
     const token = ++writeCounter;
     latestWrite.set(id, token);
-    emit();
-
     const record = records.get(id);
     const attachmentIds = record ? attachmentsOfRecord(record) : [];
-    writes = writes
-      .then(async () => {
+
+    return {
+      async change(): Promise<LocalChange> {
         const payload: Payload | null = record
           ? {
               v: PAYLOAD_VERSION,
@@ -564,7 +572,7 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
             }
           : null;
         const envelope = payload ? await encryptJson(vaultKey, payload, itemAad(userId, collection, id)) : null;
-        await engine.enqueue({
+        return {
           id,
           collection,
           envelope,
@@ -572,30 +580,69 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
           clientUpdatedAt,
           ...(options.touch ? { touch: true } : {}),
           ...(attachmentIds.length ? { attachmentIds } : {}),
-        });
-        if (envelope) envelopes.set(id, { collection, envelope });
-        if (localError === WRITE_FAILED) {
-          localError = null;
-          emit();
-        }
-      })
-      .catch(() => {
-        if (latestWrite.get(id) === token && !disposed) {
-          const current = records.get(id);
-          if (previous) records.set(id, previous);
-          else records.delete(id);
-          if (current) dirty.add(current.collection);
-          if (previous) dirty.add(previous.collection);
-          if (hadUndecryptable) undecryptable.add(id);
-        }
-        reportError(WRITE_FAILED);
-      })
-      .finally(() => {
+        };
+      },
+      undo() {
+        if (latestWrite.get(id) !== token || disposed) return;
+        const current = records.get(id);
+        if (previous) records.set(id, previous);
+        else records.delete(id);
+        if (current) dirty.add(current.collection);
+        if (previous) dirty.add(previous.collection);
+        if (hadUndecryptable) undecryptable.add(id);
+      },
+      settle() {
         if (latestWrite.get(id) === token) latestWrite.delete(id);
         const count = (inflight.get(id) ?? 1) - 1;
         if (count <= 0) inflight.delete(id);
         else inflight.set(id, count);
-      });
+      },
+    };
+  }
+
+  function persistAll(entries: readonly PersistEntry[], quiet = false): Promise<boolean> {
+    if (disposed || closing || sessionEnded) return Promise.resolve(false);
+    const staged = entries.map(stage).filter((entry) => entry !== null);
+    if (!staged.length) return Promise.resolve(true);
+    emit();
+    const saved = writes.then(async () => {
+      try {
+        const changes: LocalChange[] = [];
+        for (const entry of staged) changes.push(await entry.change());
+        if (changes.length === 1) await engine.enqueue(changes[0]);
+        else await engine.enqueueAll(changes);
+        for (const { id, collection, envelope } of changes) if (envelope) envelopes.set(id, { collection, envelope });
+        if (localError === WRITE_FAILED) {
+          localError = null;
+          emit();
+        }
+        return true;
+      } catch {
+        for (const entry of staged) entry.undo();
+        if (quiet) emit();
+        else reportError(WRITE_FAILED);
+        return false;
+      } finally {
+        for (const entry of staged) entry.settle();
+      }
+    });
+    writes = saved.then(
+      () => undefined,
+      () => undefined
+    );
+    return saved;
+  }
+
+  function persist(collection: VaultCollection, id: string, data: Record<string, unknown> | null, options?: PersistOptions) {
+    void persistAll([{ collection, id, data, options }]);
+  }
+
+  function commitEntries(saves: readonly CommitSave[]): PersistEntry[] | null {
+    if (!saves.length || disposed || closing || sessionEnded) return null;
+    const valid = saves.every(({ key, item }) => COLLECTION_KEYS.includes(key) && typeof item.id === "string" && item.id !== "");
+    if (!valid) return null;
+    const byItem = new Map(saves.map(({ key, item }) => [item.id, { collection: key, id: item.id, data: item as unknown as Record<string, unknown> }]));
+    return [...byItem.values()];
   }
 
   function currentState(): VaultState {
@@ -771,6 +818,18 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
       persist(key, data.id, data);
     },
 
+    commit(saves) {
+      const entries = commitEntries(saves);
+      if (!entries) return false;
+      void persistAll(entries);
+      return true;
+    },
+
+    async commitSaved(saves) {
+      const entries = commitEntries(saves);
+      return entries !== null && persistAll(entries, true);
+    },
+
     remove(key, id) {
       const before = currentState();
       const after = withoutItem(before, key, id);
@@ -931,6 +990,10 @@ export function createVaultStore(options: VaultStoreOptions): VaultStore {
 
     flush() {
       return writes;
+    },
+
+    remoteApplied() {
+      return applying;
     },
 
     endSession() {

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard as CardIcon, Plus } from "lucide-react";
+import { CreditCard as CardIcon, Plus, SearchX } from "lucide-react";
 import { toast } from "sonner";
-import type { CreditCard } from "@/lib/types";
+import type { CardNetwork, CreditCard } from "@/lib/types";
 import { plural } from "@/lib/format";
 import { owedOf } from "@/lib/credit-cards";
 import { sumMoney } from "@/lib/money";
@@ -14,6 +14,7 @@ import { haptic } from "@/lib/haptics";
 import { useSettled } from "@/lib/use-settled";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/common/filter-chip";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { EmptyState } from "@/components/common/empty-state";
 import { CreditCardCarousel } from "@/components/credit-cards/credit-card-carousel";
@@ -28,6 +29,25 @@ import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
+type NetworkFilter = "all" | "visa" | "mastercard" | "rupay" | "amex" | "other";
+
+const NETWORK_FILTERS: { id: NetworkFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "visa", label: "Visa" },
+  { id: "mastercard", label: "Mastercard" },
+  { id: "rupay", label: "RuPay" },
+  { id: "amex", label: "Amex" },
+  { id: "other", label: "Other" },
+];
+
+const NAMED_NETWORKS: CardNetwork[] = ["visa", "mastercard", "rupay", "amex"];
+
+function matchesFilter(card: CreditCard, filter: NetworkFilter) {
+  if (filter === "all") return true;
+  if (filter === "other") return !card.network || !NAMED_NETWORKS.includes(card.network);
+  return card.network === filter;
+}
+
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
   const { creditCards: cards, bankAccounts, actions } = useVault();
   const router = useRouter();
@@ -35,6 +55,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   const [showAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
+  const [filter, setFilter] = useState<NetworkFilter>("all");
   const reveal = useCardReveal("creditCards");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
@@ -42,7 +63,10 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   if (initialId !== prevInitialId) {
     setPrevInitialId(initialId);
-    if (initialId) setSelectedId(initialId);
+    if (initialId) {
+      setSelectedId(initialId);
+      setFilter("all");
+    }
   }
   if (startAdding !== prevStartAdding) {
     setPrevStartAdding(startAdding);
@@ -56,12 +80,19 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
     if (startAdding && !formOpen) router.replace("/credit-cards", { scroll: false });
   }, [startAdding, formOpen, router]);
 
-  const selected = byId(cards, selectedId) ?? cards[0];
+  const withDues = cards.filter((card) => owedOf(card) > 0).length;
+  const shown = cards.filter((card) => matchesFilter(card, filter));
+  const selected = byId(shown, selectedId) ?? shown[0];
   const settledId = useSettled(selected?.id);
   useTrackAccess("creditCards", settledId === selected?.id ? settledId : undefined);
 
   function select(id: string) {
     setSelectedId(id);
+    reveal.hide();
+  }
+
+  function chooseFilter(next: NetworkFilter) {
+    setFilter(next);
     reveal.hide();
   }
 
@@ -72,6 +103,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   function handleSave(card: CreditCard) {
     actions.save("creditCards", editing ? withBillingDays(editing, card) : card);
+    if (!matchesFilter(card, filter)) setFilter("all");
     select(card.id);
     setFormOpen(false);
     haptic("success");
@@ -90,7 +122,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
     </>
   );
 
-  if (!selected) {
+  if (cards.length === 0) {
     return (
       <div className="space-y-4">
         <CardKindSwitch />
@@ -120,6 +152,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
             <p className="min-w-0 text-sm text-muted-foreground">
               <Amount value={sumMoney(cards.map(owedOf))} show={showAmounts} className="font-semibold text-foreground" /> owed across{" "}
               {plural(cards.length, "card")}
+              {withDues > 0 && ` · ${withDues} with dues`}
             </p>
             <AmountsToggle className="max-sm:-mr-2" />
             <Button variant="outline" className="ml-2 h-11 px-3 max-md:hidden md:h-9" onClick={() => openForm()}>
@@ -129,27 +162,42 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           </div>
         </div>
 
-        <section aria-label="Credit cards" className="min-w-0">
-          <CreditCardCarousel
-            cards={cards}
-            selectedId={selected.id}
-            revealed={reveal.revealed}
-            onSelect={select}
-            onFlip={reveal.toggle}
-            onFlipBack={reveal.flipBack}
-          />
-        </section>
+        <div
+          role="group"
+          aria-label="Filter by network"
+          className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0"
+        >
+          {NETWORK_FILTERS.map(({ id, label }) => (
+            <FilterChip key={id} active={filter === id} onClick={() => chooseFilter(id)}>
+              {label}
+            </FilterChip>
+          ))}
+        </div>
 
-        <CreditCardDetails
-          key={selected.id}
-          card={selected}
-          autopayAccount={selected.autopay ? byId(bankAccounts, selected.autopayAccountId) : undefined}
-          showAmounts={showAmounts}
-          onEdit={() => openForm(selected)}
-          onMarkPaid={(statement) => billing.markPaid(selected, statement)}
-          onEditBill={(statement) => billing.editBill(selected, statement)}
-          onDelete={() => requestDelete(selected)}
-        />
+        {selected ? (
+          <>
+            <section aria-label="Credit cards" className="min-w-0">
+              <CreditCardCarousel cards={shown} selectedId={selected.id} reveal={reveal} showAmounts={showAmounts} onSelect={select} />
+            </section>
+
+            <CreditCardDetails
+              key={selected.id}
+              card={selected}
+              autopayAccount={selected.autopay ? byId(bankAccounts, selected.autopayAccountId) : undefined}
+              showAmounts={showAmounts}
+              onEdit={() => openForm(selected)}
+              onMarkPaid={(statement) => billing.markPaid(selected, statement)}
+              onEditBill={(statement) => billing.editBill(selected, statement)}
+              onDelete={() => requestDelete(selected)}
+            />
+          </>
+        ) : (
+          <EmptyState icon={SearchX} title="No cards on this network" description="None of your credit cards use the selected network.">
+            <Button variant="outline" className="h-11 px-4 md:h-9" onClick={() => chooseFilter("all")}>
+              Show all cards
+            </Button>
+          </EmptyState>
+        )}
       </div>
       {overlays}
     </>

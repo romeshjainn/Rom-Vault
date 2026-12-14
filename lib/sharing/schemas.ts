@@ -29,15 +29,11 @@ export const createShareRequestSchema = z.strictObject({
   password: sharePasswordSchema.nullable(),
 });
 
-export type CreateShareRequest = z.infer<typeof createShareRequestSchema>;
-
 export const shareAccessRequestSchema = z.strictObject({
   token: z.string().max(256),
   password: z.string().max(SHARE_PASSWORD_MAX_LENGTH).optional(),
   intent: z.enum(["view", "download"]).default("view"),
 });
-
-export type ShareAccessRequest = z.infer<typeof shareAccessRequestSchema>;
 
 export const shareIdSchema = z.uuid();
 
@@ -81,4 +77,3 @@ export const shareAccessResponseSchema = z.discriminatedUnion("status", [
 ]);
 
 export type ShareAccessResponse = z.infer<typeof shareAccessResponseSchema>;
-export type ShareAccessStatus = ShareAccessResponse["status"];

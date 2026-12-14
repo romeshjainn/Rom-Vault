@@ -1,13 +1,14 @@
 import type { LucideIcon } from "lucide-react";
-import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, TrendingUp, Wallet } from "lucide-react";
-import type { BalanceChange, BankAccount, CreditCard, Holding, HoldingKind, MoneyCountable } from "@/lib/types";
+import { Banknote, ChartPie, CreditCard as CreditCardIcon, Landmark, PiggyBank, TrendingUp, Wallet } from "lucide-react";
+import type { BalanceChange, BankAccount, CreditCard, DebtDirection, Holding, HoldingKind, MoneyCategoryId, MoneyCountable } from "@/lib/types";
 import type { VaultState } from "@/lib/vault-store";
-import { toPaise } from "@/lib/balances";
+import { lastChangedOn, toPaise } from "@/lib/balances";
 import { bankNameOf } from "@/lib/banks";
 import { availableOf, owedOf, surplusOf } from "@/lib/credit-cards";
+import { getDebts } from "@/lib/finance/selectors";
 import { accountLabel } from "@/lib/selectors";
 
-export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards"> & Partial<Pick<VaultState, "preferences">>;
+export type MoneyState = Pick<VaultState, "bankAccounts" | "holdings" | "creditCards"> & Partial<Pick<VaultState, "preferences" | "debitCards" | "debts">>;
 
 export type MoneySource =
   | { type: "bank"; account: BankAccount }
@@ -27,10 +28,10 @@ export type MoneyEntry = {
 
 export type AddKind = HoldingKind | "bank" | "credit-card";
 
-export type MoneyCategoryId = "bank" | "wallets" | "cash" | "investments" | "cards";
+export type SummaryCategoryId = "bank" | "wallets" | "cash" | "investments" | "cards";
 
 export type MoneyCategory = {
-  id: MoneyCategoryId;
+  id: SummaryCategoryId;
   label: string;
   icon: LucideIcon;
   tint: string;
@@ -65,12 +66,13 @@ type AddKindMeta = {
 export const CASH_ID = "cash";
 export const HOLDING_NAME_MAX = 60;
 
-export const ADD_KINDS: AddKind[] = ["bank", "wallet", "cash", "mutual-fund", "stock", "credit-card"];
+export const ADD_KINDS: AddKind[] = ["bank", "wallet", "cash", "pf", "mutual-fund", "stock", "credit-card"];
 
 export const addKinds: Record<AddKind, AddKindMeta> = {
   bank: { label: "Bank account", amountLabel: "Current balance", placeholder: "Salary account", icon: Landmark, tint: "text-cat-bank" },
   wallet: { label: "Wallet", amountLabel: "Current balance", placeholder: "Wallet name", icon: Wallet, tint: "text-cat-contact" },
   cash: { label: "Cash", amountLabel: "Current amount", placeholder: "", icon: Banknote, tint: "text-cat-vehicle" },
+  pf: { label: "Provident fund", amountLabel: "Current balance", placeholder: "EPF", icon: PiggyBank, tint: "text-cat-identity" },
   "mutual-fund": { label: "Mutual fund", amountLabel: "Current value", placeholder: "Fund name", icon: ChartPie, tint: "text-cat-card" },
   stock: { label: "Stock", amountLabel: "Current value", placeholder: "Company name", icon: TrendingUp, tint: "text-cat-identity" },
   "credit-card": { label: "Credit card", amountLabel: "Amount you owe", placeholder: "Travel card", icon: CreditCardIcon, tint: "text-cat-card" },
@@ -103,7 +105,7 @@ export function bankEntry(account: BankAccount): MoneyEntry {
     title: accountLabel(account),
     subtitle: account.nickname ? bankNameOf(account.bank, account.bankName) : `${account.type} account`,
     amount: account.balance,
-    updatedOn: account.balanceUpdatedOn,
+    updatedOn: lastChangedOn(account),
     history: account.balanceHistory ?? [],
     source: { type: "bank", account },
   };
@@ -126,8 +128,12 @@ export function newCashEntry(): MoneyEntry {
   return { ...holdingEntry({ id: CASH_ID, kind: "cash", name: "Cash", amount: 0 }), amount: undefined };
 }
 
+function openDebtTotal(state: MoneyState, direction: DebtDirection) {
+  return sumMoney(getDebts(state).map((debt) => (debt.direction === direction && !debt.settledAt ? debt.amount : 0)));
+}
+
 export function getMoneySummary(state: MoneyState): MoneySummary {
-  const category = (id: MoneyCategoryId, label: string, kinds: AddKind[], entries: MoneyEntry[]): MoneyCategory => {
+  const category = (id: SummaryCategoryId, label: string, kinds: AddKind[], entries: MoneyEntry[]): MoneyCategory => {
     const { icon, tint } = addKinds[kinds[0]];
     return { id, label, icon, tint, kinds, entries, total: entriesTotal(entries) };
   };
@@ -138,14 +144,14 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
     category("bank", "Bank accounts", ["bank"], state.bankAccounts.map(bankEntry)),
     category("wallets", "Wallets", ["wallet"], held("wallet")),
     category("cash", "Cash", ["cash"], held("cash")),
-    category("investments", "Investments", ["mutual-fund", "stock"], held("mutual-fund", "stock")),
+    category("investments", "PF & Investments", ["mutual-fund", "stock", "pf"], held("pf", "mutual-fund", "stock")),
   ];
   const cards = category("cards", "You owe on cards", ["credit-card"], state.creditCards.map(cardEntry));
   const categories = [...assets, cards];
   const entries = categories.flatMap((item) => item.entries);
   const excluded = state.preferences?.moneyExcluded ?? [];
   const total = sumMoney(assets.filter((item) => !excluded.includes(item.id as MoneyCountable)).map((item) => item.total));
-  const owed = sumMoney((state.preferences?.moneyOwed ?? []).map((entry) => entry.amount));
+  const owed = openDebtTotal(state, "i-owe");
   const surplus = sumMoney(state.creditCards.map(surplusOf));
 
   return {
@@ -167,6 +173,68 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
   };
 }
 
+export type FinancialSummary = {
+  totalMoney: number;
+  cardLiabilities: number;
+  personalDebts: number;
+  receivables: number;
+  pf: number;
+  byCategory: Record<SummaryCategoryId, number>;
+};
+
+export function getFinancialSummary(state: MoneyState): FinancialSummary {
+  const summary = getMoneySummary(state);
+  const byCategory = Object.fromEntries(summary.categories.map((category) => [category.id, category.total])) as Record<SummaryCategoryId, number>;
+
+  return {
+    totalMoney: summary.total,
+    cardLiabilities: summary.outstanding,
+    personalDebts: summary.owed,
+    receivables: openDebtTotal(state, "owed-to-me"),
+    pf: sumMoney(state.holdings.map((holding) => (holding.kind === "pf" ? holding.amount : 0))),
+    byCategory,
+  };
+}
+
+export const DEFAULT_MONEY_ORDER: readonly MoneyCategoryId[] = ["bank-accounts", "credit-cards", "debit-cards", "wallets", "pf-investments", "money-owed"];
+
+function isMoneyCategoryId(id: string): id is MoneyCategoryId {
+  return (DEFAULT_MONEY_ORDER as readonly string[]).includes(id);
+}
+
+export function resolveMoneyOrder(saved?: readonly string[] | null): MoneyCategoryId[] {
+  const order: MoneyCategoryId[] = [];
+  for (const id of saved ?? []) {
+    if (isMoneyCategoryId(id) && !order.includes(id)) order.push(id);
+  }
+  return [...order, ...DEFAULT_MONEY_ORDER.filter((id) => !order.includes(id))];
+}
+
+export function moveMoneyCategory(order: readonly MoneyCategoryId[], id: MoneyCategoryId, toIndex: number): MoneyCategoryId[] {
+  const from = order.indexOf(id);
+  if (from === -1) return [...order];
+  const next = order.filter((_, index) => index !== from);
+  const index = Math.max(0, Math.min(next.length, Math.trunc(toIndex) || 0));
+  next.splice(index, 0, id);
+  return next;
+}
+
+export type MoneyCategoryTotals = Record<MoneyCategoryId, { total: number | null; count: number }>;
+
+export function getMoneyCategoryTotals(state: MoneyState): MoneyCategoryTotals {
+  const summary = getFinancialSummary(state);
+  const held = (...kinds: HoldingKind[]) => state.holdings.filter((holding) => kinds.includes(holding.kind)).length;
+
+  return {
+    "bank-accounts": { total: summary.byCategory.bank, count: state.bankAccounts.length },
+    "credit-cards": { total: summary.cardLiabilities, count: state.creditCards.length },
+    "debit-cards": { total: null, count: state.debitCards?.length ?? 0 },
+    wallets: { total: sumMoney([summary.byCategory.wallets, summary.byCategory.cash]), count: held("wallet", "cash") },
+    "pf-investments": { total: summary.byCategory.investments, count: held("pf", "mutual-fund", "stock") },
+    "money-owed": { total: summary.personalDebts, count: getDebts(state).filter((debt) => !debt.settledAt).length },
+  };
+}
+
 export function balancePercent({ total, net }: Pick<MoneySummary, "total" | "net">) {
   return total > 0 ? Math.min(100, Math.floor((net * 100) / total)) : undefined;
 }
@@ -174,7 +242,8 @@ export function balancePercent({ total, net }: Pick<MoneySummary, "total" | "net
 export function getMoveTargets(state: MoneyState): MoneyEntry[] {
   const entries = getMoneySummary(state)
     .categories.filter((category) => category.id !== "cards")
-    .flatMap((category) => category.entries);
+    .flatMap((category) => category.entries)
+    .filter(({ source }) => source.type !== "holding" || source.holding.kind !== "pf");
   const hasCash = state.holdings.some((holding) => holding.kind === "cash");
   return hasCash ? entries : [...entries, newCashEntry()];
 }

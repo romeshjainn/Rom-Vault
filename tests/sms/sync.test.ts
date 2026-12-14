@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { generateVaultKey } from "@/lib/crypto/keys";
 import { SMS_SYNC } from "@/lib/sms/config";
 import { clearSmsState, readSmsState, writeSmsState } from "@/lib/sms/state-store";
-import { runSmsSync, SmsSyncStopped } from "@/lib/sms/sync";
-import type { SmsMessage, SmsState } from "@/lib/sms/types";
-import type { BankAccount, CreditCard } from "@/lib/types";
+import { runSmsSync, SmsSyncDeferred, SmsSyncStopped } from "@/lib/sms/sync";
+import type { SmsMessage, SmsRecord, SmsState } from "@/lib/sms/types";
+import type { BankAccount, CreditCard, Transaction } from "@/lib/types";
 import { account } from "../relations/fixtures";
 import { HOUR, MINUTE, NOW, sms, state } from "./fixtures";
 
@@ -30,6 +30,9 @@ function setup(inbox: SmsMessage[], saved: SmsState | null = null) {
       return { messages, hasMore, next: hasMore ? messages[messages.length - 1].date + 1 : until };
     }),
     write: vi.fn(async (next: SmsState) => void (world.saved = next)),
+    log: vi.fn<(records: SmsRecord[]) => void>(),
+    settle: vi.fn(async () => true),
+    transactions: [] as Transaction[],
     run: (config = SMS_SYNC) =>
       runSmsSync({
         reader: { read: world.read },
@@ -38,6 +41,9 @@ function setup(inbox: SmsMessage[], saved: SmsState | null = null) {
         owners: () => world.owners,
         saveAccount: (next) => void (world.owners.bankAccounts = world.owners.bankAccounts.map((item) => (item.id === next.id ? next : item))),
         saveCard: () => undefined,
+        saveRecords: world.log,
+        settlePending: () => world.settle(),
+        transactions: () => world.transactions,
         isActive: () => world.active,
         now: () => world.now,
         config,
@@ -131,6 +137,84 @@ describe("runSmsSync", () => {
     expect(world.owners.bankAccounts.map(({ balance }) => balance)).toEqual([700, 350]);
     expect(new Set(world.saved?.records.map(({ transferId }) => transferId)).size).toBe(1);
     expect(world.saved?.records[0].transferId).toBeTruthy();
+  });
+
+  it("uses the balance left by a queued change, so a queued spend isn't counted twice", async () => {
+    const world = setup([spend(100, NOW - 5 * MINUTE)]);
+    world.settle.mockImplementationOnce(async () => {
+      world.owners.bankAccounts = [account("a1", { balance: 900, balanceUpdatedOn: new Date(NOW - 4 * MINUTE).toISOString() })];
+      return true;
+    });
+    await world.run();
+    expect(world.owners.bankAccounts[0].balance).toBe(900);
+  });
+
+  it("keeps a newer SMS balance over an older queued set", async () => {
+    const world = setup([sms("VM-HDFCBK", "Rs.100.00 debited from a/c XX5678. Avl bal Rs 640.00", NOW - MINUTE)]);
+    world.settle.mockImplementationOnce(async () => {
+      world.owners.bankAccounts = [account("a1", { balance: 5000, balanceUpdatedOn: new Date(NOW - HOUR).toISOString() })];
+      return true;
+    });
+    await world.run();
+    expect(world.owners.bankAccounts[0].balance).toBe(640);
+  });
+
+  it.each([0, 1])("skips the run and leaves the cursor when pending changes can't settle (after %i good tries)", async (passes) => {
+    const saved = state({ cursor: NOW - HOUR });
+    const world = setup([spend(100)], saved);
+    for (let index = 0; index < passes; index++) world.settle.mockResolvedValueOnce(true);
+    world.settle.mockResolvedValueOnce(false);
+    await expect(world.run()).rejects.toBeInstanceOf(SmsSyncDeferred);
+    expect(world.saved).toBe(saved);
+    expect(world.owners.bankAccounts[0].balance).toBe(1000);
+    expect(world.log).not.toHaveBeenCalled();
+    await world.run();
+    expect(world.owners.bankAccounts[0].balance).toBe(900);
+  });
+
+  it("keeps an unmatched message and counts it once its account is added", async () => {
+    const other = sms("VM-ICICIT", "ICICI Bank Acct XX321 is credited with Rs 300.00 on 01-Dec-26 from TEST HOLDER. UPI:633400001234.", NOW - MINUTE);
+    const world = setup([other, spend(100)]);
+    await world.run();
+    expect(world.saved?.unmatched).toHaveLength(1);
+    expect(JSON.stringify(world.saved)).not.toMatch(/credited|TEST HOLDER|ICICI Bank/);
+
+    world.now = NOW + 5 * HOUR;
+    expect(await world.run()).toMatchObject({ processed: 0, updates: 0 });
+    expect(world.saved?.unmatched).toHaveLength(1);
+
+    world.owners.bankAccounts.push(account("a2", { bank: "icici", accountNumber: "000401234321", balance: 50, balanceUpdatedOn: new Date(NOW - HOUR).toISOString() }));
+    world.now = NOW + 6 * HOUR;
+    await world.run();
+    expect(world.owners.bankAccounts.map(({ balance }) => balance)).toEqual([900, 350]);
+    expect(world.saved?.unmatched).toEqual([]);
+    expect(world.log.mock.lastCall?.[0]).toMatchObject([{ target: { id: "a2" }, amount: 300 }]);
+    await world.run();
+    expect(world.owners.bankAccounts[1].balance).toBe(350);
+  });
+
+  it("logs a merged duplicate again under its first fingerprint, and nothing when it adds nothing", async () => {
+    const world = setup([spend(100, NOW - 3 * MINUTE, "633400000100")]);
+    await world.run();
+    const [[first]] = world.log.mock.calls[0];
+    world.inbox.push(sms("VM-HDFCBK", "Rs.100.00 debited from a/c XX5678. Avl bal Rs 890.00", NOW - 2 * MINUTE));
+    await world.run();
+    expect(world.log.mock.calls[1][0]).toEqual([expect.objectContaining({ fingerprint: first.fingerprint, balance: 890, reference: "633400000100" })]);
+    expect(world.owners.bankAccounts[0].balance).toBe(890);
+    world.inbox.push(sms("VM-HDFCBK", "Rs.100.00 debited from a/c XX5678. Avl bal Rs 890.00", NOW - MINUTE));
+    await world.run();
+    expect(world.log).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't count or log a message for money already posted by hand", async () => {
+    const world = setup([sms("VM-HDFCBK", "Rs.100.00 withdrawn from a/c XX5678 at MAIN ROAD ATM.", NOW - MINUTE)]);
+    const at = new Date(NOW - 2 * MINUTE).toISOString();
+    const out: Transaction = { id: "out", source: "manual", target: { collection: "bankAccounts", id: "a1" }, title: "", at, device: "web", direction: "debit", amount: 100, delta: -100, kind: "transfer", mode: "move", idempotencyKey: "transfer:1:out" };
+    world.transactions = [out, { ...out, id: "in", target: { collection: "holdings", id: "cash" }, direction: "credit", idempotencyKey: "transfer:1:in" }];
+    await world.run();
+    expect(world.owners.bankAccounts[0].balance).toBe(1000);
+    expect(world.log).not.toHaveBeenCalled();
+    expect(world.saved?.records).toHaveLength(1);
   });
 
   it("keeps no SMS text in its state", async () => {

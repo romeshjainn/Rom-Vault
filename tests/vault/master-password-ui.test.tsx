@@ -180,13 +180,13 @@ describe("LockScreen notices", () => {
     ["keys_changed_elsewhere", /Your vault keys changed on another device/],
   ])("explains %s", async (notice, pattern) => {
     mocks.session = baseSession({ status: "locked", lockNotice: notice });
-    await act(async () => root.render(<LockScreen onForgot={() => {}} />));
+    await act(async () => root.render(<LockScreen claimAutoPrompt={() => false} onForgot={() => {}} />));
     expect(document.querySelector('[role="status"]')?.textContent).toMatch(pattern);
   });
 
   it("shows no notice after a normal lock", async () => {
     mocks.session = baseSession({ status: "locked" });
-    await act(async () => root.render(<LockScreen onForgot={() => {}} />));
+    await act(async () => root.render(<LockScreen claimAutoPrompt={() => false} onForgot={() => {}} />));
     expect(text()).toContain("Enter your master password to continue.");
     expect(text()).not.toMatch(/changed/);
   });

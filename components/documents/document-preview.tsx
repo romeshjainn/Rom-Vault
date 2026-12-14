@@ -186,8 +186,8 @@ export function DocumentPreview({ files, empty }: DocumentPreviewProps) {
 
       {files.length > 1 && (
         <ul className="flex gap-2 overflow-x-auto border-t px-3 py-2.5" aria-label="Attachments">
-          {files.map((file) => (
-            <li key={file.id} className="shrink-0">
+          {[...files.filter((file) => !file.derivedFrom?.length), ...files.filter((file) => file.derivedFrom?.length)].map((file, index, ordered) => (
+            <li key={file.id} className={cn("shrink-0", file.derivedFrom?.length && !ordered[index - 1]?.derivedFrom?.length && "ml-2 border-l pl-3")}>
               <button
                 type="button"
                 onClick={() => setActiveId(file.id)}

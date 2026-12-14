@@ -9,6 +9,7 @@ import { AUTH_MESSAGES, authNoticeFor } from "@/lib/auth/messages";
 import { clearPasswordHandoff, holdPasswordHandoff } from "@/lib/auth/password-handoff";
 import { sanitizeNext } from "@/lib/auth/redirect";
 import { isNavigationError, safeAction } from "@/lib/auth/safe-action";
+import { clearWidgets } from "@/lib/widgets/native";
 import { FormField } from "@/components/common/form-field";
 import { AuthCard } from "@/components/auth/auth-card";
 import { FormMessage } from "@/components/auth/form-message";
@@ -59,6 +60,7 @@ export function LoginForm() {
 
   useEffect(() => {
     clearPasswordHandoff();
+    void clearWidgets().catch(() => undefined);
     return () => setPassword("");
   }, []);
 

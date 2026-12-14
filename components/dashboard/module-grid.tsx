@@ -33,7 +33,7 @@ export function ModuleGrid({ counts, pinned, className }: ModuleGridProps) {
   const modules = resolvePinnedModules(pinned).rest;
   return (
     <DashboardSection title="Your vault" className={className}>
-      <ul className="grid grid-cols-4 gap-x-1 gap-y-3 md:grid-cols-6 md:gap-y-4 xl:grid-cols-12">
+      <ul className="grid grid-cols-4 gap-x-2 gap-y-3 md:grid-cols-6 md:gap-y-4 lg:grid-cols-5 xl:grid-cols-6">
         {modules.map((item) => (
           <li key={item.href}>
             <ModuleTile item={item} count={counts[item.href]} />

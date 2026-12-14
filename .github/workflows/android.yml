@@ -1,0 +1,238 @@
+name: Android
+
+# Publishing needs the android-release environment: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+# ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD as secrets, and the variable ANDROID_CERT_SHA256.
+# Without them everything is still compiled and tested, and nothing is published.
+# See docs/romos/RELEASING_ANDROID.md.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release. Untick to only build, sign and check it.
+        type: boolean
+        default: true
+      notes:
+        description: What's new, shown in the app as plain text (optional)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JAVA_VERSION: "21"
+  ANDROID_PLATFORM: "37.0"
+  ANDROID_BUILD_TOOLS: "36.0.0"
+
+jobs:
+  plan:
+    name: Check for native changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      release: ${{ steps.plan.outputs.release }}
+      version_code: ${{ steps.plan.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Read the published releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+      - name: Decide what to build
+        id: plan
+        env:
+          RELEASES_FILE: ${{ runner.temp }}/releases.json
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          CAN_RELEASE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+          FORCE_RELEASE: ${{ github.event_name == 'workflow_dispatch' }}
+        run: node scripts/android-plan.mjs
+
+  build:
+    name: Compile and test the Android app
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle
+            android/gradle.properties
+            android/gradle/wrapper/gradle-wrapper.properties
+            package-lock.json
+      - name: Install the Android SDK parts
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS" < /dev/null
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Sync Capacitor
+        run: npx cap sync android
+      - name: Compile a debug build and run the JUnit tests
+        working-directory: android
+        run: bash ./gradlew assembleDebug testDebugUnitTest
+      - name: Keep the test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports
+          path: android/app/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Build the unsigned release
+        if: needs.plan.outputs.release == 'true'
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ needs.plan.outputs.version_code }}
+        run: |
+          bash ./gradlew assembleRelease bundleRelease "-PvaultVersionCode=$VERSION_CODE"
+          mkdir -p "$RUNNER_TEMP/unsigned"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/unsigned/app.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/unsigned/app.aab"
+      - name: Hand the unsigned files to the signing job
+        if: needs.plan.outputs.release == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-do-not-install
+          path: ${{ runner.temp }}/unsigned/
+          if-no-files-found: error
+          retention-days: 1
+
+  ci:
+    name: CI
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Sign and publish
+    needs: [plan, build, ci]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: android-release
+    permissions:
+      contents: write
+    steps:
+      - name: Check the signing setup
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_CERT_SHA256; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning title=Android release skipped::Nothing was signed or published. Not set:$missing. See docs/romos/RELEASING_ANDROID.md."
+            printf '### Android release skipped\nNothing was signed or published. Not set:%s\n' "$missing" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/download-artifact@v8
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          name: unsigned-do-not-install
+          path: ${{ runner.temp }}/unsigned
+      - name: Install the signing tools
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;$ANDROID_BUILD_TOOLS" < /dev/null
+          echo "BUILD_TOOLS=$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS" >> "$GITHUB_ENV"
+      - name: Sign
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode --ignore-garbage > "$keystore"
+          mkdir -p "$RUNNER_TEMP/signed"
+          "$BUILD_TOOLS/zipalign" -f -P 16 4 "$RUNNER_TEMP/unsigned/app.apk" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --v4-signing-enabled false --out "$RUNNER_TEMP/signed/app.apk" "$RUNNER_TEMP/aligned.apk"
+          jarsigner -keystore "$keystore" -storepass:env ANDROID_KEYSTORE_PASSWORD -keypass:env ANDROID_KEY_PASSWORD \
+            -signedjar "$RUNNER_TEMP/signed/app.aab" "$RUNNER_TEMP/unsigned/app.aab" "$ANDROID_KEY_ALIAS" > /dev/null
+      - name: Check the key, package and version, then write the release files
+        id: package
+        if: steps.signing.outputs.ready == 'true'
+        env:
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          VERSION_CODE: ${{ needs.plan.outputs.version_code }}
+        run: |
+          node scripts/android-package.mjs "$RUNNER_TEMP/signed/app.apk" "$RUNNER_TEMP/signed/app.aab" "$RUNNER_TEMP/release"
+          mkdir -p "$RUNNER_TEMP/bundle"
+          cp "$RUNNER_TEMP/signed/app.aab" "$RUNNER_TEMP/bundle/rom-vault-$VERSION_CODE.aab"
+      - name: Keep the signed AAB
+        if: steps.signing.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rom-vault-aab-${{ needs.plan.outputs.version_code }}
+          path: ${{ runner.temp }}/bundle/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish the GitHub Release
+        if: steps.signing.outputs.ready == 'true' && (github.event_name != 'workflow_dispatch' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION_NAME: ${{ steps.package.outputs.version_name }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION_NAME"
+          gh release create "$tag" "$RUNNER_TEMP/release/rom-vault.apk" "$RUNNER_TEMP/release/rom-vault.json" \
+            --target "$GITHUB_SHA" --title "Vault $VERSION_NAME" --notes "${NOTES:-Vault $VERSION_NAME for Android.}" --latest
+          gh release download "$tag" --dir "$RUNNER_TEMP/published"
+          cmp "$RUNNER_TEMP/release/rom-vault.apk" "$RUNNER_TEMP/published/rom-vault.apk"
+          cmp "$RUNNER_TEMP/release/rom-vault.json" "$RUNNER_TEMP/published/rom-vault.json"
+          printf '### Published %s\nPhones with the in-app updater will offer it at the next check.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"

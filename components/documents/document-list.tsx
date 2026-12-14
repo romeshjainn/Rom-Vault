@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Layers, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers, Pin, Plus } from "lucide-react";
 import type { VaultDocument } from "@/lib/types";
-import { documentCategories, groupDocumentSets } from "@/lib/document-types";
+import { documentCategories, groupDocumentSets, isPinned } from "@/lib/document-types";
 import { plural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DocumentAction } from "@/components/documents/document-actions-menu";
@@ -75,12 +75,23 @@ export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction
       );
     });
 
+  const pinned = documents.filter(isPinned);
   const groups = documentCategories
-    .map((category) => ({ category, docs: documents.filter((doc) => category.types.includes(doc.type)) }))
+    .map((category) => ({ category, docs: documents.filter((doc) => !isPinned(doc) && category.types.includes(doc.type)) }))
     .filter((group) => group.docs.length > 0);
 
   return (
     <div className="space-y-8">
+      {pinned.length > 0 && (
+        <section aria-labelledby="group-pinned">
+          <h3 id="group-pinned" className="mb-2.5 flex items-center gap-2 text-sm font-semibold tracking-tight">
+            <Pin className="size-3.5 text-primary" aria-hidden />
+            Pinned
+            <span className="font-normal text-muted-foreground tabular-nums">{pinned.length}</span>
+          </h3>
+          <ul className={listClass}>{pinned.map(row)}</ul>
+        </section>
+      )}
       {groups.map(({ category, docs }) => (
         <section key={category.id} aria-labelledby={`group-${category.id}`}>
           <h3 id={`group-${category.id}`} className="mb-2.5 flex items-baseline gap-2 text-sm font-semibold tracking-tight">

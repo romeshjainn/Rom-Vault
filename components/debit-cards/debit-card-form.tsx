@@ -24,12 +24,10 @@ import { CardScanner } from "@/components/cards/card-scanner";
 import { CardNetworkField, cardNetworkId } from "@/components/cards/card-network-field";
 import { CardSecretFields, cardCvvId, cardPinId } from "@/components/cards/card-secret-fields";
 import { CardControlsFields } from "@/components/cards/card-controls-fields";
-import { CARD_LIMIT_MAX, cardLimitId, useCardLimits } from "@/components/cards/use-card-limits";
+import { cardLimitId, useCardLimits } from "@/components/cards/use-card-limits";
 import { focusCustomField, focusField } from "@/components/cards/focus-field";
 
 export const DEBIT_CARD_FORM_ID = "debit-card-form";
-
-export const DEBIT_LIMIT_MAX = CARD_LIMIT_MAX;
 
 type DebitCardFormProps = {
   card?: DebitCard;

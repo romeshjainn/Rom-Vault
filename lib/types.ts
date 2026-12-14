@@ -23,6 +23,7 @@ export type Profile = {
   country: string;
   vaultId: string;
   memberSince: string;
+  avatar?: DocumentFile;
 };
 
 export type StorageUsage = {
@@ -94,6 +95,7 @@ export type DocumentFile = {
   pages?: number;
   mime?: AttachmentMime;
   sizeBytes?: number;
+  derivedFrom?: string[];
   sha256?: string;
   wrappedKey?: Envelope;
 };
@@ -126,6 +128,7 @@ export type VaultDocument = {
   set?: string;
   reminderDays?: number;
   favorite?: boolean;
+  pinnedAt?: string;
   links?: ItemRef[];
 };
 
@@ -228,7 +231,23 @@ export type BalanceTracking = {
   balanceHistory?: BalanceChange[];
 };
 
-export type BankId = "hdfc" | "sbi" | "icici" | "axis" | "kotak" | "other";
+export type BankId =
+  | "hdfc"
+  | "sbi"
+  | "icici"
+  | "axis"
+  | "kotak"
+  | "au"
+  | "yes"
+  | "indusind"
+  | "idfc"
+  | "pnb"
+  | "bob"
+  | "canara"
+  | "union"
+  | "federal"
+  | "idbi"
+  | "other";
 
 export type BankAccountType = "Savings" | "Salary" | "Current" | "NRE" | "NRO";
 
@@ -258,7 +277,7 @@ export type BankAccount = BalanceTracking & {
   links?: ItemRef[];
 };
 
-export type CardNetwork = "visa" | "mastercard" | "rupay" | "amex";
+export type CardNetwork = "visa" | "mastercard" | "rupay" | "amex" | "diners" | "discover" | "jcb" | "unionpay";
 
 export type CardControls = {
   online?: boolean;
@@ -361,7 +380,7 @@ export type CreditCard = BalanceTracking & CardLimits & {
   links?: ItemRef[];
 };
 
-export type HoldingKind = "wallet" | "cash" | "mutual-fund" | "stock";
+export type HoldingKind = "wallet" | "cash" | "mutual-fund" | "stock" | "pf";
 
 export type Holding = BalanceTracking & {
   id: string;
@@ -369,6 +388,7 @@ export type Holding = BalanceTracking & {
   name: string;
   amount: number;
   invested?: number;
+  pf?: { uan?: string; employer?: string };
 };
 
 export type MoneyCollection = "bankAccounts" | "creditCards" | "holdings";
@@ -376,6 +396,8 @@ export type MoneyCollection = "bankAccounts" | "creditCards" | "holdings";
 export type TransactionSource = "sms" | "manual" | "edit";
 
 export type TransactionMode = "set" | "spent" | "paid" | "move";
+
+export type TransactionKind = "balance" | "salary" | "pf-contribution" | "pf-adjustment" | "lend" | "borrow" | "repay" | "transfer";
 
 export type Transaction = {
   id: string;
@@ -394,6 +416,10 @@ export type Transaction = {
   amount?: number;
   counterparty?: string;
   reference?: string;
+  kind?: TransactionKind;
+  idempotencyKey?: string;
+  pf?: { employee: number; employer?: number };
+  links?: { debtId?: string; reminderId?: string };
 };
 
 export type NoteType = "note" | "link";
@@ -420,6 +446,13 @@ export type NoteItem = {
 
 export type ReminderRepeat = "monthly" | "yearly";
 
+export type SalaryConfig = {
+  amount: number;
+  accountId: string;
+  pf?: { employee: number; employer?: number; holdingId: string };
+  alertDays?: number[];
+};
+
 export type Reminder = {
   id: string;
   title: string;
@@ -434,6 +467,23 @@ export type Reminder = {
   repeat?: { every: ReminderRepeat; day: number };
   alertDays?: number[];
   completedAt?: string;
+  salary?: SalaryConfig;
+  recharge?: { provider?: string; number?: string; validUntil: string; remindOn?: string };
+  debtId?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type DebtDirection = "i-owe" | "owed-to-me";
+
+export type Debt = {
+  id: string;
+  direction: DebtDirection;
+  counterparty: string;
+  amount: number;
+  dueDate?: string;
+  settledAt?: string;
+  note?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -465,10 +515,15 @@ export type OwedEntry = {
   amount: number;
 };
 
+export type MoneyCategoryId = "bank-accounts" | "credit-cards" | "debit-cards" | "wallets" | "pf-investments" | "money-owed";
+
 export type Preferences = {
   maskByDefault: boolean;
   moneyExcluded?: MoneyCountable[];
   moneyOwed?: OwedEntry[];
   cardReminders?: CardReminderSettings;
   pinnedModules?: string[];
+  moneyOrder?: MoneyCategoryId[];
+  lastBackupAt?: string;
+  migrationsApplied?: { id: string; appliedAt: string }[];
 };

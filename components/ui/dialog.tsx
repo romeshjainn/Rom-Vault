@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "cn"
+import { useOverlayContent } from "@/lib/use-overlay-content"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
@@ -55,6 +56,8 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const handlers = useOverlayContent(props)
+
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -65,6 +68,7 @@ function DialogContent({
           className
         )}
         {...props}
+        {...handlers}
       >
         {children}
         {showCloseButton && (

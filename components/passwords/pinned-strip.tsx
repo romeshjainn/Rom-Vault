@@ -23,7 +23,7 @@ export function PinnedStrip({ credentials, onOpen, onPasswordCopied }: PinnedStr
         </h3>
         <p className="text-xs text-muted-foreground">Tap the key to copy the password</p>
       </div>
-      <ul className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-5">
+      <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-5">
         {credentials.map((credential) => (
           <li
             key={credential.id}

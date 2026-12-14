@@ -74,6 +74,17 @@ export function CardUsage({ card, show }: CardUsageProps) {
           )}
         />
       )}
+
+      {hasLimit && (
+        <p className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span>
+            Credit limit <span className="font-mono tabular-nums">{amount(card.creditLimit, show)}</span>
+          </span>
+          <span>
+            <span className="font-mono tabular-nums">{Math.round(used)}%</span> utilised
+          </span>
+        </p>
+      )}
     </section>
   );
 }

@@ -105,9 +105,10 @@ describe("expiry and reminders", () => {
 
 describe("completeness", () => {
   it("lists missing number, expiry and file for the type", () => {
-    expect(missingParts(doc({ expiresOn: "2030-01-01" }))).toEqual([]);
-    expect(missingParts(doc({ number: "", files: [] }))).toEqual(["number", "expiry", "file"]);
-    expect(missingParts(doc({ type: "certificate", number: "", files: [] }))).toEqual(["file"]);
+    const full = { nationality: "Indian", dob: "1990-01-01" };
+    expect(missingParts(doc({ expiresOn: "2030-01-01", values: full }))).toEqual([]);
+    expect(missingParts(doc({ number: "", files: [], values: full }))).toEqual(["number", "expiry", "file"]);
+    expect(missingParts(doc({ type: "certificate", number: "", files: [], values: { course: "B.Tech", year: "2016" } }))).toEqual(["file"]);
     expect(missingParts(doc({ type: "custom", number: "", expiresOn: undefined }))).toEqual([]);
     expect(describeMissing(["number", "expiry", "file"])).toBe("Missing number, expiry date and file");
     expect(describeMissing(["file"])).toBe("Missing file");

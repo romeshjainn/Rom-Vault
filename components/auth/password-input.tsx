@@ -27,18 +27,21 @@ export function PasswordInput({ id, error, className, ...props }: PasswordInputP
         className={cn(inputClass, "pr-11", className)}
         {...props}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-pressed={shown}
-        aria-controls={id}
-        aria-label={shown ? "Hide password" : "Show password"}
-        onClick={() => setShown((value) => !value)}
-        className="absolute top-1/2 right-0.5 size-10 -translate-y-1/2 text-muted-foreground md:size-8"
-      >
-        {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-      </Button>
+      <div className="absolute inset-y-0 right-0.5 flex items-center">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-pressed={shown}
+          aria-controls={id}
+          aria-label={shown ? "Hide password" : "Show password"}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => setShown((value) => !value)}
+          className="size-10 text-muted-foreground active:not-aria-[haspopup]:translate-y-0 md:size-8"
+        >
+          {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+        </Button>
+      </div>
     </div>
   );
 }

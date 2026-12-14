@@ -6,6 +6,7 @@ import {
   outboxEntrySchema,
   remoteRowSchema,
   syncMetaSchema,
+  VAULT_COLLECTIONS,
 } from "@/lib/sync/schema";
 import type {
   AttachmentCacheRecord,
@@ -37,9 +38,15 @@ export type SyncMeta = {
   lastSyncAt: string | null;
 };
 
-export type SyncMetaRead = SyncMeta & { corrupt: boolean };
+export type SyncMetaRead = SyncMeta & { corrupt: boolean; covered: boolean };
 
 export type OutboxCompletion = "removed" | "rebased" | "missing";
+
+export type QueuedChange = {
+  change: Required<Pick<LocalChange, "clientUpdatedAt">> & LocalChange;
+  baseRevision: number;
+  order: number;
+};
 
 export type LocalDb = {
   readonly name: string;
@@ -49,12 +56,13 @@ export type LocalDb = {
   putMirrorRows(rows: RemoteRow[]): Promise<void>;
   deleteMirrorRows(ids: string[]): Promise<void>;
   commitStaging(): Promise<number>;
+  markMirrorCovered(cursor: number): Promise<void>;
   resetMirror(): Promise<void>;
   setRepairIds(ids: string[]): Promise<void>;
   setLastSyncAt(value: string): Promise<void>;
   readOutbox(): Promise<{ entries: OutboxEntry[]; corruptIds: string[] }>;
   outboxIds(): Promise<Set<string>>;
-  enqueue(change: Required<Pick<LocalChange, "clientUpdatedAt">> & LocalChange, baseRevision: number, order: number): Promise<OutboxEntry>;
+  enqueueAll(queued: readonly QueuedChange[]): Promise<OutboxEntry[]>;
   completeOutbox(id: string, version: number, revision: number): Promise<OutboxCompletion>;
   rebaseOutbox(id: string, revision: number): Promise<void>;
   discardOutbox(id: string, version: number): Promise<boolean>;
@@ -93,6 +101,22 @@ const QUERY_PREFIX = "query:";
 const PENDING_DELETES_KEY = "pendingAttachmentDeletes";
 const PENDING_DELETE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Kept inside "items" on purpose. Builds that don't know it treat it as a corrupt row and delete it, so if it is
+// missing, or its cursor is behind, another build has touched the mirror and may have skipped collections.
+const COVERAGE_ID = "~collections";
+const COVERED_COLLECTIONS = [...VAULT_COLLECTIONS].sort().join(",");
+
+type Coverage = { id: typeof COVERAGE_ID; collections: string; cursor: number };
+
+function coverageAt(cursor: number): Coverage {
+  return { id: COVERAGE_ID, collections: COVERED_COLLECTIONS, cursor };
+}
+
+function readCoverage(value: unknown): number | null {
+  const coverage = value as Partial<Coverage> | undefined;
+  return coverage?.collections === COVERED_COLLECTIONS && typeof coverage.cursor === "number" ? coverage.cursor : null;
+}
+
 export function localDbName(userId: string): string {
   if (!USER_ID.test(userId)) throw new SyncError("local_storage");
   return `vault-${userId}`;
@@ -106,6 +130,12 @@ function parseRow(value: unknown): RemoteRow | null {
 function parseEntry(value: unknown): OutboxEntry | null {
   const parsed = outboxEntrySchema.safeParse(value);
   return parsed.success ? (parsed.data as OutboxEntry) : null;
+}
+
+function isFromNewerBuild(value: unknown): boolean {
+  const collection = (value as { collection?: unknown } | null | undefined)?.collection;
+  if (typeof collection !== "string" || (VAULT_COLLECTIONS as readonly string[]).includes(collection)) return false;
+  return parseEntry({ ...(value as object), collection: VAULT_COLLECTIONS[0] }) !== null;
 }
 
 function stripPending(row: RemoteRow): RemoteRow {
@@ -159,19 +189,21 @@ export function openLocalDb(userId: string): LocalDb {
     return handle;
   }
 
-  async function readOutboxRaw(database: Db): Promise<{ entries: OutboxEntry[]; corruptIds: string[] }> {
+  async function readOutboxRaw(database: Db): Promise<{ entries: OutboxEntry[]; corruptIds: string[]; held: number }> {
     const tx = database.transaction("outbox", "readonly");
     const [values, keys] = await Promise.all([tx.store.getAll(), tx.store.getAllKeys()]);
     await tx.done;
     const entries: OutboxEntry[] = [];
     const corruptIds: string[] = [];
+    let held = 0;
     values.forEach((value, index) => {
       const entry = parseEntry(value);
       if (entry && entry.id === keys[index]) entries.push(entry);
+      else if (isFromNewerBuild(value)) held++;
       else corruptIds.push(String(keys[index]));
     });
     entries.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1));
-    return { entries, corruptIds };
+    return { entries, corruptIds, held };
   }
 
   const api: LocalDb = {
@@ -186,6 +218,7 @@ export function openLocalDb(userId: string): LocalDb {
         const rows: RemoteRow[] = [];
         const corruptIds: string[] = [];
         values.forEach((value, index) => {
+          if (keys[index] === COVERAGE_ID) return;
           const row = parseRow(value);
           if (row && row.id === keys[index]) rows.push(row);
           else corruptIds.push(String(keys[index]));
@@ -201,13 +234,16 @@ export function openLocalDb(userId: string): LocalDb {
     readSyncMeta: () =>
       wrapStorage(async () => {
         const database = await db();
-        const tx = database.transaction("meta", "readonly");
-        const [cursor, ready, stagingCursor, repairIds, lastSyncAt] = await Promise.all([
-          tx.store.get("cursor"),
-          tx.store.get("ready"),
-          tx.store.get("stagingCursor"),
-          tx.store.get("repairIds"),
-          tx.store.get("lastSyncAt"),
+        const tx = database.transaction(["meta", "items", "staging"], "readonly");
+        const meta = tx.objectStore("meta");
+        const [cursor, ready, stagingCursor, repairIds, lastSyncAt, coverage, stagingCoverage] = await Promise.all([
+          meta.get("cursor"),
+          meta.get("ready"),
+          meta.get("stagingCursor"),
+          meta.get("repairIds"),
+          meta.get("lastSyncAt"),
+          tx.objectStore("items").get(COVERAGE_ID),
+          tx.objectStore("staging").get(COVERAGE_ID),
         ]);
         await tx.done;
         const parsed = syncMetaSchema.safeParse({
@@ -217,8 +253,13 @@ export function openLocalDb(userId: string): LocalDb {
           repairIds: repairIds ?? [],
           lastSyncAt: lastSyncAt ?? null,
         });
-        if (parsed.success) return { ...parsed.data, corrupt: false };
-        return { ...DEFAULT_META, corrupt: true };
+        if (!parsed.success) return { ...DEFAULT_META, corrupt: true, covered: false };
+        return {
+          ...parsed.data,
+          stagingCursor: readCoverage(stagingCoverage) === parsed.data.stagingCursor ? parsed.data.stagingCursor : 0,
+          corrupt: false,
+          covered: readCoverage(coverage) === parsed.data.cursor,
+        };
       }),
 
     writePage: (target, rows, cursor) =>
@@ -227,8 +268,10 @@ export function openLocalDb(userId: string): LocalDb {
         const tx = database.transaction([target, "meta"], "readwrite");
         const store = tx.objectStore(target);
         const meta = tx.objectStore("meta");
+        const covered = target === "staging" || readCoverage(await store.get(COVERAGE_ID)) !== null;
         await Promise.all([
           ...rows.map((row) => store.put(stripPending(row))),
+          ...(covered ? [store.put(coverageAt(cursor))] : []),
           meta.put(cursor, target === "items" ? "cursor" : "stagingCursor"),
         ]);
         await tx.done;
@@ -264,6 +307,7 @@ export function openLocalDb(userId: string): LocalDb {
         await items.clear();
         await Promise.all([
           ...rows.map((row) => items.put(row)),
+          items.put(coverageAt(cursor)),
           meta.put(cursor, "cursor"),
           meta.put(true, "ready"),
           meta.delete("stagingCursor"),
@@ -271,6 +315,14 @@ export function openLocalDb(userId: string): LocalDb {
         ]);
         await tx.done;
         return cursor;
+      }),
+
+    markMirrorCovered: (cursor) =>
+      wrapStorage(async () => {
+        const database = await db();
+        const tx = database.transaction(["items", "meta"], "readwrite");
+        await Promise.all([tx.objectStore("items").put(coverageAt(cursor)), tx.objectStore("meta").put(cursor, "cursor")]);
+        await tx.done;
       }),
 
     resetMirror: () =>
@@ -321,41 +373,53 @@ export function openLocalDb(userId: string): LocalDb {
         return new Set(keys.map(String));
       }),
 
-    enqueue: (change, baseRevision, order) =>
+    enqueueAll: (queued) =>
       wrapStorage(async () => {
         const database = await db();
         const tx = database.transaction("outbox", "readwrite");
-        const existing = parseEntry(await tx.store.get(change.id));
-        const deleted = change.deleted === true;
-        const entry: OutboxEntry = existing
-          ? {
-              ...existing,
-              collection: change.collection,
-              envelope: deleted ? null : change.envelope,
-              deleted,
-              clientUpdatedAt: change.clientUpdatedAt,
-              version: existing.version + 1,
-              failedCode: undefined,
-              touch: existing.touch === true && change.touch === true ? true : undefined,
-            }
-          : {
-              id: change.id,
-              collection: change.collection,
-              envelope: deleted ? null : change.envelope,
-              deleted,
-              clientUpdatedAt: change.clientUpdatedAt,
-              baseRevision,
-              order,
-              version: 1,
-              ...(change.touch === true ? { touch: true } : {}),
-            };
-        if (change.attachmentIds?.length && !deleted) entry.attachmentIds = change.attachmentIds;
-        else delete entry.attachmentIds;
-        if (entry.failedCode === undefined) delete entry.failedCode;
-        if (entry.touch === undefined) delete entry.touch;
-        await tx.store.put(entry);
-        await tx.done;
-        return entry;
+        const entries: OutboxEntry[] = [];
+        try {
+          for (const { change, baseRevision, order } of queued) {
+            const existing = parseEntry(await tx.store.get(change.id));
+            const deleted = change.deleted === true;
+            const entry: OutboxEntry = existing
+              ? {
+                  ...existing,
+                  collection: change.collection,
+                  envelope: deleted ? null : change.envelope,
+                  deleted,
+                  clientUpdatedAt: change.clientUpdatedAt,
+                  version: existing.version + 1,
+                  failedCode: undefined,
+                  touch: existing.touch === true && change.touch === true ? true : undefined,
+                }
+              : {
+                  id: change.id,
+                  collection: change.collection,
+                  envelope: deleted ? null : change.envelope,
+                  deleted,
+                  clientUpdatedAt: change.clientUpdatedAt,
+                  baseRevision,
+                  order,
+                  version: 1,
+                  ...(change.touch === true ? { touch: true } : {}),
+                };
+            if (change.attachmentIds?.length && !deleted) entry.attachmentIds = change.attachmentIds;
+            else delete entry.attachmentIds;
+            if (entry.failedCode === undefined) delete entry.failedCode;
+            if (entry.touch === undefined) delete entry.touch;
+            await tx.store.put(entry);
+            entries.push(entry);
+          }
+          await tx.done;
+          return entries;
+        } catch (error) {
+          tx.done.catch(() => undefined);
+          try {
+            tx.abort();
+          } catch {}
+          throw error;
+        }
       }),
 
     completeOutbox: (id, version, revision) =>
@@ -459,10 +523,10 @@ export function openLocalDb(userId: string): LocalDb {
     countOutbox: () =>
       wrapStorage(async () => {
         const database = await db();
-        const { entries } = await readOutboxRaw(database);
+        const { entries, held } = await readOutboxRaw(database);
         const failedEntries = entries.filter((entry) => entry.failedCode !== undefined);
         return {
-          pending: entries.length - failedEntries.length,
+          pending: entries.length - failedEntries.length + held,
           failed: failedEntries.length,
           failedCode: failedEntries[0]?.failedCode,
         };

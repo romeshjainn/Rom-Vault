@@ -21,6 +21,7 @@ import {
 } from "@/lib/vehicles";
 import { Button } from "@/components/ui/button";
 import { ConfirmDeleteDialog } from "@/components/common/confirm-delete-dialog";
+import { VehicleLinkedPapers } from "@/components/vehicles/vehicle-linked-papers";
 import { DocumentPreviewSheet } from "@/components/vehicles/document-preview-sheet";
 import { VehicleDocumentFormOverlay } from "@/components/vehicles/vehicle-document-form-overlay";
 import { LinkItemsPicker } from "@/components/relations/link-items-picker";
@@ -219,7 +220,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
             }}
           />
           <Upload className="size-4" aria-hidden />
-          Attach
+          <span className="max-sm:sr-only">Attach</span>
         </label>
       </li>
     );
@@ -241,6 +242,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
       </div>
 
       <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+        <VehicleLinkedPapers vehicle={vehicle} />
         {slots.flatMap((kind) => {
           const filed = documents.filter((document) => document.kind === kind);
           return filed.length > 0 ? filed.map(documentRow) : [emptySlot(kind)];

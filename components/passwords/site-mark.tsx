@@ -1,38 +1,32 @@
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 import type { Credential } from "@/lib/types";
 import { credentialCategories } from "@/lib/credentials";
+import { BrandLogo, resolveLogo, type BrandLogoSize } from "@/components/brand/brand-logo";
 
-function monogram(name: string) {
-  const words = name.replace(/[^A-Za-z0-9 ]/g, " ").trim().split(/\s+/);
-  return (words.length > 1 && words[1].length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 1)).toUpperCase();
-}
+type SiteMarkSize = "sm" | "md" | "lg";
 
-const siteMark = cva(
-  "inline-flex shrink-0 items-center justify-center font-semibold tracking-tight ring-1 ring-current/10 ring-inset select-none",
-  {
-    variants: {
-      size: {
-        sm: "size-9 rounded-lg text-sm",
-        md: "size-10 rounded-lg text-sm",
-        lg: "size-12 rounded-xl text-base",
-      },
-    },
-    defaultVariants: { size: "md" },
-  }
-);
+const sizes: Record<SiteMarkSize, { logo: BrandLogoSize; className: string }> = {
+  sm: { logo: "md", className: "size-9" },
+  md: { logo: "md", className: "" },
+  lg: { logo: "lg", className: "" },
+};
 
-type SiteMarkProps = { credential: Pick<Credential, "name" | "category"> } & VariantProps<typeof siteMark> &
-  React.ComponentProps<"span">;
+type SiteMarkProps = { credential: Pick<Credential, "name" | "category"> & { url?: string }; size?: SiteMarkSize } & Omit<
+  React.ComponentProps<"span">,
+  "children"
+>;
 
-export function SiteMark({ credential, size, className, ...props }: SiteMarkProps) {
+export function SiteMark({ credential, size = "md", className, ...props }: SiteMarkProps) {
+  const source = { url: credential.url, name: credential.name };
+  const resolved = resolveLogo(source);
+  const tint = resolved.kind === "icon" ? "bg-muted text-foreground" : credentialCategories[credential.category].tint;
+
   return (
-    <span
-      aria-hidden
-      className={cn(siteMark({ size }), credentialCategories[credential.category].tint, className)}
+    <BrandLogo
+      source={source}
+      size={sizes[size].logo}
+      className={cn("ring-1 ring-current/10 ring-inset", sizes[size].className, tint, className)}
       {...props}
-    >
-      {monogram(credential.name || "?")}
-    </span>
+    />
   );
 }

@@ -3,13 +3,15 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VaultState } from "@/lib/vault-store";
-import { account, creditCard, debitCard, doc, note } from "../relations/fixtures";
+import { account, creditCard, doc, note } from "../relations/fixtures";
 import { vaultState } from "./fixtures";
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   lock: vi.fn(),
   state: null as unknown as VaultState,
+  session: {} as Record<string, unknown>,
+  toggleOffline: vi.fn(),
   meta: {} as Record<string, { createdAt: string; updatedAt: string; accessedAt?: string }>,
 }));
 
@@ -18,10 +20,17 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mocks.push, replace: () => undefined, refresh: () => undefined, prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => ({ lock: mocks.lock, status: "unlocked", hasRecoveryKey: true, autoLockMinutes: 5, stayUnlocked: false }) }));
+vi.mock("@/lib/vault/session-provider", () => ({ useVaultSession: () => mocks.session }));
+vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
+vi.mock("@/app/(app)/settings/actions", () => ({ changeAccountPassword: async () => ({ status: "idle" }) }));
+vi.mock("@/components/settings/use-offline-toggle", () => ({
+  useOfflineToggle: () => ({ enabled: false, busy: false, canToggle: true, reason: null, toggle: mocks.toggleOffline }),
+}));
+vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("@/lib/vault-store", () => ({
   useVault: () => mocks.state,
   useItemMeta: () => mocks.meta,
+  useVaultSync: () => ({ engine: null, status: null }),
 }));
 
 const { CommandSearch } = await import("@/components/layout/command-search");
@@ -39,6 +48,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 29, 12, 0, 0));
   mocks.push.mockReset();
   mocks.meta = {};
+  mocks.session = { lock: mocks.lock, status: "unlocked", userId: "u1", hasRecoveryKey: true, autoLockMinutes: 5, lockOnHide: true, stayUnlocked: false, setStayUnlocked: vi.fn() };
   window.matchMedia = ((query: string) => ({
     matches: true,
     media: query,
@@ -184,40 +194,59 @@ describe("CommandSearch", () => {
 });
 
 describe("DashboardView", () => {
-  it("derives every number from the store and links recent items", async () => {
-    mocks.state = vaultState({
-      documents: [doc("d1", { title: "Passport", expiresOn: "2026-12-09" }), doc("d2", { title: "PAN" })],
-      bankAccounts: [account("a1")],
-      debitCards: [debitCard("dc1", "a1", { expiry: "12/30" })],
-      creditCards: [creditCard("cc1", undefined, { expiry: "10/26" })],
-      notes: [note("n1")],
-    });
+  it("shows exactly three money stats from the financial summary and drops the old sections", async () => {
+    mocks.state = vaultState(
+      {
+        documents: [doc("d1", { title: "Passport", expiresOn: "2026-12-09" }), doc("d2", { title: "PAN" })],
+        bankAccounts: [account("a1", { balance: 1000 })],
+        creditCards: [creditCard("cc1", undefined, { outstanding: 300 })],
+        notes: [note("n1")],
+      },
+      { preferences: { maskByDefault: false, moneyOwed: [{ id: "o1", name: "Rent", amount: 0.1 }, { id: "o2", name: "Loan", amount: 0.2 }] } } as unknown as Partial<VaultState>,
+    );
     mocks.meta = { n1: { createdAt: "2026-11-20T00:00:00Z", updatedAt: "2026-11-20T00:00:00Z" } };
     await render(<DashboardView />);
 
-    for (const label of ["Coming up", "Total Money", "Your vault", "Security", "Backup"]) expect(container.textContent).toContain(label);
-    expect(container.textContent).toContain("2 items to renew");
-    expect(container.textContent).toContain("Passport");
+    const stats = container.querySelector('[aria-label="Money at a glance"]')!;
+    expect(stats.querySelectorAll("a")).toHaveLength(3);
+    expect(stats.textContent).toContain("Total Money₹1,000");
+    expect(stats.textContent).toContain("Credit Card Liabilities₹300");
+    expect(stats.textContent).toContain("Money You Owe₹0.3");
+    for (const label of ["Your vault", "Quick actions"]) expect(container.textContent).toContain(label);
+    for (const label of ["Coming up", "Recent activity", "After card dues"]) expect(container.textContent).not.toContain(label);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain("Security");
+    expect(container.textContent).toContain("1 card bill needs attention and 1 item to renew");
     expect(container.textContent).not.toContain("Search your vault");
-    expect(container.textContent).not.toContain("Generate password");
-
-    const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/notes?id=n1");
-    expect(hrefs).toContain("/documents?id=d1");
-    expect(container.textContent).toContain("Added · Notes");
   });
 
-  it("marks a reminder due this week as done right from the dashboard", async () => {
-    const save = vi.fn();
-    const rent = { id: "r1", title: "Rent", date: "2026-11-30", files: [], urls: [], notify: false, bill: { amount: 25000 }, createdAt: "2026-11-01T00:00:00Z", updatedAt: "2026-11-01T00:00:00Z" };
-    mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] }, { reminders: [rent], actions: { save } } as unknown as Partial<VaultState>);
+  it("names only the setting that still blocks stay unlocked", async () => {
+    mocks.session = { ...mocks.session, autoLockMinutes: 0, lockOnHide: true };
+    await render(<DashboardView />);
+    const reason = document.getElementById("stay-unlocked-reason");
+    expect(reason?.textContent).toContain("Needs Lock when hidden off.");
+    expect(reason?.textContent).not.toContain("auto-lock");
+  });
+
+  it("offers backup, offline, change password and stay unlocked, and explains when stay unlocked is unavailable", async () => {
+    mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] });
     await render(<DashboardView />);
 
-    expect(container.textContent).toContain("1 reminder this week");
-    const done = container.querySelector<HTMLButtonElement>('button[aria-label="Mark Rent paid"]');
-    expect(done).not.toBeNull();
-    await act(async () => done!.click());
-    expect(save).toHaveBeenCalledWith("reminders", expect.objectContaining({ id: "r1", completedAt: expect.any(String) }));
+    const actions = [...container.querySelectorAll("section")].find((section) => section.querySelector("h2")?.textContent === "Quick actions")!;
+    for (const label of ["Backup", "Offline mode", "Change master password", "Stay unlocked"]) expect(actions.textContent).toContain(label);
+    const [offlineSwitch, stay] = [...actions.querySelectorAll<HTMLButtonElement>('button[role="switch"]')];
+    expect(offlineSwitch.disabled).toBe(false);
+    await act(async () => offlineSwitch.click());
+    expect(mocks.toggleOffline).toHaveBeenCalledWith(true);
+    expect(stay.disabled).toBe(true);
+    expect(actions.textContent).toContain("Needs auto-lock set to Never and Lock when hidden off.");
+    expect(actions.textContent).toContain("auto-lock set to Never");
+
+    mocks.session = { ...mocks.session, autoLockMinutes: 0, lockOnHide: false };
+    await render(<DashboardView />);
+    const enabled = container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')[1];
+    expect(enabled.disabled).toBe(false);
+    await act(async () => enabled.click());
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("Stay unlocked after a restart?");
   });
 
   it("shows pinned apps above Your vault and leaves them out of the grid", async () => {

@@ -1,5 +1,5 @@
-import type { Reminder, ReminderRepeat } from "@/lib/types";
-import { daysUntil, expiryTextClass, expiryTone, formatDate, formatTime, localDateIso, plural, relativeDay } from "@/lib/format";
+import type { Debt, Reminder, ReminderRepeat } from "@/lib/types";
+import { daysUntil, expiryTextClass, expiryTone, formatDate, formatInr, formatShortDate, formatTime, localDateIso, plural, relativeDay } from "@/lib/format";
 import { isIsoDate, isYearlessDate, validateBirthday, validateDate } from "@/lib/validation/date";
 import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation/money";
 import { validateNotes, validateTitle } from "@/lib/validation/text";
@@ -209,9 +209,25 @@ function alertOffsets(alertDays: number[] | undefined) {
   return alertDays && alertDays.length > 0 ? [...new Set(alertDays)] : [0];
 }
 
-function notificationBody(reminder: Reminder, date: string, daysBefore: number) {
+export type PlanOptions = { showAmounts?: boolean; debts?: Debt[] };
+
+const DEBT_ALERT_DAYS = [1, 0];
+
+function whenWord(daysBefore: number) {
+  return daysBefore === 0 ? "today" : daysBefore === 1 ? "tomorrow" : `in ${plural(daysBefore, "day")}`;
+}
+
+function notificationBody(reminder: Reminder, date: string, daysBefore: number, showAmounts: boolean) {
+  if (reminder.salary) {
+    const amount = showAmounts ? ` of ${formatInr(reminder.salary.amount)}` : "";
+    return `Salary${amount} expected ${whenWord(daysBefore)}`;
+  }
+  if (reminder.recharge) {
+    const until = formatShortDate(reminder.recharge.validUntil);
+    return daysBefore === 0 ? `Recharge valid until ${until}` : `Recharge valid until ${until}, reminder ${whenWord(daysBefore)}`;
+  }
   if (!reminder.birthday) {
-    const when = daysBefore === 0 ? "today" : daysBefore === 1 ? "tomorrow" : `in ${plural(daysBefore, "day")}`;
+    const when = whenWord(daysBefore);
     return daysBefore === 0 ? `Due ${reminderWhen({ ...reminder, date })}` : `Due ${when}, ${reminderWhen({ ...reminder, date })}`;
   }
   if (daysBefore > 0) return daysBefore === 1 ? "Birthday tomorrow" : `Birthday in ${plural(daysBefore, "day")}`;
@@ -219,7 +235,29 @@ function notificationBody(reminder: Reminder, date: string, daysBefore: number) 
   return age ? `Birthday today, turning ${age}` : "Birthday today";
 }
 
-export function planReminderNotifications(reminders: Reminder[], now: Date): ReminderPlan {
+function debtNotifications(debts: Debt[], now: Date, showAmounts: boolean, plan: ReminderPlan) {
+  for (const debt of debts) {
+    if (debt.settledAt || !debt.dueDate || debt.amount <= 0) continue;
+    const title = debt.direction === "i-owe" ? `Pay ${debt.counterparty}` : `${debt.counterparty} owes you`;
+    for (const daysBefore of DEBT_ALERT_DAYS) {
+      const at = alertAt({ date: debt.dueDate }, daysBefore);
+      const group = `debt:${debt.id}:${at}`;
+      plan.activeGroups.add(group);
+      if (at <= now.getTime()) continue;
+      const shown = showAmounts ? `${formatInr(debt.amount)} ` : "";
+      plan.planned.push({
+        key: `${REMINDER_SOURCE}:${group}`,
+        group,
+        title,
+        body: `${shown}due ${whenWord(daysBefore)}, ${formatShortDate(debt.dueDate)}`.replace(/^./, (letter) => letter.toUpperCase()),
+        at,
+        path: IMPORTANT_DATES_HREF,
+      });
+    }
+  }
+}
+
+export function planReminderNotifications(reminders: Reminder[], now: Date, { showAmounts = true, debts = [] }: PlanOptions = {}): ReminderPlan {
   const plan: ReminderPlan = { planned: [], activeGroups: new Set() };
   for (const reminder of reminders) {
     if (reminder.completedAt || !reminder.notify) continue;
@@ -233,13 +271,14 @@ export function planReminderNotifications(reminders: Reminder[], now: Date): Rem
           key: `${REMINDER_SOURCE}:${group}`,
           group,
           title: reminder.title,
-          body: notificationBody(reminder, date, daysBefore),
+          body: notificationBody(reminder, date, daysBefore, showAmounts),
           at,
           path: reminderHref(reminder.id),
         });
       }
     }
   }
+  debtNotifications(debts, now, showAmounts, plan);
   plan.planned.sort((a, b) => a.at - b.at);
   plan.planned.splice(MAX_SCHEDULED_REMINDERS);
   return plan;
@@ -253,6 +292,11 @@ export type ReminderDraft = Pick<Reminder, "title" | "date" | "files" | "urls" |
   alertDays?: number[];
   time: string;
   note: string;
+  isRecharge?: boolean;
+  provider?: string;
+  number?: string;
+  validUntil?: string;
+  remindOn?: string;
 };
 
 export function missesNotification({ date, time, isBirthday, repeat, alertDays }: Pick<ReminderDraft, "date" | "time" | "isBirthday" | "repeat" | "alertDays">, now: Date) {
@@ -260,12 +304,20 @@ export function missesNotification({ date, time, isBirthday, repeat, alertDays }
   return alertAt({ date, time: time || undefined }, Math.min(...alertOffsets(alertDays))) <= now.getTime();
 }
 
-export type ReminderErrors = Partial<Record<"title" | "date" | "time" | "note" | "amount", string | null>>;
+export type ReminderErrors = Partial<Record<"title" | "date" | "time" | "note" | "amount" | "validUntil" | "remindOn", string | null>>;
+
+function validateRemindOn(remindOn: string, validUntil: string | undefined) {
+  const invalid = validateDate(remindOn, { required: true });
+  if (invalid) return invalid;
+  return validUntil && isIsoDate(validUntil) && remindOn > validUntil ? "Choose a day on or before the valid until date" : null;
+}
 
 export function validateReminder(draft: ReminderDraft): ReminderErrors {
   return {
     title: validateTitle(draft.title),
-    date: draft.isBirthday
+    date: draft.isRecharge
+      ? null
+      : draft.isBirthday
       ? validateBirthday(draft.date, { required: true })
       : isYearlessDate(draft.date)
         ? "Enter the year too"
@@ -273,6 +325,8 @@ export function validateReminder(draft: ReminderDraft): ReminderErrors {
     time: draft.time && !TIME.test(draft.time) ? "Enter a valid time" : null,
     note: validateNotes(draft.note),
     amount: draft.isBill ? validateMoney(draft.amount ?? "", { max: BILL_AMOUNT_MAX }) ?? null : null,
+    validUntil: draft.isRecharge ? validateDate(draft.validUntil ?? "", { required: true }) : null,
+    remindOn: draft.isRecharge && draft.remindOn?.trim() ? validateRemindOn(draft.remindOn, draft.validUntil) : null,
   };
 }
 
@@ -281,6 +335,11 @@ export function reminderDraft(reminder: Reminder | undefined, startAsBill = fals
     title: reminder?.title ?? "",
     isBirthday: Boolean(reminder?.birthday),
     isBill: reminder ? Boolean(reminder.bill) : startAsBill,
+    isRecharge: Boolean(reminder?.recharge),
+    provider: reminder?.recharge?.provider ?? "",
+    number: reminder?.recharge?.number ?? "",
+    validUntil: reminder?.recharge?.validUntil ?? "",
+    remindOn: reminder?.recharge?.remindOn ?? "",
     amount: reminder?.bill?.amount === undefined ? "" : moneyToInput(reminder.bill.amount),
     repeat: reminder?.repeat?.every ?? (reminder || !startAsBill ? "none" : "monthly"),
     alertDays: reminder ? (reminder.alertDays ?? [0]) : startAsBill ? [3, 1, 0] : [0],
@@ -294,7 +353,8 @@ export function reminderDraft(reminder: Reminder | undefined, startAsBill = fals
 }
 
 export function applyReminderDraft(base: Reminder | undefined, draft: ReminderDraft, { id, now }: { id: string; now: string }): Reminder {
-  const date = draft.date.trim();
+  const recharge = draft.isRecharge && !draft.isBirthday ? draft : undefined;
+  const date = recharge ? (recharge.remindOn?.trim() || recharge.validUntil?.trim() || "") : draft.date.trim();
   const amount = draft.isBill ? parseMoney(draft.amount ?? "") : undefined;
   const keepsDay = base?.repeat && base.repeat.every === draft.repeat && base.date === date;
   return {
@@ -309,7 +369,19 @@ export function applyReminderDraft(base: Reminder | undefined, draft: ReminderDr
     urls: draft.urls,
     notify: draft.notify,
     ...(draft.isBill ? { bill: amount === undefined ? {} : { amount } } : {}),
-    ...(draft.repeat && draft.repeat !== "none" && !draft.isBirthday
+    ...(recharge
+      ? {
+          recharge: {
+            ...(recharge.provider?.trim() ? { provider: recharge.provider.trim() } : {}),
+            ...(recharge.number?.trim() ? { number: recharge.number.trim() } : {}),
+            validUntil: recharge.validUntil!.trim(),
+            ...(recharge.remindOn?.trim() ? { remindOn: recharge.remindOn.trim() } : {}),
+          },
+        }
+      : {}),
+    ...(base?.salary ? { salary: base.salary } : {}),
+    ...(base?.debtId ? { debtId: base.debtId } : {}),
+    ...(draft.repeat && draft.repeat !== "none" && !draft.isBirthday && !recharge
       ? { repeat: { every: draft.repeat, day: keepsDay ? base.repeat!.day : Number(date.slice(8, 10)) } }
       : {}),
     ...(draft.alertDays && draft.alertDays.length > 0 ? { alertDays: draft.alertDays } : {}),

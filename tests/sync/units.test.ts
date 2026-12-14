@@ -109,9 +109,9 @@ describe("local db", () => {
   it("completes, rebases and discards outbox entries by version", async () => {
     const db = openLocalDb(randomUUID());
     const change = { id: "i", collection: "notes" as const, envelope: makeEnvelope(), clientUpdatedAt: isoAt(1) };
-    const first = await db.enqueue(change, 3, 1);
+    const [first] = await db.enqueueAll([{ change, baseRevision: 3, order: 1 }]);
     expect(first).toMatchObject({ baseRevision: 3, version: 1 });
-    const second = await db.enqueue({ ...change, clientUpdatedAt: isoAt(2) }, 99, 2);
+    const [second] = await db.enqueueAll([{ change: { ...change, clientUpdatedAt: isoAt(2) }, baseRevision: 99, order: 2 }]);
     expect(second).toMatchObject({ baseRevision: 3, version: 2, order: 1 });
 
     expect(await db.completeOutbox("i", 1, 4)).toBe("rebased");
@@ -120,12 +120,28 @@ describe("local db", () => {
     expect(await db.completeOutbox("i", 2, 5)).toBe("removed");
     expect(await db.countOutbox()).toEqual({ pending: 0, failed: 0, failedCode: undefined });
 
-    await db.enqueue(change, 0, 3);
+    await db.enqueueAll([{ change, baseRevision: 0, order: 3 }]);
     await db.markOutboxFailed("i", 1, "invalid_item");
     expect(await db.countOutbox()).toEqual({ pending: 0, failed: 1, failedCode: "invalid_item" });
     expect(await db.resetFailedOutbox()).toBe(1);
     expect(await db.countOutbox()).toMatchObject({ pending: 1, failed: 0 });
     await db.destroy();
+  });
+
+  it("queues a batch in one transaction, so a failed write leaves none of it behind", async () => {
+    const db = openLocalDb(randomUUID());
+    const entry = (id: string, envelope: unknown = makeEnvelope()) => ({
+      change: { id, collection: "notes" as const, envelope: envelope as ReturnType<typeof makeEnvelope>, clientUpdatedAt: isoAt(1) },
+      baseRevision: 0,
+      order: 1,
+    });
+    await db.enqueueAll([entry("kept")]);
+    await expect(db.enqueueAll([entry("bank"), entry("kept"), entry("log", { v: () => 1 })])).rejects.toMatchObject({ code: "local_storage" });
+    const { entries } = await db.readOutbox();
+    expect(entries.map(({ id, version }) => [id, version])).toEqual([["kept", 1]]);
+    await db.enqueueAll([entry("bank"), entry("log")]);
+    expect([...(await db.outboxIds())].sort()).toEqual(["bank", "kept", "log"]);
+    db.close();
   });
 
   it("keeps the live mirror untouched until staging is committed", async () => {

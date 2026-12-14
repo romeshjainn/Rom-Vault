@@ -12,6 +12,7 @@ import { PwaController } from "@/components/offline/pwa-controller";
 import { OtaController } from "@/components/ota/ota-controller";
 import { ImportantDateNotifications } from "@/components/important-dates/important-date-notifications";
 import { ReminderSync } from "@/components/reminders/reminder-sync";
+import { WidgetSync } from "@/components/widgets/widget-sync";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -22,6 +23,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         <VaultProvider>
           <OfflineCopySync />
           <ReminderSync />
+          <WidgetSync />
           <ShareInboxSync />
           <ImportantDateNotifications />
           <RouteFocus />

@@ -3,17 +3,17 @@ import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SettingsSectionMeta } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { ErrorLogSection } from "@/components/about/error-log-section";
+import { MigrationsSection } from "@/components/about/migrations-section";
 import { AndroidAppSettings } from "@/components/settings/android-app-settings";
 import { AppUpdate } from "@/components/settings/app-update";
 import { DataSettings } from "@/components/settings/data-settings";
-import { OfflineSettings } from "@/components/settings/offline-settings";
 import { ProfileDetails } from "@/components/settings/profile-details";
 import { ReminderSettings } from "@/components/settings/reminder-settings";
 import { SettingRow } from "@/components/settings/setting-row";
 import { SecuritySettings } from "@/components/settings/security-settings";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { ThemePicker } from "@/components/settings/theme-picker";
-import { VaultPreferences } from "@/components/settings/vault-preferences";
 
 const mono = "font-mono text-sm text-muted-foreground tabular-nums";
 
@@ -32,8 +32,6 @@ function renderContent(id: string) {
       return <ProfileDetails />;
     case "security":
       return <SecuritySettings />;
-    case "vault":
-      return <VaultPreferences />;
     case "reminders":
       return <ReminderSettings />;
     case "appearance":
@@ -44,13 +42,13 @@ function renderContent(id: string) {
       );
     case "data":
       return <DataSettings />;
-    case "offline":
-      return <OfflineSettings />;
     case "about":
       return (
         <>
           <AppUpdate />
           <AndroidAppSettings />
+          <MigrationsSection />
+          <ErrorLogSection />
           <SettingsGroup title="Vault" description="Your personal digital vault, encrypted on your devices.">
             <details className="group px-4 md:px-5">
               <summary className="flex min-h-12 cursor-pointer items-center text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring">

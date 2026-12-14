@@ -1,12 +1,14 @@
 "use client";
 
+import { logError } from "@/lib/diagnostics/error-log";
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { BACKUP_MIME_TYPE, isBackupError, type BackupEntryFailure, type BackupProgress as Progress } from "@/lib/backup";
 import { attachmentCacheFromSyncEngine } from "@/lib/files/cache";
-import { plural } from "@/lib/format";
+import { nowIso, plural } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
+import { useVault } from "@/lib/vault-store";
 import type { SyncEngine } from "@/lib/sync/engine";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/common/form-field";
@@ -33,6 +35,7 @@ type BackupExportDialogProps = {
 };
 
 function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExportDialogProps, "open">) {
+  const { actions } = useVault();
   const [password, setPassword] = useState("");
   const [phase, setPhase] = useState<Phase>({ step: "form" });
 
@@ -51,6 +54,7 @@ function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExport
       });
       setPassword("");
       downloadTextFile(result.text, result.filename, BACKUP_MIME_TYPE);
+      actions.setPreference("lastBackupAt", nowIso());
       setPhase({
         step: "done",
         filename: result.filename,
@@ -66,6 +70,7 @@ function BackupExportOverlay({ onOpenChange, userId, engine }: Omit<BackupExport
       if (error instanceof BackupServiceError && error.code === "wrong_password") {
         setPhase({ step: "form", fieldError: error.message });
       } else {
+        logError("backup", error);
         const message = error instanceof BackupServiceError || isBackupError(error) ? error.message : "The backup couldn't be created. Try again.";
         setPhase({ step: "form", error: message });
       }

@@ -7,6 +7,8 @@ import type { CreditCard } from "@/lib/types";
 import { creditCard } from "../relations/fixtures";
 import { createFakeEngine, createFakeServices, encryptedRow, USER_ID } from "../store/fake-engine";
 
+vi.mock("@/app/(auth)/actions", () => ({ signOut: async () => undefined, getLoginParams: async () => ({ mode: "legacy" }) }));
+vi.mock("@/app/(app)/settings/actions", () => ({ changeAccountPassword: async () => ({ status: "idle" }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
 vi.mock("@/lib/vault/session-provider", () => ({
   useVaultSession: () => ({ status: "unlocked", userId: USER_ID, getVaultKey: () => null, lock: () => undefined, onLock: () => () => undefined }),
@@ -101,7 +103,7 @@ describe("dashboard bills", () => {
     expect(section.querySelector("a")?.getAttribute("aria-label")).toContain("3 days left");
     expect(section.textContent).toContain("₹1,200");
     expect(section.textContent).not.toContain("₹5,000");
-    expect(container.textContent).toContain("After card dues");
+    expect(container.textContent).toContain("Credit Card Liabilities");
 
     await click("Mark Rewards as paid");
     expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ id: "b1", paidOn: "2026-12-22" }] });

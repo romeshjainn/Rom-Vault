@@ -429,6 +429,23 @@ describe("vault session core — quick unlock", () => {
     expect(ctx.core.getState()).toMatchObject({ status: "unlocked", keyringSource: "server" });
   });
 
+  it("stays unlocked after a restart when the recovery key was replaced on this device", async () => {
+    const { repo, deviceKeys } = await trustedDevice();
+    const device = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await device.core.load();
+    await settle();
+    await device.core.regenerateRecoveryKey(PASSWORD);
+    device.core.dispose();
+    const restarted = makeCore({ repo, deviceKeys, isStayUnlocked: () => true });
+    await restarted.core.load();
+    await settle();
+    expect(restarted.core.getState()).toMatchObject({ status: "unlocked", keyringSource: "server" });
+
+    const off = makeCore({ repo, deviceKeys: createMemoryDeviceKeys(), isStayUnlocked: () => false });
+    await off.core.load();
+    expect(off.core.getState().status).toBe("locked");
+  });
+
   it("locks a reopened vault when the server shows the password changed elsewhere", async () => {
     const { repo, deviceKeys } = await trustedDevice();
     const other = await freshCoreOn(repo);

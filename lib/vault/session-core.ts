@@ -92,6 +92,7 @@ export type VaultSessionCoreOptions = {
 };
 
 const SAVED_KEYRING_WAIT_MS = 4_000;
+const PROMPT_CHECK_WAIT_MS = 1_500;
 
 function defaultIsOffline() {
   return typeof navigator !== "undefined" && navigator.onLine === false;
@@ -153,6 +154,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
   let loadToken = 0;
   let writing = 0;
   let verifying: Promise<KeyringCheck> | null = null;
+  let biometricUnlock: Promise<void> | null = null;
   let state: VaultSessionState = {
     status: "loading",
     userId,
@@ -590,6 +592,45 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
     return verifying;
   }
 
+  async function checkBeforePrompt() {
+    if (isOfflineEnabled() || isOffline()) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const slow = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, PROMPT_CHECK_WAIT_MS);
+    });
+    await Promise.race([verifyKeyring(), slow]).finally(() => clearTimeout(timer));
+  }
+
+  async function assertBiometricCurrent(store: BiometricStore, held: KeyringRecord) {
+    const saved = await store.readKeyring(userId);
+    const change = saved ? keyringChange(saved, held) : "password";
+    if (!change) return;
+    await clearBiometric();
+    if (!state.lockNotice) setState({ lockNotice: noticeFor(change) });
+    throw new BiometricError("invalidated");
+  }
+
+  async function runBiometricUnlock(store: BiometricStore) {
+    await checkBeforePrompt();
+    if (disposed || state.status === "unlocked") return;
+    const held = requireKeyring();
+    const startEpoch = epoch;
+    await assertBiometricCurrent(store, held);
+    const raw = await store.unlock(userId);
+    try {
+      await assertBiometricCurrent(store, requireKeyring());
+      const vaultKey = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, true, [
+        "encrypt",
+        "decrypt",
+        "wrapKey",
+        "unwrapKey",
+      ]);
+      await open(vaultKey, startEpoch);
+    } finally {
+      raw.fill(0);
+    }
+  }
+
   return {
     getState: () => state,
     subscribe(listener) {
@@ -724,6 +765,7 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       requireUnlocked();
       await persist({ wrappedKeyRecovery: recovery.wrapped });
       await forgetDeviceKey();
+      await saveDeviceKey();
       logEvent("recovery_key_regenerated");
       return { recoveryKey: recovery.display };
     },
@@ -771,27 +813,10 @@ export function createVaultSessionCore(options: VaultSessionCoreOptions): VaultS
       assertSecureContext();
       if (state.status === "unlocked") return;
       if (!biometric) throw new BiometricError("unavailable");
-      const held = requireKeyring();
-      const startEpoch = epoch;
-      const raw = await biometric.unlock(userId);
-      try {
-        const saved = await biometric.readKeyring(userId);
-        const change = saved ? keyringChange(saved, held) : "password";
-        if (!saved || change) {
-          await clearBiometric();
-          if (change) setState({ lockNotice: noticeFor(change) });
-          throw new BiometricError("invalidated");
-        }
-        const vaultKey = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM", length: 256 }, true, [
-          "encrypt",
-          "decrypt",
-          "wrapKey",
-          "unwrapKey",
-        ]);
-        await open(vaultKey, startEpoch);
-      } finally {
-        raw.fill(0);
-      }
+      biometricUnlock ??= runBiometricUnlock(biometric).finally(() => {
+        biometricUnlock = null;
+      });
+      return biometricUnlock;
     },
 
     lock,

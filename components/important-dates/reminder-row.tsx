@@ -1,8 +1,8 @@
-import { BellOff, Cake, Check, MoreHorizontal, Paperclip, Pencil, ReceiptText, Repeat, Trash2 } from "lucide-react";
+import { Banknote, BellOff, Cake, Smartphone, Check, MoreHorizontal, Paperclip, Pencil, ReceiptText, Repeat, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/types";
 import { attachmentCount, birthdayAge, reminderDate, reminderDistance, reminderTone, reminderWhen, type ReminderStatus } from "@/lib/important-dates";
-import { plural } from "@/lib/format";
+import { formatShortDate, plural } from "@/lib/format";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { Button } from "@/components/ui/button";
@@ -36,7 +36,7 @@ export function ReminderRow({ reminder, status, now, onOpen, onToggle, onEdit, o
           type="button"
           role="checkbox"
           aria-checked={done}
-          aria-label={reminder.bill ? `${reminder.title} paid` : `${reminder.title} done`}
+          aria-label={reminder.salary ? `Mark ${reminder.title} as received` : reminder.bill ? `${reminder.title} paid` : `${reminder.title} done`}
           onClick={onToggle}
           className="group/check flex size-12 shrink-0 items-center justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -67,6 +67,18 @@ export function ReminderRow({ reminder, status, now, onOpen, onToggle, onEdit, o
               <span className="flex shrink-0 items-center gap-1 text-cat-bill">
                 <ReceiptText className="size-3" aria-hidden />
                 {reminder.bill.amount === undefined ? "Bill" : <Amount value={reminder.bill.amount} show={showAmounts} />}
+              </span>
+            )}
+            {reminder.salary && (
+              <span className="flex shrink-0 items-center gap-1 text-cat-bank">
+                <Banknote className="size-3" aria-hidden />
+                <Amount value={reminder.salary.amount} show={showAmounts} />
+              </span>
+            )}
+            {reminder.recharge && (
+              <span className="flex shrink-0 items-center gap-1">
+                <Smartphone className="size-3" aria-hidden />
+                {reminder.recharge.provider ?? "Recharge"} · valid until {formatShortDate(reminder.recharge.validUntil)}
               </span>
             )}
             {reminder.repeat && (

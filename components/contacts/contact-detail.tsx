@@ -17,6 +17,7 @@ import { DetailOverlay } from "@/components/common/detail-overlay";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { ContactChip } from "@/components/contacts/contact-chip";
 import { contactKinds } from "@/components/contacts/contact-kinds";
+import { LinkedCredentials } from "@/components/contacts/linked-credentials";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
 type ContactDetailProps = {
@@ -98,6 +99,8 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
             <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </Link>
         )}
+
+        <LinkedCredentials contact={contact} open={open} onNavigate={() => onOpenChange(false)} />
 
         <RelatedItemsSection item={{ collection: "contacts", id: contact.id }} title="Used in" onNavigate={() => onOpenChange(false)} />
 

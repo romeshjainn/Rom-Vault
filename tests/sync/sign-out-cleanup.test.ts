@@ -5,6 +5,7 @@ import { openDB } from "idb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { wipeDeviceData } from "@/components/account/wipe-device-data";
 import { DEVICE_ID_KEY_PREFIX } from "@/components/account/device-registry";
+import { listErrors, recordError } from "@/lib/diagnostics/error-log";
 import { openUploadStore } from "@/lib/files/upload-store";
 import { createSyncEngine } from "@/lib/sync/engine";
 import { localDbName, openLocalDb } from "@/lib/sync/local-db";
@@ -73,7 +74,9 @@ describe("sign-out cleanup on this device", () => {
     const caches = await seedDevice(userId);
     const clearBiometric = vi.fn(async () => undefined);
 
+    await recordError("sync", new Error("boom"));
     const result = await clearLocalDataOnSignOut({ userId, supabase: remote.client(), clearBiometric });
+    expect(await listErrors()).toEqual([]);
 
     expect(result).toEqual({ removed: true, keptPendingChanges: 0 });
     const names = await dbNames();
@@ -115,7 +118,11 @@ describe("account deletion wipe", () => {
     localStorage.setItem(`${DEVICE_ID_KEY_PREFIX}${userId}`, randomUUID());
     const clearBiometric = vi.fn(async () => undefined);
 
+    await recordError("sync", new Error("boom"));
+    expect(await listErrors()).toHaveLength(1);
+
     await wipeDeviceData({ userId, engine: null, clearBiometric });
+    expect(await listErrors()).toEqual([]);
 
     const names = await dbNames();
     expect(names).not.toContain(localDbName(userId));

@@ -4,7 +4,6 @@ import type { BankAccount, Contact, ItemRef, Share, VaultDocument } from "@/lib/
 import type { ItemMeta, VaultState } from "@/lib/vault-store";
 import { cardExpiryIso } from "@/lib/cards";
 import { bankNameOf } from "@/lib/banks";
-import { getPasswordHealth } from "@/lib/password-health";
 import { EXPIRY_WINDOW_DAYS, endingOf, getExpiryStatus, plural, type ExpiryStatus } from "@/lib/format";
 import { LINKABLE_COLLECTIONS, collectionMeta, describeItem, hrefForItem, refKey, type LinkableItem } from "@/lib/relations";
 
@@ -197,8 +196,4 @@ export function getRecentItems(state: VaultState, meta: Readonly<Record<string, 
     }
   }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, limit);
-}
-
-export function getPasswordStats(state: Pick<VaultState, "credentials">) {
-  return getPasswordHealth(state.credentials);
 }

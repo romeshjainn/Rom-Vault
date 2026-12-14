@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { logError } from "@/lib/diagnostics/error-log";
 import { markBootFailed } from "@/lib/ota/updater";
 import { Button } from "@/components/ui/button";
 
@@ -24,7 +25,8 @@ export default function AppError({ error, retry }: ErrorProps) {
 
   useEffect(() => {
     markBootFailed();
-  }, []);
+    logError("boundary:app", error);
+  }, [error]);
 
   return (
     <section

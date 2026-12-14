@@ -136,7 +136,8 @@ describe("bank account validation", () => {
   it("recognises the bank from a complete IFSC", () => {
     expect(bankFromIfsc("sbin0001234")).toBe("sbi");
     expect(bankFromIfsc("HDFC0001234")).toBe("hdfc");
-    expect(bankFromIfsc("BARB0VJABCD")).toBeUndefined();
+    expect(bankFromIfsc("BARB0VJABCD")).toBe("bob");
+    expect(bankFromIfsc("ZZZZ0VJABCD")).toBeUndefined();
     expect(bankFromIfsc("HDFC00")).toBeUndefined();
   });
 });

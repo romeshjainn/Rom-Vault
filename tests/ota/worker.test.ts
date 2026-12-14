@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { OTA_STATE_CACHE, otaBundleCache, SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
+import { OTA_BLOCK_MS, OTA_STATE_CACHE, otaBundleCache, SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
 import { assetRequest, html, loadServiceWorker, makeResponse, navRequest, ORIGIN } from "../pwa/sw-harness";
 
 type Reply = { ok: boolean; reason?: string; status?: string; confirmed?: { id: string } | null };
@@ -9,15 +9,17 @@ const CLIENT = "client-1";
 const A = "aaaaaaa-1";
 const B = "bbbbbbb-2";
 const chunk = (id: string) => `/_next/static/chunks/${id}.js`;
+const chunk2 = (id: string) => `/_next/static/chunks/${id}-b.js`;
 const body = (id: string) => `code ${id}`;
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 function setup(first = A) {
-  const server = { build: first, online: true, status: 200, corrupt: false, minNative: 1, channel: "production", signedIn: true, pageBuild: "" };
+  const server = { build: first, online: true, status: 200, corrupt: false, dropSecond: false, manifest: null as null | (() => Response), minNative: 1, channel: "production", signedIn: true, pageBuild: "" };
   const sw = loadServiceWorker(async (input, init) => {
     if (!server.online) throw new TypeError("offline");
     const url = new URL(typeof input === "string" ? input : (input as { url: string }).url);
     if (url.pathname === "/ota/manifest.json") {
+      if (server.manifest) return server.manifest();
       const manifest = {
         schema: 1,
         id: server.build,
@@ -26,12 +28,13 @@ function setup(first = A) {
         builtAt: "2026-12-01T10:00:00.000Z",
         channel: server.channel,
         minNativeApi: server.minNative,
-        assets: { [chunk(server.build)]: sha(body(server.build)) },
+        assets: { [chunk(server.build)]: sha(body(server.build)), [chunk2(server.build)]: sha(body(server.build)) },
       };
       return makeResponse(JSON.stringify(manifest), { headers: { "content-type": "application/json" } });
     }
     if (url.pathname.startsWith("/_next/static/")) {
-      if (url.pathname !== chunk(server.build)) return makeResponse("", { status: 404 });
+      if (url.pathname === chunk2(server.build) && server.dropSecond) throw new TypeError("connection lost");
+      if (url.pathname !== chunk(server.build) && url.pathname !== chunk2(server.build)) return makeResponse("", { status: 404 });
       return makeResponse(server.corrupt ? "tampered" : body(server.build), { headers: { "content-type": "text/javascript" } });
     }
     if (!server.signedIn) return makeResponse("login", { headers: { "content-type": "text/html" }, redirected: true });
@@ -102,6 +105,86 @@ describe("OTA worker", () => {
     expect(await send("OTA_CHECK", A)).toMatchObject({ status: "available", confirmed: { id: A } });
     server.corrupt = false;
     expect((await send("OTA_STAGE", A)).status).toBe("ready");
+  });
+
+  it("keeps the current build working when a download is interrupted, and finishes it on the next try", async () => {
+    const { server, sw, send, visit, asset } = await withConfirmedA();
+    server.build = B;
+    await send("OTA_CHECK", A);
+    server.dropSecond = true;
+    expect(await send("OTA_STAGE", A)).toMatchObject({ ok: false });
+    expect(await send("OTA_CHECK", A)).toMatchObject({ status: "available", confirmed: { id: A } });
+    expect(await (await asset(A)).text()).toBe(body(A));
+    expect(await sw.caches.has(otaBundleCache(A))).toBe(true);
+    server.dropSecond = false;
+    expect((await send("OTA_STAGE", A)).status).toBe("ready");
+    expect(sw.calls.filter((url) => url.endsWith(chunk2(B))).length).toBe(2);
+    expect((await visit()).text).toBe(`page ${B}`);
+  });
+
+  it("frees the partial download and keeps the current build when storage is full", async () => {
+    const { server, sw, send, visit, asset } = await withConfirmedA();
+    server.build = B;
+    await send("OTA_CHECK", A);
+    const open = sw.caches.open.bind(sw.caches);
+    let full = true;
+    sw.caches.open = async (name: string) => {
+      const cache = await open(name);
+      if (full && name === otaBundleCache(B)) {
+        cache.put = async () => {
+          throw Object.assign(new Error("quota"), { name: "QuotaExceededError" });
+        };
+      }
+      return cache;
+    };
+    expect(await send("OTA_STAGE", A)).toMatchObject({ ok: false, reason: "storage-full" });
+    expect(await sw.caches.has(otaBundleCache(B))).toBe(false);
+    expect(await send("OTA_CHECK", A)).toMatchObject({ status: "available", confirmed: { id: A } });
+    expect(await (await asset(A)).text()).toBe(body(A));
+    full = false;
+    expect((await send("OTA_STAGE", A)).status).toBe("ready");
+    expect((await visit()).text).toBe(`page ${B}`);
+  });
+
+  it("refuses to download a build that needs a newer APK", async () => {
+    const { server, sw, send } = await withConfirmedA();
+    server.build = B;
+    server.minNative = 2;
+    expect(await send("OTA_STAGE", A)).toMatchObject({ ok: true, status: "incompatible", confirmed: { id: A } });
+    expect(await sw.caches.has(otaBundleCache(B))).toBe(false);
+    expect(sw.calls.some((url) => url.includes(B))).toBe(false);
+  });
+
+  it.each([
+    ["an error page", () => makeResponse("oops", { status: 502 })],
+    ["text that is not JSON", () => makeResponse("<html>", { headers: { "content-type": "application/json" } })],
+    ["a manifest without assets", () => makeResponse(JSON.stringify({ schema: 1, id: B }), { headers: { "content-type": "application/json" } })],
+  ])("ignores %s instead of the manifest", async (_name, manifest) => {
+    const { server, send, visit } = await withConfirmedA();
+    server.build = B;
+    server.manifest = manifest;
+    expect(await send("OTA_CHECK", A)).toMatchObject({ ok: false });
+    expect(await send("OTA_STAGE", A)).toMatchObject({ ok: false });
+    server.manifest = null;
+    expect(await send("OTA_CHECK", A)).toMatchObject({ ok: true, confirmed: { id: A } });
+    expect((await visit()).text).toBe(`page ${B}`);
+  });
+
+  it("tries a blocked build again once the block expires", async () => {
+    const { server, sw, send, visit } = await withConfirmedA();
+    server.build = B;
+    for (let boot = 0; boot < 3; boot += 1) await visit();
+    expect(await send("OTA_CHECK", A)).toMatchObject({ status: "rolled-back" });
+    expect((await send("OTA_STAGE", A)).status).toBe("rolled-back");
+    const key = `${ORIGIN}/__ota/state`;
+    const cache = await sw.caches.open(OTA_STATE_CACHE);
+    const state = await (await cache.match(key))!.json();
+    state.blocked[B] -= OTA_BLOCK_MS + 1000;
+    await cache.put(key, new Response(JSON.stringify(state)));
+    expect((await send("OTA_CHECK", A)).status).toBe("available");
+    expect((await visit()).text).toBe(`page ${B}`);
+    expect((await send("OTA_CONFIRM", B)).confirmed?.id).toBe(B);
+    expect((await send("OTA_CHECK", B)).status).toBe("current");
   });
 
   it("blocks a tampered chunk of a build launched before it was staged", async () => {

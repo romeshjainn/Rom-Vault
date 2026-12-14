@@ -4,10 +4,11 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, CloudUpload, CreditCard, History, Landmark, MessageSquareText, PencilLine, Wallet } from "lucide-react";
 import { formatDateTime, plural } from "@/lib/format";
-import type { Transaction } from "@/lib/types";
+import type { Transaction, TransactionKind } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { usePendingTransactions, useVault, useVaultSync } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
+import { FilterChip } from "@/components/common/filter-chip";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { Amount } from "@/components/money/amount";
@@ -25,12 +26,38 @@ const modeLabel: Record<NonNullable<Transaction["mode"]>, string> = {
   move: "Moved",
 };
 
+const kindLabel: Record<Exclude<TransactionKind, "balance">, string> = {
+  salary: "Salary",
+  "pf-contribution": "PF contribution",
+  "pf-adjustment": "PF adjustment",
+  lend: "Lent",
+  borrow: "Borrowed",
+  repay: "Repayment",
+  transfer: "Transfer",
+};
+
+type KindFilter = "all" | "salary" | "pf" | "repay" | "transfer";
+
+const kindFilters: Record<KindFilter, string> = { all: "All", salary: "Salary", pf: "PF", repay: "Repayments", transfer: "Transfers" };
+
+const kindsIn: Record<Exclude<KindFilter, "all">, TransactionKind[]> = {
+  salary: ["salary"],
+  pf: ["pf-contribution", "pf-adjustment"],
+  repay: ["lend", "borrow", "repay"],
+  transfer: ["transfer"],
+};
+
+function inKindFilter(entry: Transaction, filter: KindFilter) {
+  return filter === "all" || (entry.kind !== undefined && kindsIn[filter].includes(entry.kind));
+}
+
 function describe(entry: Transaction) {
   if (entry.source === "sms") {
     const parts = [entry.direction === "credit" ? "Credited" : entry.direction === "debit" ? "Debited" : "Balance from SMS", entry.counterparty];
     return parts.filter(Boolean).join(" · ");
   }
   if (entry.undo) return "Undo";
+  if (entry.kind && entry.kind !== "balance") return kindLabel[entry.kind];
   if (entry.source === "edit") return "Edited";
   return modeLabel[entry.mode ?? "set"];
 }
@@ -43,7 +70,9 @@ type RowProps = { entry: Transaction; show: boolean; pending: boolean };
 
 function TransactionRow({ entry, show, pending }: RowProps) {
   const Icon = entry.source === "sms" ? MessageSquareText : targetIcon[entry.target.collection];
-  const delta = entry.source === "sms" ? entry.amount : entry.delta !== undefined ? Math.abs(entry.delta) : undefined;
+  const known = entry.direction !== undefined || (entry.delta ?? 0) !== 0;
+  const credit = entry.direction === "credit" || (entry.delta ?? 0) > 0;
+  const delta = entry.source === "sms" ? entry.amount : entry.delta !== undefined ? Math.abs(entry.delta) : entry.amount;
   return (
     <li className="flex min-h-14 items-start gap-3 py-2.5">
       <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-current/10 text-cat-bank" aria-hidden>
@@ -54,7 +83,12 @@ function TransactionRow({ entry, show, pending }: RowProps) {
           <p className="truncate text-sm font-medium">{entry.title}</p>
           {delta !== undefined && (
             <span className="text-sm">
-              <span className="sr-only">{entry.direction === "credit" || (entry.delta ?? 0) > 0 ? "plus" : "minus"} </span>
+              {known && (
+                <>
+                  <span className="sr-only">{credit ? "plus" : "minus"} </span>
+                  <span aria-hidden>{credit ? "+" : "−"}</span>
+                </>
+              )}
               <Amount value={delta} show={show} />
             </span>
           )}
@@ -87,11 +121,12 @@ export function TransactionHistory({ show }: { show: boolean }) {
   const pending = usePendingTransactions();
   const [tab, setTab] = useState<Tab>("manual");
   const [limit, setLimit] = useState(PAGE);
+  const [kind, setKind] = useState<KindFilter>("all");
 
   const pendingIds = new Set(pending.entries.map((entry) => entry.id));
   const manual = [...pending.entries, ...transactions.filter((entry) => entry.source !== "sms")].sort(byNewest);
   const sms = transactions.filter((entry) => entry.source === "sms").sort(byNewest);
-  const list = tab === "manual" ? manual : sms;
+  const list = (tab === "manual" ? manual : sms).filter((entry) => inKindFilter(entry, kind));
   const visible = list.slice(0, limit);
 
   async function syncRecords() {
@@ -145,6 +180,21 @@ export function TransactionHistory({ show }: { show: boolean }) {
         className="mt-3 flex w-full sm:w-auto"
       />
 
+      <div role="group" aria-label="Filter by type" className="mt-3 flex gap-2 overflow-x-auto pb-1">
+        {(Object.keys(kindFilters) as KindFilter[]).map((id) => (
+          <FilterChip
+            key={id}
+            active={kind === id}
+            onClick={() => {
+              setKind(id);
+              setLimit(PAGE);
+            }}
+          >
+            {kindFilters[id]}
+          </FilterChip>
+        ))}
+      </div>
+
       {phase === "loading" ? (
         <div className="mt-3 space-y-3" aria-label="Loading transactions">
           <Skeleton className="h-12 w-full" />
@@ -153,7 +203,7 @@ export function TransactionHistory({ show }: { show: boolean }) {
       ) : list.length === 0 ? (
         <div className="mt-3 flex flex-col items-center rounded-lg border border-dashed px-4 py-8 text-center">
           <History className="size-5 text-muted-foreground" aria-hidden />
-          <p className="mt-2 text-sm font-medium">{tab === "manual" ? "No manual changes yet" : "No SMS transactions yet"}</p>
+          <p className="mt-2 text-sm font-medium">{kind !== "all" ? `No ${kindFilters[kind].toLowerCase()} transactions yet` : tab === "manual" ? "No manual changes yet" : "No SMS transactions yet"}</p>
           <p className="mt-1 max-w-xs text-xs text-muted-foreground">
             {tab === "manual"
               ? "Balance updates, spends and edits you make will show here."

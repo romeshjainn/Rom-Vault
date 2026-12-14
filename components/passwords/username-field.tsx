@@ -53,7 +53,7 @@ export function UsernameField({ id, value, onChange, contacts, className, ...pro
               variant="ghost"
               size="icon"
               aria-label="Choose from your emails and numbers"
-              className="absolute top-1/2 right-0.5 size-10 -translate-y-1/2 text-muted-foreground md:size-8"
+              className="absolute inset-y-0 right-0.5 my-auto size-10 text-muted-foreground active:not-aria-[haspopup]:translate-y-0 md:size-8"
             >
               <BookUser aria-hidden />
             </Button>

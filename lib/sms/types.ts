@@ -13,6 +13,8 @@ export type SmsReader = {
 
 export type SmsDirection = "debit" | "credit";
 
+export type SmsHint = "atm" | "salary" | "bank-transfer";
+
 export type SmsTargetKind = "account" | "credit-card" | "debit-card" | "card";
 
 export type SmsDraft = {
@@ -32,6 +34,7 @@ export type ParsedSms = Omit<SmsDraft, "asOfDate"> & {
   at: number;
   reference?: string;
   counterparty?: string;
+  hint?: SmsHint;
 };
 
 export type SmsParser = { issuer: string; parse(text: string): SmsDraft | null };
@@ -50,7 +53,17 @@ export type SmsRecord = {
   reference?: string;
   counterparty?: string;
   transferId?: string;
+  hint?: SmsHint;
+  appliedAt?: number;
+  postedId?: string;
+  question?: string;
+  notSame?: string[];
+  before?: number;
+  unsure?: string[];
+  included?: Record<string, boolean>;
 };
+
+export type UnmatchedSms = Omit<SmsRecord, "target" | "transferId" | "appliedAt" | "postedId" | "question" | "notSame" | "before" | "unsure" | "included"> & Pick<ParsedSms, "issuer" | "kind" | "tail">;
 
 export type SmsAnchor = { amount: number; at: number };
 
@@ -66,4 +79,7 @@ export type SmsState = {
   seen: Record<string, number>;
   records: SmsRecord[];
   derived: Record<string, SmsDerived>;
+  effects?: Record<string, number>;
+  unmatched?: UnmatchedSms[];
+  ownersKey?: string;
 };

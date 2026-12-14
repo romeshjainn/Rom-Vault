@@ -15,6 +15,8 @@ import { RemoteRecoverySection } from "@/components/settings/remote-recovery-sec
 import { SettingRow } from "@/components/settings/setting-row";
 import { SettingsGroup } from "@/components/settings/settings-group";
 import { useSyncEngine } from "@/components/settings/use-sync-engine";
+import { VaultPreferences } from "@/components/settings/vault-preferences";
+import { WidgetSettings } from "@/components/widgets/widget-settings";
 
 type Overlay = "delete";
 
@@ -45,6 +47,8 @@ export function SecuritySettings() {
   return (
     <>
       <MasterPasswordSection />
+      <VaultPreferences />
+      <WidgetSettings />
       <RemoteRecoverySection />
 
       {session.userId && <SessionsAndActivity userId={session.userId} engine={engine} lock={lockAndWipe} />}

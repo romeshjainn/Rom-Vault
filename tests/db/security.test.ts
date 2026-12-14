@@ -120,6 +120,7 @@ describe("catalog invariants", () => {
       { proname: "revoke_all_my_sessions", prosecdef: true },
       { proname: "revoke_my_other_sessions", prosecdef: true },
       { proname: "revoke_my_session", prosecdef: true },
+      { proname: "vault_migration_status", prosecdef: true },
       { proname: "vault_request_session_id", prosecdef: false },
       { proname: "vault_session_active", prosecdef: true },
       { proname: "vault_storage_has_room", prosecdef: true },

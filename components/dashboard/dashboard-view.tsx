@@ -1,30 +1,30 @@
 "use client";
 
 import { Plus, Vault } from "lucide-react";
-import { useItemMeta, useVault } from "@/lib/vault-store";
-import { useVaultSession } from "@/lib/vault/session-provider";
-import { getCounts, getExpiringItems, getRecentItems, totalItems } from "@/lib/selectors";
+import { useVault } from "@/lib/vault-store";
+import { getCounts, getExpiringItems, totalItems } from "@/lib/selectors";
 import { billUrgency, getOpenBills } from "@/lib/card-bills";
-import { getMoneySummary } from "@/lib/money";
+import { getFinancialSummary } from "@/lib/money";
 import { upcomingReminders } from "@/lib/important-dates";
 import { plural } from "@/lib/format";
-import { securityScore } from "@/lib/security-score";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { BillAlerts } from "@/components/dashboard/bill-alerts";
-import { DUE_WINDOW_DAYS, DueRemindersCard } from "@/components/dashboard/due-reminders-card";
 import { ModuleGrid } from "@/components/dashboard/module-grid";
 import { MoneyKpis } from "@/components/dashboard/money-kpis";
 import { PinnedModules } from "@/components/dashboard/pinned-modules";
-import { RecentList } from "@/components/dashboard/recent-list";
+import { QuickActions } from "@/components/dashboard/quick-actions";
+import { SalaryCard } from "@/components/dashboard/salary-card";
 import { ReminderPrompt } from "@/components/dashboard/reminder-prompt";
-import { SecurityPanel } from "@/components/dashboard/security-panel";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useNow } from "@/components/important-dates/use-now";
+import { AmountsToggle } from "@/components/money/amounts-toggle";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
+
+const DUE_WINDOW_DAYS = 7;
 
 function greetingFor(hour: number) {
   if (hour < 5) return "Good evening";
@@ -48,8 +48,6 @@ const EXPIRED_HIDE_DAYS = 30;
 
 export function DashboardView() {
   const state = useVault();
-  const session = useVaultSession();
-  const meta = useItemMeta();
   const now = useNow();
   const today = useToday();
   const [show] = useShowAmounts();
@@ -72,18 +70,12 @@ export function DashboardView() {
     );
   }
 
-  const recent = getRecentItems(state, meta);
   const expiring = getExpiringItems(state).filter((item) => item.status.days >= -EXPIRED_HIDE_DAYS);
   const cardBills = getOpenBills(state.creditCards, today);
   const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
   const urgentBills = cardBills.filter((bill) => billUrgency(bill) !== "normal").length;
-  const money = getMoneySummary(state);
-  const security = securityScore({
-    credentials: state.credentials,
-    hasRecoveryKey: session.hasRecoveryKey,
-    autoLockMinutes: session.autoLockMinutes,
-    stayUnlocked: session.stayUnlocked,
-  });
+  const summary = getFinancialSummary(state);
+  const hasMoney = state.bankAccounts.length + state.holdings.length + state.creditCards.length + (state.preferences.moneyOwed?.length ?? 0) + (state.debts?.length ?? 0) > 0;
   const firstName = state.profile.name.trim().split(/\s+/)[0];
 
   return (
@@ -94,25 +86,24 @@ export function DashboardView() {
         name={firstName}
         date={now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
         status={statusLine(urgentBills, dueDates.length, expiring.length)}
+        action={hasMoney ? <AmountsToggle className="-mt-1 -mr-2" /> : undefined}
       />
 
-      <div className="flex min-w-0 flex-col gap-6 md:gap-8">
+      <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-2 lg:row-start-2">
+        <MoneyKpis summary={summary} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
+        <QuickActions className="max-lg:order-3" />
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-1 lg:row-start-2">
+        <SalaryCard show={show} className="max-lg:order-2" />
         {cardBills.length > 0 && (
-          <div className="space-y-3">
+          <div className="space-y-3 max-lg:order-2">
             <BillAlerts bills={cardBills} show={show} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
             <ReminderPrompt />
           </div>
         )}
-        <DueRemindersCard due={dueDates} expiring={expiring} now={now} />
-        <MoneyKpis summary={money} show={show} className="lg:hidden" />
-        <PinnedModules counts={counts} />
-        <ModuleGrid counts={counts} pinned={state.preferences.pinnedModules} className="lg:hidden" />
-        {recent.length > 0 && <RecentList items={recent} />}
-      </div>
-
-      <div className="flex min-w-0 flex-col gap-6 md:gap-8">
-        <MoneyKpis summary={money} show={show} className="hidden lg:grid" />
-        <SecurityPanel security={security} />
+        <PinnedModules counts={counts} className="max-lg:order-4" />
+        <ModuleGrid counts={counts} pinned={state.preferences.pinnedModules} className="max-lg:order-5" />
       </div>
 
       {billing.overlay}

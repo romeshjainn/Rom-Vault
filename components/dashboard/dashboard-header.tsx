@@ -5,18 +5,22 @@ type DashboardHeaderProps = {
   name?: string;
   date: string;
   status: string;
+  action?: React.ReactNode;
   className?: string;
 };
 
-export function DashboardHeader({ greeting, name, date, status, className }: DashboardHeaderProps) {
+export function DashboardHeader({ greeting, name, date, status, action, className }: DashboardHeaderProps) {
   return (
-    <header className={cn("min-w-0", className)}>
-      <p className="text-xs font-medium text-muted-foreground">{date}</p>
-      <h2 className="mt-0.5 truncate text-lg leading-tight font-semibold tracking-tight md:text-xl">
-        {greeting}
-        {name && `, ${name}`}
-      </h2>
-      <p className="mt-1 text-sm text-pretty text-muted-foreground">{status}</p>
+    <header className={cn("flex min-w-0 items-start justify-between gap-3", className)}>
+      <div className="min-w-0">
+        <p className="text-xs font-medium text-muted-foreground">{date}</p>
+        <h2 className="mt-0.5 truncate text-lg leading-tight font-semibold tracking-tight md:text-xl">
+          {greeting}
+          {name && `, ${name}`}
+        </h2>
+        <p className="mt-1 text-sm text-pretty text-muted-foreground">{status}</p>
+      </div>
+      {action}
     </header>
   );
 }

@@ -19,10 +19,10 @@ function memoryStorage() {
 const idle: SyncStatus = { state: "idle", pending: 0, failed: 0, offlineReady: false };
 
 describe("settings sections", () => {
-  it("has unique ids, valid groups and an offline section", () => {
+  it("has the six sections with unique ids and valid groups", () => {
     expect(new Set(settingsSections.map((section) => section.id)).size).toBe(settingsSections.length);
     expect(settingsSections.every((section) => settingsGroups.includes(section.group))).toBe(true);
-    expect(findSettingsSection("offline")?.group).toBe("Data");
+    expect(settingsSections.map((section) => section.label)).toEqual(["Profile", "Security", "Reminders", "Appearance", "Data & Offline", "About"]);
     expect(findSettingsSection("nope")).toBeUndefined();
   });
 });

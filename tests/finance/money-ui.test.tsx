@@ -189,7 +189,7 @@ describe("total money overview", () => {
 
   it("needs only a name and an amount, with invested amount optional", async () => {
     await render(<MoneyOverviewView />);
-    await click(button("Add to Investments"));
+    await click(button("Add to PF & Investments"));
     expect(document.querySelectorAll("#money-form input")).toHaveLength(3);
     await submit("money-form");
     expect(document.getElementById("money-name-error")?.textContent).toBe("Enter a name");
@@ -200,7 +200,7 @@ describe("total money overview", () => {
 
   it("adds a bank account from just a bank and a balance", async () => {
     await render(<MoneyOverviewView />);
-    await click(button("Add to Bank accounts"));
+    await click(button("Add to Bank Accounts"));
     await choose("money-bank", "SState Bank of India");
     await type("money-amount", "900");
     await submit("money-form");
@@ -210,7 +210,7 @@ describe("total money overview", () => {
 
   it("adds a credit card from its name and outstanding, and treats it as owed", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
-    await click(button("Add to You owe on cards"));
+    await click(button("Add to Credit Cards"));
     await choose("money-bank", "SState Bank of India");
     await type("money-name", "Travel");
     await type("money-amount", "300");
@@ -279,9 +279,42 @@ describe("total money overview", () => {
     await type("money-amount", "500");
     await submit("money-form");
     expect(vault().holdings).toMatchObject([{ id: "cash", kind: "cash", name: "Cash", amount: 500 }]);
-    expect(container.querySelector('[aria-label="Add to Cash"]')).toBeNull();
+    expect(container.querySelector("#wallets")!.textContent).toContain("Cash");
     await click(button("Add"));
     expect(() => button("Cash", document.querySelector("#money-form")!)).toThrow();
+  });
+
+  it("lists the six categories in order, tags assets and liabilities and shows debit cards as info only", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    const headings = [...container.querySelectorAll("section h2")].map((h) => h.textContent);
+    expect(headings.filter((h) => h && h !== "Total money" && h !== "Your money")).toEqual(
+      expect.arrayContaining(["Bank Accounts", "Credit Cards", "Debit Cards", "Wallets", "PF & Investments", "Money Owed"])
+    );
+    expect(container.querySelector("#debit-cards")!.textContent).toContain("Info only");
+    expect(container.querySelector("#debit-cards")!.textContent).not.toContain("₹");
+    expect(container.querySelector("#bank")!.textContent).toContain("Asset");
+    expect(container.querySelector("#cards")!.textContent).toContain("Liability");
+  });
+
+  it("reorders categories with the arrows, saves the order and restores the default", async () => {
+    await render(<MoneyOverviewView />);
+    const order = () => [...container.querySelectorAll("#bank, #cards, #debit-cards, #wallets, #investments, #money-owed")].map((el) => el.id);
+    expect(order()[0]).toBe("bank");
+
+    await click(button("Reorder"));
+    expect(button("Move Bank Accounts up").hasAttribute("disabled")).toBe(true);
+    await click(button("Move Bank Accounts down"));
+    expect(vault().preferences.moneyOrder?.slice(0, 2)).toEqual(["credit-cards", "bank-accounts"]);
+    expect(container.querySelector("[role=status]")!.textContent).toContain("Bank Accounts moved to position 2 of 6");
+
+    await click(button("Done"));
+    expect(order().slice(0, 2)).toEqual(["cards", "bank"]);
+
+    await click(button("Reorder"));
+    await click(button("Restore default order"));
+    await click(button("Done"));
+    expect(order()[0]).toBe("bank");
+    expect(vault().preferences.moneyOrder?.[0]).toBe("bank-accounts");
   });
 });
 

@@ -1,4 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import { logError } from "@/lib/diagnostics/error-log";
 import { sha256Hex } from "@/lib/crypto/aead";
 import { AttachmentError, StorageFullError, UploadError } from "@/lib/files/errors";
 import { openUploadStore, type QueuedUpload } from "@/lib/files/upload-store";
@@ -56,6 +57,8 @@ export type SyncEngine = {
   stop(): Promise<void>;
   loadLocal(): Promise<RemoteRow[]>;
   enqueue(change: LocalChange): Promise<void>;
+  /** Queues every change in one transaction: all of them are saved, or none. */
+  enqueueAll(changes: readonly LocalChange[]): Promise<void>;
   enqueueUpload(upload: QueuedUpload): Promise<boolean>;
   removeUpload(id: string): Promise<boolean>;
   syncNow(): Promise<SyncStatus>;
@@ -161,6 +164,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   let cursor = 0;
   let hasPulled = false;
   let mirrorReady = false;
+  let refill: "none" | "due" | "running" = "none";
   let loaded = false;
   let repairIds = new Set<string>();
   let pendingConflicts: SyncConflict[] = [];
@@ -339,6 +343,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       await persistRepairIds();
     }
     cursor = hasPulled ? Math.min(cursor, meta.cursor) : meta.cursor;
+    refill = meta.covered ? "none" : "due";
   }
 
   async function ensureLoaded() {
@@ -450,6 +455,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
           if (!failure.permanent) throw failure;
           await localDb.markOutboxFailed(entry.id, entry.version, failure.code);
           log.warn("A pending change was rejected by the server", { code: failure.code });
+          logError("sync", failure);
           continue;
         }
 
@@ -679,6 +685,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     }
     const committedCursor = await localDb.commitStaging();
     mirrorReady = true;
+    refill = "none";
     const { rows, corruptIds } = await localDb.readMirror();
     for (const id of corruptIds) repairIds.add(id);
     await persistRepairIds();
@@ -694,14 +701,14 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     emit({ source: "pull", rows: changed.filter((row) => !pendingIds.has(row.id)), conflicts: [] });
   }
 
-  async function rebuildIfRewound() {
+  async function rebuildIfRewound(): Promise<boolean> {
     let active;
     try {
       active = await supabase.rpc("vault_session_active");
     } catch (error) {
       throw classifySyncError(error);
     }
-    if (active.error) return;
+    if (active.error) return false;
     if (active.data !== true) throw new SyncError("session_revoked");
     log.warn("The server is older than the local copy; rebuilding");
     const previous = known;
@@ -717,9 +724,22 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       .filter((row) => !known.has(row.id) && !pendingIds.has(row.id))
       .map((row): RemoteRow => ({ ...row, envelope: null, deleted: true, updated_at: at, seq: 0 }));
     emit({ source: "repair", rows: gone, conflicts: [] });
+    return true;
+  }
+
+  // The mirror was last written by a build that doesn't know every collection, and such a build moves its cursor past
+  // the rows it skips. Read everything once more from the start. The saved cursor only changes when that finishes, so
+  // an interrupted refill starts again, and the mirror stays usable offline meanwhile.
+  async function startRefill(): Promise<boolean> {
+    if (cursor > 0 && !hasPulled && (await fetchPage(cursor - 1)).rawCount === 0) return rebuildIfRewound();
+    cursorVerified = true;
+    cursor = 0;
+    refill = "running";
+    return true;
   }
 
   async function pullPhase() {
+    if (refill === "due" && !(await startRefill())) return;
     for (;;) {
       const verifying = !cursorVerified && !hasPulled && cursor > 0 && mirroring() && mirrorReady;
       const page = await fetchPage(verifying ? cursor - 1 : cursor);
@@ -736,13 +756,20 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         applied.push(row);
         if (!prev || !sameRow(prev, row)) changed.push(row);
       }
-      if (mirroring() && mirrorReady) await localDb.writePage("items", applied, page.next);
+      if (mirroring() && mirrorReady) {
+        if (refill === "running") await localDb.putMirrorRows(applied);
+        else await localDb.writePage("items", applied, page.next);
+      }
       for (const row of applied) known.set(row.id, row);
       cursor = page.next;
       hasPulled = true;
       const pendingIds = await localDb.outboxIds();
       emit({ source: "pull", rows: changed.filter((row) => !pendingIds.has(row.id)), conflicts: [] });
       if (page.rawCount < pageSize) break;
+    }
+    if (refill === "running") {
+      if (mirroring() && mirrorReady) await localDb.markMirrorCovered(cursor);
+      refill = "none";
     }
     hasPulled = true;
   }
@@ -775,7 +802,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   async function needsFullSync(): Promise<boolean> {
     if (!offline) return true;
     await ensureLoaded();
-    return !mirrorReady;
+    return !mirrorReady || refill !== "none";
   }
 
   async function runCycle(manual: boolean, wake: boolean, full: boolean) {
@@ -868,6 +895,7 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
         scheduleRetry();
       }
       log.warn("Sync attempt failed", { code: failure.code, attempt: failureStreak });
+      if (failure.code !== "network" && !isSessionEndedCode(failure.code)) logError("sync", failure);
       await refreshCounts();
       patchStatus({
         state: failure.code === "network" ? "offline" : "error",
@@ -985,8 +1013,30 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
     cursorVerified = false;
     loaded = false;
     mirrorReady = false;
+    refill = "none";
     repairIds = new Set();
     pendingConflicts = [];
+  }
+
+  async function enqueueAll(changes: readonly LocalChange[]) {
+    const queued = changes.map((change) => {
+      const parsed = localChangeSchema.safeParse(change);
+      if (!parsed.success) throw new SyncError("invalid_item");
+      lastOrder = Math.max(Date.now(), lastOrder + 1);
+      return {
+        change: {
+          ...parsed.data,
+          envelope: parsed.data.envelope,
+          clientUpdatedAt: parsed.data.clientUpdatedAt ?? now().toISOString(),
+          ...(parsed.data.touch ? { touch: true } : {}),
+        },
+        baseRevision: known.get(parsed.data.id)?.revision ?? 0,
+        order: lastOrder,
+      };
+    });
+    await localDb.enqueueAll(queued);
+    await refreshCounts();
+    scheduleSoon();
   }
 
   return {
@@ -1036,19 +1086,9 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
       });
     },
 
-    async enqueue(change) {
-      const parsed = localChangeSchema.safeParse(change);
-      if (!parsed.success) throw new SyncError("invalid_item");
-      const clientUpdatedAt = parsed.data.clientUpdatedAt ?? now().toISOString();
-      lastOrder = Math.max(Date.now(), lastOrder + 1);
-      await localDb.enqueue(
-        { ...parsed.data, envelope: parsed.data.envelope, clientUpdatedAt, ...(parsed.data.touch ? { touch: true } : {}) },
-        known.get(parsed.data.id)?.revision ?? 0,
-        lastOrder,
-      );
-      await refreshCounts();
-      scheduleSoon();
-    },
+    enqueue: (change) => enqueueAll([change]),
+
+    enqueueAll,
 
     async enqueueUpload(upload) {
       if (!offline || stopped) return false;

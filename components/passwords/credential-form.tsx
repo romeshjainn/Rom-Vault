@@ -271,7 +271,7 @@ export function CredentialForm({ credential: c, contacts, credentials = [], init
       <FormField id={FIELD_IDS.name} label="Name" required error={errors.name}>
         {(control) => (
           <div className="flex items-center gap-3">
-            <SiteMark credential={{ name: name || "?", category }} />
+            <SiteMark credential={{ name: name || "?", category, url }} />
             <Input
               {...control}
               value={name}
