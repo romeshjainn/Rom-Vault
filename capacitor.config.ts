@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const appUrl = new URL(process.env.VAULT_APP_URL ?? "https://myvault-rose.vercel.app");
+const appUrl = new URL(process.env.VAULT_APP_URL ?? "https://romevault.vercel.app");
 if (appUrl.protocol !== "https:") throw new Error("VAULT_APP_URL must be an https URL.");
 
 const config: CapacitorConfig = {

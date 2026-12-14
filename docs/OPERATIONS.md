@@ -159,7 +159,7 @@ Goal: prove the latest backup can be decrypted and loaded, and measure how long 
    `AGE_IDENTITY=./vault-backup.key bash scripts/restore-db.sh vault-db-<stamp>.dump.age --verify`
    (checks the checksum, decrypts, lists the archive and confirms the Vault tables are present).
 3. Create a **scratch** Supabase project (or `npx supabase start` locally), then apply the schema:
-   `npx supabase link --project-ref <scratch-ref> && npx supabase db push`.
+   `npx supabase@latest link --project-ref <scratch-ref> && npx supabase@latest db push --remote`.
 4. Load the data:
    `AGE_IDENTITY=./vault-backup.key TARGET_DB_URL=<scratch session-pooler URI> bash scripts/restore-db.sh vault-db-<stamp>.dump.age --yes`
    The restore runs in one transaction with triggers disabled (`session_replication_role=replica`) so
@@ -187,7 +187,7 @@ Pick the least destructive option that covers the damage.
 2. **Bad migration or bulk data corruption, project healthy:** PITR to a timestamp just before the
    incident (Database → Backups → Point in time). Announce downtime first. Afterwards redeploy the app
    version that matches the restored schema (§10).
-3. **Project lost or unrecoverable:** create a new project, apply migrations (`supabase db push`), run
+3. **Project lost or unrecoverable:** create a new project, apply migrations (`supabase db push --remote`), run
    `scripts/restore-db.sh --yes` with the newest dump, restore storage (§8 step 5), recreate Auth
    settings/SMTP/templates per `README.md`, update the Vercel env vars, redeploy. User ids are
    preserved, so storage paths and AAD bindings stay valid. Users sign in with their existing passwords.

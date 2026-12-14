@@ -33,7 +33,7 @@ Each at 375 / 768 / 1280, light and dark: no cut-off text, sideways scroll or co
 
 ## 5. Going live (you, with Claude guiding)
 1. [ ] Export a backup and check that it opens
-2. [ ] Check the database has migration history, **then** run `npx supabase db push` (2 new migrations)
+2. [ ] Check the database has migration history, **then** run `npx supabase@latest db push --remote` (2 new migrations)
 3. [ ] Deploy, then open the updated app on every device
 4. [ ] About > Migrations: apply "Money Owed"
 5. [ ] Build the signed APK on GitHub ([RELEASING_ANDROID.md](RELEASING_ANDROID.md)) and install it by hand this once

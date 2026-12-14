@@ -24,6 +24,6 @@ jobs:
           node-version: 24
       - name: Check the manifest, every asset hash and the page build header
         env:
-          OTA_ORIGIN: ${{ vars.OTA_ORIGIN || 'https://myvault-rose.vercel.app' }}
+          OTA_ORIGIN: ${{ vars.OTA_ORIGIN || 'https://romevault.vercel.app' }}
           OTA_EXPECTED_SHA: ${{ github.event.sha }}
         run: node scripts/verify-ota.mjs

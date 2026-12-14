@@ -20,7 +20,7 @@
 1. **Backup:** in the live app, export a backup and check that it opens.
 2. **Nightly backup:** add the GitHub secrets in `env.md` part B, run the workflow by hand and check that it's green. All 12 checked runs so far failed because the secrets are missing.
 3. **Commit, but don't push yet.** Pushing to `main` puts the app live.
-4. **Database:** run `npx supabase migration list`. If the remote history is empty, follow `migration repair` in [DATABASE.md](DATABASE.md) first. Then run `npx supabase db push`. It should apply only `20261214000100` and `20261214000200`.
+4. **Database:** run `npx supabase@latest migration list --remote`. If the remote history is empty, follow `migration repair` in [DATABASE.md](DATABASE.md) first. Then run `npx supabase@latest db push --remote`. It should apply only `20261214000100` and `20261214000200`.
 5. **Deploy:** push to `main`. Vercel deploys by itself; it doesn't wait for the GitHub checks.
 6. **Every device:** open the app and let it update.
 7. **Settings > About:** apply "Move Money Owed".
@@ -66,4 +66,4 @@ If the signing values are added before step 5, the push publishes an Android rel
 - The scanner can't read HEIC photos.
 - On the web, the browser Back button leaves the page instead of closing a pop-up. On Android, Back is meant to close it; check on the phone.
 - After creating a new recovery key, fingerprint unlock must be turned on again.
-- The Android workflow always uses `https://myvault-rose.vercel.app`. A custom domain needs a change there.
+- The Android workflow always uses `https://romevault.vercel.app`. A custom domain needs a change there.

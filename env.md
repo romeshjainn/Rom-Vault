@@ -1,5 +1,7 @@
 # Environment setup guide
 
+Starting with a new Supabase project? Follow [SETUP.md](SETUP.md) first.
+
 Every key Vault needs, where to get it and where to put it.
 
 > This file is public on GitHub. **Never type a real value in here.** Real values go only in `.env.local`, Vercel or GitHub secrets.
@@ -16,7 +18,7 @@ Every key Vault needs, where to get it and where to put it.
 | 4 | `NEXT_PUBLIC_SITE_URL` | Type `http://localhost:3000` | Yes |
 | 5 | `CRON_SECRET` | Create it yourself | Yes |
 | 6 | `SHARE_IP_SALT` | Create it yourself | Yes |
-| 7 | `INITIAL_PASSWORD` | Leave empty | No, you already have a master password |
+| 7 | `INITIAL_PASSWORD` | Make up a temporary password | Only for the first sign-in to a new vault |
 | 8 | `RECOVERY_PEPPER` | Create it yourself | Only for "forgot master password" |
 | 9 | `RECOVERY_TIME_ZONE` | Type it, for example `Asia/Dubai` | Only outside India |
 
@@ -89,7 +91,9 @@ Each needs at least 32 characters. If either is missing or too short, nobody can
 
 ### 7. `INITIAL_PASSWORD`
 
-Leave it as `""`. It is only for the first sign-in to a brand-new vault.
+**New vault:** make up a temporary password of at least 8 characters. You type it once, then choose your master password.
+
+**You already have a master password:** leave it as `""`.
 
 ### 8. `RECOVERY_PEPPER` (optional)
 
@@ -106,7 +110,7 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 SUPABASE_SECRET_KEY=sb_secret_<your key>
 CRON_SECRET=<64 random characters>
 SHARE_IP_SALT=<64 different random characters>
-INITIAL_PASSWORD=""
+INITIAL_PASSWORD="<temporary password, or empty>"
 ```
 
 No spaces around `=`.
@@ -120,12 +124,12 @@ No spaces around `=`.
 
 ### The same values in Vercel
 
-If your live app works, they are already there. **Don't replace values that work.** To add a missing one:
+If your live app works, they are already there. **Don't replace values that work.** With a new Supabase project, replace 1, 2 and 3. To add or change one:
 
 1. Open <https://vercel.com/dashboard> and choose the project.
 2. Open **Environment Variables** (it may be under Settings).
 3. Enter the name and value, choose type **Secret** for 3, 5, 6 and 8, and tick **Production**.
-4. Set `NEXT_PUBLIC_SITE_URL` to `https://myvault-rose.vercel.app`, not localhost.
+4. Set `NEXT_PUBLIC_SITE_URL` to your `https://` address, for example `https://romevault.vercel.app`, not localhost.
 5. Redeploy. Changes only reach new deployments.
 
 The Site URL in [Supabase URL Configuration](https://supabase.com/dashboard/project/_/auth/url-configuration) must be the same `https://` address.

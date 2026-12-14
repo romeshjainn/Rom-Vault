@@ -67,12 +67,12 @@ New fields inside an item need no migration. Make them optional.
 Take a backup first (Settings > Data & Offline, and `scripts/backup-db.sh` for the server). Then, in the project folder:
 
 ```
-npx supabase login
-npx supabase link --project-ref <ref>
-npx supabase migration list
+npx supabase@latest login
+npx supabase@latest link --project-ref <ref>
+npx supabase@latest migration list --remote
 ```
 
-- **Every old version appears under Remote:** run `npx supabase db push --dry-run`, check that it lists only the new files, then run `npx supabase db push`.
+- **Every old version appears under Remote:** run `npx supabase@latest db push --remote --dry-run`, check that it lists only the new files, then run `npx supabase@latest db push --remote`.
 - **Remote is empty although the app works:** the tables were created without the CLI. Don't push yet. First check that each old migration really is in the database; for the newest one, the collection check must include `transactions`:
 
   ```sql
@@ -83,10 +83,10 @@ npx supabase migration list
   Then mark the old ones as applied. This only writes history; it runs no SQL from them:
 
   ```
-  npx supabase migration repair --status applied 20261128000100 20261128000200 20261128000300 20261128000400 20261128000500 20261129000100 20261130000100 20261201000100 20261201000200 20261211000100 20261211000200
-  npx supabase migration list
-  npx supabase db push --dry-run
-  npx supabase db push
+  npx supabase@latest migration repair --remote --status applied 20261128000100 20261128000200 20261128000300 20261128000400 20261128000500 20261129000100 20261130000100 20261201000100 20261201000200 20261211000100 20261211000200
+  npx supabase@latest migration list --remote
+  npx supabase@latest db push --remote --dry-run
+  npx supabase@latest db push --remote
   ```
 
   Never mark one that isn't in the database: it would be skipped for good. If an old one did run again, the first file stops with "already exists" before changing anything.

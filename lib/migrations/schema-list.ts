@@ -25,4 +25,4 @@ export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = FILES.map((file) =>
   (item): item is SchemaMigration => item !== null
 );
 
-export const SCHEMA_PUSH_COMMAND = "npx supabase db push";
+export const SCHEMA_PUSH_COMMAND = "npx supabase@latest db push --remote";

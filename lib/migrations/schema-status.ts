@@ -1,4 +1,4 @@
-import type { SchemaMigration } from "@/lib/migrations/schema-list";
+import { SCHEMA_PUSH_COMMAND, type SchemaMigration } from "@/lib/migrations/schema-list";
 
 export type SchemaStatus = "applied" | "pending" | "unknown";
 export type SchemaStatusRow = { version: string; name?: string };
@@ -43,7 +43,7 @@ export function pendingSchema(list: readonly SchemaMigration[], statuses: Record
 }
 
 export function pushInstructions(pending: readonly SchemaMigration[]): string {
-  const lines = ["Run these in the project folder, signed in to Supabase (npx supabase login) and linked (npx supabase link):", "npx supabase db push", "", "This applies, in order:"];
+  const lines = ["Run these in the project folder, signed in to Supabase (npx supabase@latest login) and linked (npx supabase@latest link):", SCHEMA_PUSH_COMMAND, "", "This applies, in order:"];
   for (const item of pending) lines.push(item.file);
   return lines.join("\n");
 }

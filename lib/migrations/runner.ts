@@ -41,7 +41,7 @@ export function blockedReason(migration: DataMigration, schema: readonly SchemaM
   const unknown = missing.some((item) => statuses[item.version] === "unknown");
   return unknown
     ? "Vault can't confirm which database updates are applied, so this stays off until it can. Go online and check again."
-    : `${message} Run "npx supabase db push" first, then check again.`;
+    : `${message} Run "npx supabase@latest db push --remote" first, then check again.`;
 }
 
 export function migrationStatus(migration: DataMigration, state: VaultState, history: readonly MigrationRecord[], failed: ReadonlySet<string>, running: string | null): MigrationStatus | "none" {
