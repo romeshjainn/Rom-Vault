@@ -30,7 +30,7 @@ describe("resolveMoneyOrder", () => {
   });
 
   it("appends missing ids in default order after a partial list", () => {
-    expect(resolveMoneyOrder(["pf-investments", "credit-cards"])).toEqual(["pf-investments", "credit-cards", "bank-accounts", "debit-cards", "wallets", "money-owed"]);
+    expect(resolveMoneyOrder(["pf-investments", "credit-cards"])).toEqual(["pf-investments", "credit-cards", "bank-accounts", "wallets", "debit-cards", "money-owed"]);
   });
 
   it("returns a new array that does not alias the default", () => {
@@ -45,7 +45,7 @@ describe("moveMoneyCategory", () => {
 
   it("moves a category to the given index without mutating the input", () => {
     expect(moveMoneyCategory(order, "wallets", 0)).toEqual(["wallets", "bank-accounts", "credit-cards", "debit-cards", "pf-investments", "money-owed"]);
-    expect(moveMoneyCategory(order, "bank-accounts", 2)).toEqual(["credit-cards", "debit-cards", "bank-accounts", "wallets", "pf-investments", "money-owed"]);
+    expect(moveMoneyCategory(order, "bank-accounts", 2)).toEqual(["credit-cards", "wallets", "bank-accounts", "debit-cards", "pf-investments", "money-owed"]);
     expect(order).toEqual(DEFAULT_MONEY_ORDER);
   });
 
@@ -57,7 +57,7 @@ describe("moveMoneyCategory", () => {
   });
 
   it("returns an equal new array when the move is a no-op", () => {
-    const moved = moveMoneyCategory(order, "wallets", 3);
+    const moved = moveMoneyCategory(order, "wallets", 2);
     expect(moved).toEqual(order);
     expect(moved).not.toBe(order);
     const partial: MoneyCategoryId[] = ["wallets"];

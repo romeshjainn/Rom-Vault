@@ -31,11 +31,12 @@ type DocumentScannerProps = {
   onOpenChange: (open: boolean) => void;
   documentId?: string;
   onSaved?: (documentId: string) => void;
+  onFiles?: (files: File[]) => void;
 };
 
 const MODES = Object.keys(enhanceLabels) as EnhanceMode[];
 
-export function DocumentScanner({ open, onOpenChange, documentId, onSaved }: DocumentScannerProps) {
+export function DocumentScanner({ open, onOpenChange, documentId, onSaved, onFiles }: DocumentScannerProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -44,13 +45,13 @@ export function DocumentScanner({ open, onOpenChange, documentId, onSaved }: Doc
       >
         <DialogTitle className="sr-only">Scan document</DialogTitle>
         <DialogDescription className="sr-only">Capture, crop and save pages of a document.</DialogDescription>
-        {open && <ScannerBody documentId={documentId} onClose={() => onOpenChange(false)} onSaved={onSaved} />}
+        {open && <ScannerBody documentId={documentId} onClose={() => onOpenChange(false)} onSaved={onSaved} onFiles={onFiles} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ScannerBody({ documentId, onClose, onSaved }: { documentId?: string; onClose: () => void; onSaved?: (id: string) => void }) {
+function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: string; onClose: () => void; onSaved?: (id: string) => void; onFiles?: (files: File[]) => void }) {
   const { documents, profile, actions } = useVault();
   const attach = useAttachFiles();
   const [stage, setStage] = useState<Stage>("capture");
@@ -203,6 +204,11 @@ function ScannerBody({ documentId, onClose, onSaved }: { documentId?: string; on
       const files: File[] = asPdf
         ? [new File([await buildPdf(pages.map((page) => ({ blob: page.blob })))], `${name}.pdf`, { type: "application/pdf" })]
         : pages.map((page, index) => new File([page.blob], pages.length > 1 ? `${name} ${index + 1}.jpg` : `${name}.jpg`, { type: "image/jpeg" }));
+      if (onFiles) {
+        onFiles(files);
+        onClose();
+        return;
+      }
       const stored = await attach(files, itemId, asPdf ? { pages: pages.length } : {});
       let saved: VaultDocument;
       if (existing) {
@@ -414,22 +420,24 @@ function ScannerBody({ documentId, onClose, onSaved }: { documentId?: string; on
           )}
 
           <div className="space-y-3 border-t pt-3">
-            <label className="block space-y-1.5 text-sm">
-              <span className="text-muted-foreground">Save to</span>
-              <Select value={target} onValueChange={setTarget}>
-                <SelectTrigger className="h-11! w-full bg-card md:h-9!" aria-label="Save to">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="new">New document</SelectItem>
-                  {documents.map((doc) => (
-                    <SelectItem key={doc.id} value={doc.id}>
-                      {doc.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
+            {!onFiles && (
+              <label className="block space-y-1.5 text-sm">
+                <span className="text-muted-foreground">Save to</span>
+                <Select value={target} onValueChange={setTarget}>
+                  <SelectTrigger className="h-11! w-full bg-card md:h-9!" aria-label="Save to">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="new">New document</SelectItem>
+                    {documents.map((doc) => (
+                      <SelectItem key={doc.id} value={doc.id}>
+                        {doc.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
             <label className="block space-y-1.5 text-sm">
               <span className="text-muted-foreground">File name</span>
               <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} className="h-11 md:h-9" />
@@ -444,7 +452,7 @@ function ScannerBody({ documentId, onClose, onSaved }: { documentId?: string; on
             </div>
             <Button className="h-11 w-full md:h-9" onClick={() => void save()} disabled={busy !== null || pages.length === 0}>
               <Check aria-hidden />
-              Save {plural(pages.length, "page")}
+              {onFiles ? "Add" : "Save"} {plural(pages.length, "page")}
             </Button>
           </div>
         </div>

@@ -43,6 +43,10 @@ export function nextSalary(state: { reminders: Reminder[]; bankAccounts: BankAcc
   };
 }
 
+export function isSalaryInView({ config, reminder, daysLeft }: NextSalary) {
+  return daysLeft <= Math.max(0, ...(config.alertDays ?? reminder.alertDays ?? []));
+}
+
 const EARLIEST_SALARY_DAYS = 15;
 
 export type SalaryCreditQuery = { accountId: string; amount: number; dueOn: string; today: string };

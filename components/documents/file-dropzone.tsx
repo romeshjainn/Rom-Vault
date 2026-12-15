@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowUp, Camera, ImageIcon, Plus, UploadCloud, X } from "lucide-react";
+import { ArrowUp, ImageIcon, Plus, ScanLine, UploadCloud, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { DocumentFile } from "@/lib/types";
 import { formatFileSize } from "@/lib/format";
@@ -12,6 +12,7 @@ import { FileViewer } from "@/components/files/file-viewer";
 import { UploadRow } from "@/components/files/upload-row";
 import { useAttachmentActions } from "@/components/files/use-attachment-actions";
 import { useUploadQueue } from "@/components/files/use-upload-queue";
+import { DocumentScanner } from "@/components/scanner/document-scanner";
 
 type FileDropzoneProps = {
   files: DocumentFile[];
@@ -22,9 +23,9 @@ type FileDropzoneProps = {
 export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProps) {
   const [dragging, setDragging] = useState(false);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
   const id = useId();
   const inputId = `${id}-files`;
-  const cameraId = `${id}-camera`;
   const galleryId = `${id}-gallery`;
   const filesRef = useRef(files);
   const uploadedHere = useRef(new Set<string>());
@@ -129,33 +130,31 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
         </ul>
       )}
 
-      <div className="grid grid-cols-2 gap-2 md:hidden">
-        {[
-          { id: cameraId, label: "Take photo", icon: Camera, capture: "environment" as const },
-          { id: galleryId, label: "From gallery", icon: ImageIcon, capture: undefined },
-        ].map(({ id: sourceId, label, icon: Icon, capture }) => (
-          <div key={sourceId}>
-            <input
-              id={sourceId}
-              type="file"
-              accept="image/*"
-              multiple={!capture}
-              capture={capture}
-              className="peer sr-only"
-              onChange={(event) => {
-                add(event.target.files);
-                event.target.value = "";
-              }}
-            />
-            <label
-              htmlFor={sourceId}
-              className="press flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card text-sm font-medium shadow-card hover:bg-muted/50 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-            >
-              <Icon className="size-5 text-primary" aria-hidden />
-              {label}
-            </label>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+        <button type="button" onClick={() => setScanning(true)} className="press flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card text-sm font-medium shadow-card hover:bg-muted/50 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <ScanLine className="size-5 text-primary" aria-hidden />
+          Scan document
+        </button>
+        <div className="md:hidden">
+          <input
+            id={galleryId}
+            type="file"
+            accept="image/*"
+            multiple
+            className="peer sr-only"
+            onChange={(event) => {
+              add(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <label
+            htmlFor={galleryId}
+            className="press flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border bg-card text-sm font-medium shadow-card hover:bg-muted/50 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+          >
+            <ImageIcon className="size-5 text-primary" aria-hidden />
+            From gallery
+          </label>
+        </div>
       </div>
 
       <input
@@ -212,6 +211,7 @@ export function FileDropzone({ files, onChange, onBusyChange }: FileDropzoneProp
         </span>
       </label>
       <FileViewer files={files} activeId={viewingId} onActiveChange={setViewingId} />
+      <DocumentScanner open={scanning} onOpenChange={setScanning} onFiles={(scanned) => queue.add(scanned)} />
     </fieldset>
   );
 }

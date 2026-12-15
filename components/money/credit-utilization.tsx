@@ -9,7 +9,7 @@ import { Amount } from "@/components/money/amount";
 type CreditUtilizationProps = { cards: CreditCard[]; show: boolean };
 
 export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
-  const { limit, available, percent, uncounted } = creditUsage(cards);
+  const { limit, used, available, percent, uncounted } = creditUsage(cards);
   const tone = utilizationTone(percent);
 
   if (cards.length === 0) return null;
@@ -25,14 +25,33 @@ export function CreditUtilization({ cards, show }: CreditUtilizationProps) {
     );
   }
 
+  const toneClass = utilizationToneClass[tone] ?? "text-success";
+  const figures = [
+    { label: "Used", value: used },
+    { label: "Available", value: available },
+    { label: "Total limit", value: limit },
+  ];
+
   return (
-    <div data-slot="credit-utilization" className="mt-2 max-w-xl space-y-1.5">
+    <div data-slot="credit-utilization" className="mt-2 space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className={cn("flex items-baseline gap-1.5", toneClass)}>
+          <span className="font-mono text-2xl font-semibold tabular-nums">{Math.round(percent)}%</span>
+          <span className="text-sm font-medium">of your credit used</span>
+        </p>
+        <p className="text-xs text-muted-foreground">{utilizationHint[tone]}</p>
+      </div>
       <UtilizationMeter value={percent} label="Credit used" />
-      <p className="text-xs text-muted-foreground">
-        <span className={cn("font-medium", utilizationToneClass[tone])}>{Math.round(percent)}% of your credit used.</span>{" "}
-        <Amount value={available} show={show} /> available of <Amount value={limit} show={show} />.
-      </p>
-      <p className={cn("text-xs", utilizationToneClass[tone] ?? "text-muted-foreground")}>{utilizationHint[tone]}</p>
+      <dl className="grid grid-cols-3 gap-2">
+        {figures.map((figure, index) => (
+          <div key={figure.label} className={cn("min-w-0", index === 1 && "text-center", index === 2 && "text-right")}>
+            <dt className="text-xs text-muted-foreground">{figure.label}</dt>
+            <dd className="text-sm font-medium wrap-anywhere">
+              <Amount value={figure.value} show={show} />
+            </dd>
+          </div>
+        ))}
+      </dl>
       {uncounted > 0 && <p className="text-xs text-muted-foreground">{plural(uncounted, "card")} without a limit not counted</p>}
     </div>
   );

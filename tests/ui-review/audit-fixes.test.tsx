@@ -169,6 +169,7 @@ describe("vehicles", () => {
 describe("auto-lock", () => {
   it("does not turn on stay unlocked when Never is chosen, even if it was on before", () => {
     setStayUnlocked(true);
+    setAutoLockMinutes(5);
     setAutoLockMinutes(0);
     expect(isStayUnlocked()).toBe(false);
   });

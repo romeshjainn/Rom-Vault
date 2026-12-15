@@ -19,12 +19,13 @@ import {
   type CredentialSort,
   type PlatformGroup,
 } from "@/lib/credentials";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { credentialColumns } from "@/components/passwords/credential-columns";
 import { EmptyState } from "@/components/common/empty-state";
 import { FormOverlay } from "@/components/common/form-overlay";
 import { toastWithUndo } from "@/components/common/undo-toast";
 import { PasswordsToolbar, type PasswordFilter } from "@/components/passwords/passwords-toolbar";
-import { PinnedStrip } from "@/components/passwords/pinned-strip";
 import { CredentialRow } from "@/components/passwords/credential-row";
 import { CredentialRowMenu } from "@/components/passwords/credential-row-menu";
 import { CredentialGroup } from "@/components/passwords/credential-group";
@@ -44,7 +45,18 @@ function ListSection({ title, meta, children }: { title: string; meta?: string; 
         <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
         {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
       </div>
-      <ul className="list-in divide-y overflow-hidden rounded-xl border bg-card shadow-card">{children}</ul>
+      <div className="overflow-hidden rounded-xl border bg-card shadow-card">
+        <div aria-hidden className={cn("border-b py-2 text-xs font-medium text-muted-foreground max-md:hidden", credentialColumns.row)}>
+          <span className={credentialColumns.mark} />
+          <span className={credentialColumns.name}>Name</span>
+          <span className={credentialColumns.username}>Username</span>
+          <span className={credentialColumns.website}>Website</span>
+          <span className={credentialColumns.health}>Health</span>
+          <span className={credentialColumns.lastUsed}>Last used</span>
+          <span className={credentialColumns.actions}>Actions</span>
+        </div>
+        <ul className="list-in divide-y">{children}</ul>
+      </div>
     </section>
   );
 }
@@ -129,6 +141,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
     credentials.filter((c) => c.favorite),
     sort
   );
+  const unpinned = credentials.filter((c) => !c.favorite);
 
   function touch(credential: Credential) {
     const current = byId(credentials, credential.id) ?? credential;
@@ -312,16 +325,13 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   return (
     <div className="space-y-6 md:space-y-8">
       <div className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight md:text-lg">Your passwords</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              <span className="tabular-nums">{credentials.length}</span> saved
-              {health.weak > 0 && <span className="text-destructive"> · {health.weak} weak</span>}
-              {health.reused > 0 && <span className="text-warning"> · {health.reused} reused</span>}
-              {health.old > 0 && <span> · {health.old} old</span>}
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            <span className="tabular-nums">{credentials.length}</span> saved
+            {health.weak > 0 && <span className="text-destructive"> · {health.weak} weak</span>}
+            {health.reused > 0 && <span className="text-warning"> · {health.reused} reused</span>}
+            {health.old > 0 && <span> · {health.old} old</span>}
+          </p>
           <div className="flex gap-2">
             <Button variant="outline" className="h-11 bg-card px-3 md:h-9" onClick={() => setGeneratorOpen(true)}>
               <Wand2 aria-hidden />
@@ -347,10 +357,14 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
 
       {!filtering ? (
         <>
-          {pinned.length > 0 && <PinnedStrip credentials={pinned} onOpen={openDetail} onPasswordCopied={touch} />}
-          <ListSection title="All passwords" meta={sort === "name" ? "A–Z · same sites grouped" : "Recently used first · same sites grouped"}>
-            {renderGrouped(credentials)}
-          </ListSection>
+          {pinned.length > 0 && (
+            <ListSection title="Pinned">{pinned.map((credential) => renderRow(credential))}</ListSection>
+          )}
+          {unpinned.length > 0 && (
+            <ListSection title="All passwords" meta={sort === "name" ? "A–Z · same sites grouped" : "Recently used first · same sites grouped"}>
+              {renderGrouped(unpinned)}
+            </ListSection>
+          )}
         </>
       ) : results.length > 0 ? (
         <ListSection title={filterLabel ?? "Results"} meta={plural(results.length, "login")}>

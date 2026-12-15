@@ -41,6 +41,14 @@ export function setOfflineEnabled(enabled: boolean): void {
   }
 }
 
+export function rearmOfflineDefault(): void {
+  try {
+    storage()?.removeItem(OFFLINE_DEFAULT_KEY);
+  } catch {
+    return;
+  }
+}
+
 export function subscribeOfflineEnabled(listener: (enabled: boolean) => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onChange = () => listener(getOfflineEnabled());

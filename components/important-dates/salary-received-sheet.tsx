@@ -4,8 +4,9 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { haptic } from "@/lib/haptics";
+import { withCompleted } from "@/lib/important-dates";
 import type { SameAnswer } from "@/lib/finance/history";
-import { formatDate, localDateIso, todayIso } from "@/lib/format";
+import { formatDate, localDateIso, nowIso, todayIso } from "@/lib/format";
 import { likelySalaryCredit, nextSalary } from "@/lib/finance/selectors";
 import { useFinance } from "@/lib/finance/use-finance";
 import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation";
@@ -211,7 +212,16 @@ export function useReceiveSalary() {
     else toastWithUndo(`${monthOf(salary.dueOn)} salary recorded`, result.undo, recordedText(input, salary));
   }
 
+  function skip() {
+    if (!salary) return;
+    const { reminder, dueOn } = salary;
+    const at = nowIso();
+    state.actions.save("reminders", withCompleted(reminder, at, at));
+    haptic("success");
+    toastWithUndo(`${monthOf(dueOn)} salary skipped`, () => state.actions.save("reminders", reminder));
+  }
+
   const overlay = salary ? <SalaryReceivedSheet key={`${salary.reminder.id}:${salary.dueOn}`} open={open} onOpenChange={setOpen} salary={salary} onConfirm={confirm} /> : null;
 
-  return { salary, receive: () => setOpen(true), overlay };
+  return { salary, receive: () => setOpen(true), skip, overlay };
 }

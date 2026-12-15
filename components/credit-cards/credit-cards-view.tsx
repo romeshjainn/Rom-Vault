@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard as CardIcon, Plus, SearchX } from "lucide-react";
+import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { CardNetwork, CreditCard } from "@/lib/types";
 import { plural } from "@/lib/format";
 import { owedOf } from "@/lib/credit-cards";
 import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
+import { networkShortLabels } from "@/lib/cards";
 import { withBillingDays } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
 import { useSettled } from "@/lib/use-settled";
@@ -29,23 +30,10 @@ import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
-type NetworkFilter = "all" | "visa" | "mastercard" | "rupay" | "amex" | "other";
-
-const NETWORK_FILTERS: { id: NetworkFilter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "visa", label: "Visa" },
-  { id: "mastercard", label: "Mastercard" },
-  { id: "rupay", label: "RuPay" },
-  { id: "amex", label: "Amex" },
-  { id: "other", label: "Other" },
-];
-
-const NAMED_NETWORKS: CardNetwork[] = ["visa", "mastercard", "rupay", "amex"];
+type NetworkFilter = "all" | CardNetwork;
 
 function matchesFilter(card: CreditCard, filter: NetworkFilter) {
-  if (filter === "all") return true;
-  if (filter === "other") return !card.network || !NAMED_NETWORKS.includes(card.network);
-  return card.network === filter;
+  return filter === "all" || card.network === filter;
 }
 
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
@@ -81,7 +69,9 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   }, [startAdding, formOpen, router]);
 
   const withDues = cards.filter((card) => owedOf(card) > 0).length;
-  const shown = cards.filter((card) => matchesFilter(card, filter));
+  const networks = (Object.keys(networkShortLabels) as CardNetwork[]).filter((network) => cards.some((card) => card.network === network));
+  const activeFilter = filter !== "all" && !networks.includes(filter) ? "all" : filter;
+  const shown = cards.filter((card) => matchesFilter(card, activeFilter));
   const selected = byId(shown, selectedId) ?? shown[0];
   const settledId = useSettled(selected?.id);
   useTrackAccess("creditCards", settledId === selected?.id ? settledId : undefined);
@@ -103,7 +93,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   function handleSave(card: CreditCard) {
     actions.save("creditCards", editing ? withBillingDays(editing, card) : card);
-    if (!matchesFilter(card, filter)) setFilter("all");
+    if (!matchesFilter(card, activeFilter)) setFilter("all");
     select(card.id);
     setFormOpen(false);
     haptic("success");
@@ -167,14 +157,14 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           aria-label="Filter by network"
           className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0"
         >
-          {NETWORK_FILTERS.map(({ id, label }) => (
-            <FilterChip key={id} active={filter === id} onClick={() => chooseFilter(id)}>
-              {label}
+          {(["all", ...networks] as const).map((id) => (
+            <FilterChip key={id} active={activeFilter === id} onClick={() => chooseFilter(id)}>
+              {id === "all" ? "All" : networkShortLabels[id]}
             </FilterChip>
           ))}
         </div>
 
-        {selected ? (
+        {selected && (
           <>
             <section aria-label="Credit cards" className="min-w-0">
               <CreditCardCarousel cards={shown} selectedId={selected.id} reveal={reveal} showAmounts={showAmounts} onSelect={select} />
@@ -191,12 +181,6 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
               onDelete={() => requestDelete(selected)}
             />
           </>
-        ) : (
-          <EmptyState icon={SearchX} title="No cards on this network" description="None of your credit cards use the selected network.">
-            <Button variant="outline" className="h-11 px-4 md:h-9" onClick={() => chooseFilter("all")}>
-              Show all cards
-            </Button>
-          </EmptyState>
         )}
       </div>
       {overlays}

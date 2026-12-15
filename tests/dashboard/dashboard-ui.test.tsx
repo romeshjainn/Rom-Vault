@@ -219,15 +219,7 @@ describe("DashboardView", () => {
     expect(container.textContent).not.toContain("Search your vault");
   });
 
-  it("names only the setting that still blocks stay unlocked", async () => {
-    mocks.session = { ...mocks.session, autoLockMinutes: 0, lockOnHide: true };
-    await render(<DashboardView />);
-    const reason = document.getElementById("stay-unlocked-reason");
-    expect(reason?.textContent).toContain("Needs Lock when hidden off.");
-    expect(reason?.textContent).not.toContain("auto-lock");
-  });
-
-  it("offers backup, offline, change password and stay unlocked, and explains when stay unlocked is unavailable", async () => {
+  it("offers backup, offline, change password and stay unlocked, and says what stay unlocked changes", async () => {
     mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] });
     await render(<DashboardView />);
 
@@ -237,9 +229,8 @@ describe("DashboardView", () => {
     expect(offlineSwitch.disabled).toBe(false);
     await act(async () => offlineSwitch.click());
     expect(mocks.toggleOffline).toHaveBeenCalledWith(true);
-    expect(stay.disabled).toBe(true);
-    expect(actions.textContent).toContain("Needs auto-lock set to Never and Lock when hidden off.");
-    expect(actions.textContent).toContain("auto-lock set to Never");
+    expect(stay.disabled).toBe(false);
+    expect(actions.textContent).toContain("Also turns off auto-lock.");
 
     mocks.session = { ...mocks.session, autoLockMinutes: 0, lockOnHide: false };
     await render(<DashboardView />);

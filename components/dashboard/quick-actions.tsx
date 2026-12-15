@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { CloudOff, DatabaseBackup, KeyRound, LockOpen } from "lucide-react";
 import { useVaultSession } from "@/lib/vault/session-provider";
 import { Switch } from "@/components/ui/switch";
@@ -24,11 +23,7 @@ export function QuickActions({ className }: { className?: string }) {
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const close = (open: boolean) => !open && setOverlay(null);
   const unlocked = session.status === "unlocked";
-  const stayUnlockedNeeds = [
-    session.autoLockMinutes !== 0 && "auto-lock set to Never",
-    session.lockOnHide && "Lock when hidden off",
-  ].filter(Boolean);
-  const canStayUnlocked = stayUnlockedNeeds.length === 0;
+  const canStayUnlocked = session.autoLockMinutes === 0 && !session.lockOnHide;
 
   function toggleStayUnlocked(next: boolean) {
     if (next) setOverlay("stay-unlocked");
@@ -80,23 +75,14 @@ export function QuickActions({ className }: { className?: string }) {
               Stay unlocked
             </span>
             <span id="stay-unlocked-reason" className="block text-xs leading-snug text-muted-foreground">
-              {canStayUnlocked ? (
-                "Skip your password here."
-              ) : (
-                <>
-                  Needs {stayUnlockedNeeds.join(" and ")}.{" "}
-                  <Link href="/settings/security" className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline md:min-h-0">
-                    Security settings
-                  </Link>
-                </>
-              )}
+              {canStayUnlocked ? "Skip your password here." : "Also turns off auto-lock."}
             </span>
           </span>
           <Switch
             aria-labelledby="stay-unlocked-label"
             aria-describedby="stay-unlocked-reason"
             checked={session.stayUnlocked}
-            disabled={!unlocked || !canStayUnlocked}
+            disabled={!unlocked}
             onCheckedChange={toggleStayUnlocked}
           />
         </li>

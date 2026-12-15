@@ -191,32 +191,18 @@ describe("credit card filters and dues", () => {
   const chip = (name: string) => [...document.querySelectorAll<HTMLElement>('[role=group][aria-label="Filter by network"] button')].find((el) => el.textContent === name)!;
   const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.getAttribute("aria-label")!.split(",")[0]);
 
-  it("offers every network tab and filters the strip", async () => {
+  it("offers only the networks of saved cards and filters the strip", async () => {
     await render(<CreditCardsView />, seeds, false);
     expect([...document.querySelectorAll('[role=group][aria-label="Filter by network"] button')].map((el) => el.textContent)).toEqual([
       "All",
       "Visa",
-      "Mastercard",
-      "RuPay",
       "Amex",
-      "Other",
     ]);
     expect(tabs()).toHaveLength(3);
     await click(chip("Amex"));
     expect(tabs()).toEqual(["Amex Gold"]);
     expect(chip("Amex").getAttribute("aria-pressed")).toBe("true");
-    await click(chip("Other"));
-    expect(tabs()).toEqual(["No Network"]);
     await click(chip("All"));
-    expect(tabs()).toHaveLength(3);
-  });
-
-  it("shows a no-results state and a way back", async () => {
-    await render(<CreditCardsView />, seeds, false);
-    await click(chip("RuPay"));
-    expect(text()).toContain("No cards on this network");
-    expect(document.querySelector("#strip-panel")).toBeNull();
-    await click(button("Show all cards"));
     expect(tabs()).toHaveLength(3);
   });
 

@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, CircleDashed, Copy, Loader2, RefreshCw } from "lucide-react";
+import { CircleAlert, CircleDashed, Copy, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { copyText } from "@/lib/use-copy";
-import { formatDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import { useOnlineStatus } from "@/lib/pwa/use-online-status";
 import { useVault } from "@/lib/vault-store";
@@ -88,7 +87,6 @@ export function MigrationsSection() {
   );
   const pendingSchemaItems = pendingSchema(SCHEMA_MIGRATIONS, statuses);
   const nothingPending = dataItems.length === 0 && pendingSchemaItems.length === 0;
-  const dataTitle = (id: string) => DATA_MIGRATIONS.find((item) => item.id === id)?.title ?? id;
 
   return (
     <div className="space-y-6">
@@ -139,9 +137,9 @@ export function MigrationsSection() {
             </Button>
           </div>
         )}
-        {SCHEMA_MIGRATIONS.map((item) => {
+        {SCHEMA_MIGRATIONS.filter((item) => statuses[item.version] !== "applied").map((item) => {
           const status = statuses[item.version] ?? "unknown";
-          const Icon = status === "applied" ? CheckCircle2 : status === "pending" ? CircleAlert : CircleDashed;
+          const Icon = status === "pending" ? CircleAlert : CircleDashed;
           return (
             <div key={item.version} className="flex items-center justify-between gap-3 px-4 py-3 md:px-5">
               <div className="min-w-0">
@@ -155,19 +153,6 @@ export function MigrationsSection() {
             </div>
           );
         })}
-      </SettingsGroup>
-
-      <SettingsGroup title="History" description="Data migrations applied on this vault.">
-        {history.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-muted-foreground md:px-5">Nothing applied yet</p>
-        ) : (
-          [...history].reverse().map((entry) => (
-            <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3 md:px-5">
-              <p className="min-w-0 truncate text-sm font-medium">{dataTitle(entry.id)}</p>
-              <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatDateTime(entry.appliedAt)}</p>
-            </div>
-          ))
-        )}
       </SettingsGroup>
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>

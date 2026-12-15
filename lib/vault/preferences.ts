@@ -135,6 +135,12 @@ export function setBiometricHint(enabled: boolean) {
 }
 
 export function setStayUnlocked(enabled: boolean) {
+  if (enabled) {
+    write(AUTO_LOCK_MINUTES_KEY, "0");
+    write(LOCK_ON_HIDE_KEY, "0");
+  } else if (isStayUnlocked()) {
+    write(AUTO_LOCK_MINUTES_KEY, String(DEFAULT_AUTO_LOCK_MINUTES));
+  }
   write(STAY_UNLOCKED_KEY, enabled ? "1" : "0");
 }
 

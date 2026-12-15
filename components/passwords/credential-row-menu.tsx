@@ -1,8 +1,9 @@
 "use client";
 
-import { Ellipsis, ExternalLink, Eye, Pencil, Star, StarOff, Trash2 } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, Pencil, Star, StarOff, Trash2, User } from "lucide-react";
 import type { Credential } from "@/lib/types";
 import { safeHref } from "@/lib/credentials";
+import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ type CredentialRowMenuProps = {
 
 export function CredentialRowMenu({ credential, onView, onEdit, onTogglePin, onOpenSite, onDelete }: CredentialRowMenuProps) {
   const href = safeHref(credential.url);
+  const { copy } = useCopy();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -40,6 +42,12 @@ export function CredentialRowMenu({ credential, onView, onEdit, onTogglePin, onO
           <Eye aria-hidden />
           View details
         </DropdownMenuItem>
+        {credential.username && (
+          <DropdownMenuItem onSelect={() => void copy(credential.username, "username")}>
+            <User aria-hidden />
+            Copy username
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onEdit}>
           <Pencil aria-hidden />
           Edit login

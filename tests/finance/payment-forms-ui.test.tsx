@@ -298,6 +298,16 @@ describe("7 and 11: editing a salary", () => {
     expect(onSave.mock.calls[0][0]).toMatchObject({ date: "2027-02-28", repeat: { day: 31 }, salary: { amount: 55000 } });
   });
 
+  it("takes the total salary and saves what is left after PF", async () => {
+    const onSave = vi.fn();
+    const reminder = salary({ salary: { amount: 50000, accountId: "a1", pf: { employee: 1800, holdingId: "pf1" } } });
+    await render(form(reminder, onSave), { bankAccounts: [bank(0)], holdings: [pf] });
+    expect((field("salary-amount") as HTMLInputElement).value.replace(/,/g, "")).toBe("51800");
+    await type("salary-amount", "61800");
+    await submit("salary-form");
+    expect(onSave.mock.calls[0][0]).toMatchObject({ salary: { amount: 60000, pf: { employee: 1800 } } });
+  });
+
   it("asks for a PF account when the saved one was deleted", async () => {
     const onSave = vi.fn();
     const reminder = salary({ salary: { amount: 50000, accountId: "a1", pf: { employee: 1800, holdingId: "gone" } } });
@@ -308,6 +318,25 @@ describe("7 and 11: editing a salary", () => {
     await choose("salary-holding", "EPF");
     await submit("salary-form");
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ salary: expect.objectContaining({ pf: { employee: 1800, holdingId: "pf1" } }) }), undefined);
+  });
+});
+
+describe("skipping a salary month", () => {
+  function Skip() {
+    const { skip } = useReceiveSalary();
+    return <button onClick={skip}>Skip</button>;
+  }
+
+  it("moves to next month without recording money, and undo restores it", async () => {
+    await render(<Skip />, { bankAccounts: [bank(0)], reminders: [salary({ date: "2026-12-07", repeat: { every: "monthly", day: 7 } })] });
+    const balance = vault().bankAccounts[0].balance;
+    await click(button("Skip"));
+    await until(() => expect(vault().reminders[0].date).toBe("2027-01-07"));
+    expect(vault().bankAccounts[0].balance).toBe(balance);
+    expect(vault().transactions).toEqual([]);
+    const [, options] = toast.success.mock.calls.at(-1)!;
+    await act(async () => options.action.onClick());
+    await until(() => expect(vault().reminders[0].date).toBe("2026-12-07"));
   });
 });
 

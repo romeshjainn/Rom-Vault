@@ -18,9 +18,12 @@ function PinnedTile({ item, count }: { item: NavItem; count?: number }) {
     <Link
       href={item.href}
       aria-label={count === undefined ? item.label : `${item.label}, ${count}`}
-      className="press flex h-full min-h-24 flex-col items-start justify-between gap-3 rounded-xl border bg-card p-3 shadow-card outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:p-4"
+      className={cn(
+        "press flex h-full min-h-20 flex-col items-start justify-between gap-2 rounded-xl border border-current/15 bg-current/10 p-3 shadow-card outline-none transition-colors duration-150 hover:bg-current/15 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+        item.tint
+      )}
     >
-      <span className={cn("relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-current/10 ring-1 ring-current/15", item.tint)}>
+      <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-current/10 ring-1 ring-current/15">
         <Icon className="size-5" strokeWidth={2} aria-hidden />
         {count !== undefined && count > 0 && (
           <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-xs font-bold text-background tabular-nums ring-2 ring-background">
@@ -28,7 +31,7 @@ function PinnedTile({ item, count }: { item: NavItem; count?: number }) {
           </span>
         )}
       </span>
-      <span className="line-clamp-2 text-sm leading-tight font-semibold">{item.label}</span>
+      <span className="line-clamp-2 text-sm leading-tight font-semibold text-foreground">{item.label}</span>
     </Link>
   );
 }

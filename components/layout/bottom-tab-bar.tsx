@@ -11,7 +11,7 @@ import { MobileNavSheet } from "@/components/layout/mobile-nav";
 const tabs = [
   { label: "Home", href: "/", match: ["/"], icon: navItemByHref("/").icon },
   { label: "Documents", href: "/documents", match: ["/documents"], icon: navItemByHref("/documents").icon },
-  { label: "Cards", href: "/credit-cards", match: ["/credit-cards", "/debit-cards"], icon: navItemByHref("/credit-cards").icon },
+  { label: "Money", href: "/money", match: ["/money"], icon: navItemByHref("/money").icon },
   { label: "Passwords", href: "/passwords", match: ["/passwords"], icon: navItemByHref("/passwords").icon },
 ];
 

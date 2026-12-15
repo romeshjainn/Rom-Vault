@@ -218,7 +218,7 @@ describe("total money overview", () => {
     await submit("money-form");
     expect(vault().creditCards).toMatchObject([{ nickname: "Travel", outstanding: 300, creditLimit: 5000 }]);
     expect(total()).toContain("Total money₹1,000.00");
-    expect(total()).toContain("You owe on cards−₹300.00");
+    expect(total()).toContain("Credit cardsOwed₹300.00");
     expect(total()).toContain("Left after paying your dues₹700");
     expect(container.querySelector("#cards")!.textContent).toContain("₹4,700.00 available");
   });
@@ -232,8 +232,8 @@ describe("total money overview", () => {
     const cardsSection = container.querySelector("#cards")!.textContent;
     expect(cardsSection).toContain("₹600.00 surplus");
     expect(cardsSection).not.toContain("-₹600");
-    expect(total()).toContain("Surplus on cards+₹600.00");
-    expect(total()).toContain("You owe on cards−₹300.00");
+    expect(total()).toContain("Credit cardsOwed₹300.00");
+    expect(total()).toContain("Extra ₹600.00");
     expect(total()).toContain("Left after paying your dues₹1,300.00");
   });
 
@@ -288,7 +288,7 @@ describe("total money overview", () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
     const headings = [...container.querySelectorAll("section h2")].map((h) => h.textContent);
     expect(headings.filter((h) => h && h !== "Total money" && h !== "Your money")).toEqual(
-      expect.arrayContaining(["Bank Accounts", "Credit Cards", "Debit Cards", "Wallets", "PF & Investments", "Money Owed"])
+      expect.arrayContaining(["Bank Accounts", "Credit Cards", expect.stringContaining("Debit Cards"), "Wallets", "PF & Investments", "Money Owed"])
     );
     expect(container.querySelector("#debit-cards")!.textContent).toContain("Info only");
     expect(container.querySelector("#debit-cards")!.textContent).not.toContain("₹");

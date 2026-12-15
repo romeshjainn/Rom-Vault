@@ -5,10 +5,15 @@ type UtilizationMeterProps = { value: number; label: string } & React.ComponentP
 
 const SEGMENTS = 20;
 
+const zoneClass = {
+  low: { on: "bg-success", off: "bg-success/20" },
+  medium: { on: "bg-warning", off: "bg-warning/20" },
+  high: { on: "bg-destructive", off: "bg-destructive/20" },
+};
+
 export function UtilizationMeter({ value, label, className, ...props }: UtilizationMeterProps) {
   const percent = Math.min(100, Math.max(0, value));
   const filled = Math.ceil((percent / 100) * SEGMENTS);
-  const tone = utilizationTone(percent);
 
   return (
     <div
@@ -25,11 +30,8 @@ export function UtilizationMeter({ value, label, className, ...props }: Utilizat
         <span
           key={index}
           className={cn(
-            "h-1.5 flex-1 rounded-full transition-colors duration-200",
-            index >= filled && "bg-muted",
-            index < filled && tone === "low" && "bg-primary/70",
-            index < filled && tone === "medium" && "bg-warning",
-            index < filled && tone === "high" && "bg-destructive"
+            "h-2 flex-1 rounded-full transition-colors duration-200 motion-reduce:transition-none",
+            zoneClass[utilizationTone((index / SEGMENTS) * 100)][index < filled ? "on" : "off"]
           )}
         />
       ))}

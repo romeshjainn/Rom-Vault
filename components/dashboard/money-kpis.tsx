@@ -11,8 +11,8 @@ type MoneyKpisProps = {
 };
 
 const tileClass =
-  "flex min-h-20 flex-col justify-between gap-1.5 rounded-xl border bg-card p-3 shadow-card outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring md:p-4";
-const valueClass = "font-sans text-xl leading-none font-semibold tracking-tight wrap-anywhere md:text-2xl";
+  "flex min-h-11 flex-col justify-between gap-1 rounded-xl border bg-card px-3 py-2 shadow-card outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring";
+const valueClass = "font-sans text-lg leading-none font-semibold tracking-tight wrap-anywhere";
 
 export function MoneyKpis({ summary, hasMoney, show, className }: MoneyKpisProps) {
   if (!hasMoney) {

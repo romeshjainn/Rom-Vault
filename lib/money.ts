@@ -196,7 +196,7 @@ export function getFinancialSummary(state: MoneyState): FinancialSummary {
   };
 }
 
-export const DEFAULT_MONEY_ORDER: readonly MoneyCategoryId[] = ["bank-accounts", "credit-cards", "debit-cards", "wallets", "pf-investments", "money-owed"];
+export const DEFAULT_MONEY_ORDER: readonly MoneyCategoryId[] = ["bank-accounts", "credit-cards", "wallets", "debit-cards", "pf-investments", "money-owed"];
 
 function isMoneyCategoryId(id: string): id is MoneyCategoryId {
   return (DEFAULT_MONEY_ORDER as readonly string[]).includes(id);

@@ -129,14 +129,14 @@ export function MasterPasswordSection() {
           description={
             canStayUnlocked
               ? "Skips your master password after a reload or restart. Anyone using this device can open your vault."
-              : "To use this, set inactivity to Never and turn off Lock when hidden."
+              : "Also sets inactivity to Never and turns off Lock when hidden."
           }
         >
           <Switch
             aria-label="Stay unlocked on this device"
             checked={session.stayUnlocked}
-            disabled={!unlocked || !canStayUnlocked}
-            onCheckedChange={session.setStayUnlocked}
+            disabled={!unlocked}
+            onCheckedChange={(next) => (next ? setOverlay("stay-unlocked") : session.setStayUnlocked(false))}
           />
         </SettingRow>
         <BiometricSetting />

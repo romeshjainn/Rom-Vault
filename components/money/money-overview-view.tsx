@@ -11,9 +11,15 @@ import {
   getMoneyCategoryTotals,
   getMoneySummary,
   resolveMoneyOrder,
+  sumMoney,
   type MoneyCategory,
   type SummaryCategoryId,
 } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { daysLeftLabel, getOpenBills, summarizeBills } from "@/lib/card-bills";
+import { useToday } from "@/lib/use-today";
+import { nextSalary } from "@/lib/finance/selectors";
+import { formatDate } from "@/lib/format";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
@@ -49,8 +55,15 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const [show] = useShowAmounts();
   const [reordering, setReordering] = useState(false);
   const editor = useMoneyEditor(startAdding);
-  const { categories, surplus, net, creditLimit, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
-  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables } = getFinancialSummary(state);
+  const { categories, surplus, net, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
+  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables, pf, byCategory } = getFinancialSummary(state);
+  const today = useToday();
+  const bills = getOpenBills(state.creditCards, today);
+  const dues = summarizeBills(bills).due;
+  const nextBill = bills[0];
+  const salary = nextSalary(state, today);
+  const cardAmount = dues || outstanding || surplus;
+  const cardState = dues > 0 ? "Due" : outstanding > 0 ? "Owed" : surplus > 0 ? "Extra" : "Nothing to pay";
   const order = resolveMoneyOrder(preferences.moneyOrder);
   const totals = getMoneyCategoryTotals(state);
   const hasCash = state.holdings.some((holding) => holding.kind === "cash");
@@ -103,11 +116,6 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
         footer={
           id === "credit-cards" && state.creditCards.length > 0 ? (
             <div className="border-t px-4 pt-2 pb-3 md:px-5">
-              {creditLimit > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Total credit limit <Amount value={creditLimit} show={show} className="font-medium text-foreground" />
-                </p>
-              )}
               <CreditUtilization cards={state.creditCards} show={show} />
             </div>
           ) : undefined
@@ -128,41 +136,72 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
 
   return (
     <div className="space-y-4 md:space-y-6">
-      <section aria-label="Total money" className="rounded-xl border bg-card p-4 shadow-card md:p-5">
+      <section aria-label="Total money" className="rounded-2xl border border-cat-bank/20 bg-cat-bank/10 p-4 shadow-card md:p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm text-muted-foreground">{hasDues ? "Left after paying your dues" : "Total money"}</h2>
-            <p className="mt-1 text-3xl font-semibold tracking-tight wrap-anywhere md:text-4xl">
+            <p className="mt-1 text-3xl font-bold tracking-tight wrap-anywhere md:text-4xl">
               <Amount value={hasDues ? net : total} show={show} />
             </p>
           </div>
           <AmountsToggle className="-mt-2 -mr-2" />
         </div>
 
-        {hasDues && (
-          <dl className="mt-4 max-w-sm border-t pt-2">
-            {[
-              { label: "Total money", value: total, sign: "" },
-              { label: "Surplus on cards", value: surplus, sign: "+" },
-              { label: "You owe on cards", value: outstanding, sign: "−" },
-              { label: "Money you owe", value: owed, sign: "−" },
-            ]
-              .filter((row) => (row.label !== "Money you owe" && row.label !== "Surplus on cards") || row.value > 0)
-              .map((row) => (
-                <div key={row.label} className="flex items-baseline justify-between gap-4 py-1">
-                  <dt className="text-sm">{row.label}</dt>
-                  <dd className="text-sm wrap-anywhere">
-                    {row.sign && (
-                      <span aria-hidden className="mr-1.5 text-muted-foreground">
-                        {row.sign}
-                      </span>
-                    )}
-                    <Amount value={row.value} show={show} />
-                  </dd>
-                </div>
-              ))}
-          </dl>
-        )}
+        <dl className="mt-4 grid grid-cols-2 gap-2">
+          {state.creditCards.length > 0 && (
+            <div className="col-span-2 rounded-xl border bg-card px-3 py-2">
+              <dt className="text-xs text-muted-foreground">Credit cards</dt>
+              <dd className="mt-0.5">
+                <p className={cn("flex flex-wrap items-baseline gap-x-1.5 text-xl font-semibold wrap-anywhere", (dues > 0 || outstanding > 0) && "text-destructive", cardState === "Extra" && "text-cat-bank")}>
+                  <span className="text-sm">{cardState}</span>
+                  {cardAmount > 0 && <Amount value={cardAmount} show={show} />}
+                  {surplus > 0 && cardState !== "Extra" && (
+                    <span className="ml-auto text-sm text-cat-bank">
+                      Extra <Amount value={surplus} show={show} />
+                    </span>
+                  )}
+                </p>
+                <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                  {nextBill ? <span>{daysLeftLabel(nextBill)}</span> : outstanding > 0 && <span>No bill due</span>}
+                  {dues > 0 && outstanding > 0 && (
+                    <span>
+                      Total owed <Amount value={outstanding} show={show} />
+                    </span>
+                  )}
+                </p>
+              </dd>
+            </div>
+          )}
+          {[
+            { label: "Total money", value: total, sign: "", shown: true },
+            { label: "Money you owe", value: owed, sign: "−", shown: owed > 0 },
+            { label: "Wallet balance", value: sumMoney([byCategory.wallets, byCategory.cash]), sign: "", shown: true },
+            {
+              label: "Salary",
+              value: salary?.config.amount,
+              sign: "",
+              shown: true,
+              note: salary ? `Expected ${formatDate(salary.dueOn)}` : "Not set up",
+            },
+            { label: "Investments", value: sumMoney([byCategory.investments, -pf]), sign: "", shown: true },
+            { label: "PF", value: pf, sign: "", shown: true },
+          ]
+            .filter((row) => row.shown)
+            .map((row) => (
+              <div key={row.label} className="rounded-xl border bg-card px-3 py-2">
+                <dt className="text-xs text-muted-foreground">{row.label}</dt>
+                <dd className={cn("mt-0.5 text-base font-semibold wrap-anywhere", row.sign === "−" && "text-destructive", row.sign === "+" && "text-cat-bank")}>
+                  {row.sign && (
+                    <span aria-hidden className="mr-1">
+                      {row.sign}
+                    </span>
+                  )}
+                  {row.value !== undefined && <Amount value={row.value} show={show} />}
+                  {row.note && <span className="block text-xs font-normal text-muted-foreground">{row.note}</span>}
+                </dd>
+              </div>
+            ))}
+        </dl>
 
         {receivables > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
@@ -174,7 +213,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
 
         {updatedOn && <p className="mt-3 text-xs text-muted-foreground">Last updated {formatRelative(updatedOn)}</p>}
 
-        <div className="mt-4 flex gap-2">
+        <div className="mt-3 flex gap-2">
           {count > 0 && (
             <Button className="h-11 flex-1 px-4 sm:flex-none md:h-9" asChild>
               <Link href="/money/update">
@@ -183,7 +222,11 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
               </Link>
             </Button>
           )}
-          <Button variant={count > 0 ? "outline" : "default"} className="h-11 flex-1 px-4 sm:flex-none md:h-9" onClick={() => editor.add()}>
+          <Button
+            variant={count > 0 ? "outline" : "default"}
+            className="h-11 flex-1 px-4 sm:flex-none md:h-9"
+            onClick={() => editor.add()}
+          >
             <Plus aria-hidden />
             Add
           </Button>

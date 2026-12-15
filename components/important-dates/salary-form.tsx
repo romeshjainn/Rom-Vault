@@ -4,17 +4,15 @@ import { useState } from "react";
 import { flushSync } from "react-dom";
 import type { Holding, Reminder } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { newId, nowIso } from "@/lib/format";
-import { ALERT_OPTIONS } from "@/lib/important-dates";
+import { formatInr, newId, nowIso, todayIso } from "@/lib/format";
+import { ALERT_OPTIONS, nextRepeatDate } from "@/lib/important-dates";
 import { moneyToInput, parseMoney, validateMoney } from "@/lib/validation";
-import { validateDate } from "@/lib/validation/date";
 import { useVault } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { focusField } from "@/components/cards/focus-field";
-import { DatePicker } from "@/components/common/date-picker";
 import { FormField, triggerClass } from "@/components/common/form-field";
 import { FormOverlay, useUnsavedChanges } from "@/components/common/form-overlay";
 import { MoneyInput } from "@/components/common/money-input";
@@ -26,7 +24,16 @@ const PF_DELETED = "The PF account for this salary was deleted. Choose another o
 
 const alertLabels: Record<(typeof ALERT_OPTIONS)[number], string> = { 7: "1 week before", 3: "3 days before", 1: "1 day before", 0: "On the day" };
 
-type Errors = { amount?: string | null; date?: string | null; account?: string | null; employee?: string | null; employer?: string | null; holding?: string | null };
+const MONTH_DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
+
+function upcomingDate(day: number) {
+  const today = todayIso();
+  const last = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate();
+  const thisMonth = `${today.slice(0, 8)}${String(Math.min(day, last)).padStart(2, "0")}`;
+  return thisMonth >= today ? thisMonth : nextRepeatDate(today, { every: "monthly", day });
+}
+
+type Errors = { amount?: string | null; day?: string | null; account?: string | null; employee?: string | null; employer?: string | null; holding?: string | null };
 
 type SalaryFormProps = { reminder?: Reminder; onSave: (reminder: Reminder, newPf?: Holding) => void };
 
@@ -34,8 +41,9 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
   const { bankAccounts, holdings } = useVault();
   const pfHoldings = holdings.filter((holding) => holding.kind === "pf");
   const config = reminder?.salary;
-  const [amount, setAmount] = useState(moneyToInput(config?.amount));
-  const [date, setDate] = useState(reminder?.date ?? "");
+  const [amount, setAmount] = useState(moneyToInput(config && Math.round((config.amount + (config.pf?.employee ?? 0)) * 100) / 100));
+  const savedDay = reminder ? String(reminder.repeat?.day ?? Number(reminder.date.slice(8, 10))) : "";
+  const [day, setDay] = useState(savedDay);
   const [accountId, setAccountId] = useState(config?.accountId ?? (bankAccounts.length === 1 ? bankAccounts[0].id : ""));
   const [hasPf, setHasPf] = useState(Boolean(config?.pf));
   const [employee, setEmployee] = useState(moneyToInput(config?.pf?.employee));
@@ -46,7 +54,9 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
   const [notify, setNotify] = useState(reminder?.notify ?? true);
   const [alertDays, setAlertDays] = useState(config?.alertDays ?? reminder?.alertDays ?? [1, 0]);
   const [errors, setErrors] = useState<Errors>(pfMissing ? { holding: PF_DELETED } : {});
-  useUnsavedChanges({ amount, date, accountId, hasPf, employee, employer, holdingId, notify, alertDays });
+  useUnsavedChanges({ amount, day, accountId, hasPf, employee, employer, holdingId, notify, alertDays });
+
+  const inHand = Math.round(((parseMoney(amount) ?? 0) - (hasPf ? (parseMoney(employee) ?? 0) : 0)) * 100) / 100;
 
   function clear(key: keyof Errors) {
     setErrors((current) => ({ ...current, [key]: null }));
@@ -65,13 +75,14 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
     const value = parseMoney(amount);
     const found: Errors = {
       amount: validateMoney(amount, { required: true }) ?? (value === 0 ? "Enter an amount above 0" : null),
-      date: validateDate(date, { required: true }),
+      day: day ? null : "Choose the day your salary arrives",
       account: bankAccounts.some((account) => account.id === accountId) ? null : "Choose the account your salary is credited to",
       employee: hasPf ? validateMoney(employee, { required: true }) : null,
       employer: hasPf ? validateMoney(employer) : null,
       holding: hasPf && holdingId !== NEW_PF && !pfHoldings.some((holding) => holding.id === holdingId) ? PF_DELETED : null,
     };
-    const first = (["amount", "date", "account", "employee", "employer", "holding"] as const).find((key) => found[key]);
+    if (!found.amount && !found.employee && inHand <= 0) found.employee = "Your PF must be less than your total salary";
+    const first = (["amount", "day", "account", "employee", "employer", "holding"] as const).find((key) => found[key]);
     if (first || value === undefined) {
       flushSync(() => setErrors(found));
       focusField(`salary-${first ?? "amount"}`);
@@ -86,6 +97,7 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
       pf = { employee: parseMoney(employee) ?? 0, ...(employerValue ? { employer: employerValue } : {}), holdingId: newPf?.id ?? holdingId };
     }
     const days = notify ? alertDays : [0];
+    const date = reminder && day === savedDay ? reminder.date : upcomingDate(Number(day));
     onSave(
       {
         ...(reminder ?? { files: [], urls: [], createdAt: at }),
@@ -94,8 +106,8 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
         date,
         notify,
         alertDays: days,
-        repeat: { every: "monthly", day: date === reminder?.date && reminder.repeat ? reminder.repeat.day : Number(date.slice(8, 10)) },
-        salary: { amount: value, accountId, ...(pf ? { pf } : {}), alertDays: days },
+        repeat: { every: "monthly", day: Number(day) },
+        salary: { amount: inHand, accountId, ...(pf ? { pf } : {}), alertDays: days },
         files: reminder?.files ?? [],
         urls: reminder?.urls ?? [],
         createdAt: reminder?.createdAt ?? at,
@@ -107,7 +119,7 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
 
   return (
     <form id={SALARY_FORM_ID} onSubmit={handleSubmit} noValidate className="space-y-4">
-      <FormField id="salary-amount" label="Salary credited to bank" required error={errors.amount} hint="The amount you receive after deductions">
+      <FormField id="salary-amount" label="Total monthly salary" required error={errors.amount} hint={inHand > 0 ? `In hand: ${formatInr(inHand)}` : "Your salary before PF is deducted"}>
         {(control) => (
           <MoneyInput
             {...control}
@@ -116,20 +128,30 @@ function SalaryFields({ reminder, onSave }: SalaryFormProps) {
               setAmount(next);
               clear("amount");
             }}
-            placeholder="e.g. 60,000"
+            placeholder="e.g. 61,800"
           />
         )}
       </FormField>
-      <FormField id="salary-date" label="Expected date" required error={errors.date} hint="Repeats on the same day every month">
+      <FormField id="salary-day" label="Day of month" required error={errors.day} hint="Repeats every month. Shorter months use their last day">
         {(control) => (
-          <DatePicker
-            {...control}
-            value={date}
+          <Select
+            value={day}
             onValueChange={(next) => {
-              setDate(next);
-              clear("date");
+              setDay(next);
+              clear("day");
             }}
-          />
+          >
+            <SelectTrigger {...control} className={triggerClass}>
+              <SelectValue placeholder="Choose a day" />
+            </SelectTrigger>
+            <SelectContent>
+              {MONTH_DAYS.map((value) => (
+                <SelectItem key={value} value={String(value)} className="min-h-11 md:min-h-8">
+                  {value}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       </FormField>
       <FormField id="salary-account" label="Credited to" required error={errors.account} hint={bankAccounts.length === 0 ? "Add a bank account in Money first" : undefined}>

@@ -38,6 +38,7 @@ import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { MoneyOwedSection, pendingDebts } from "@/components/money/money-owed-section";
 import { useReceiveSalary } from "@/components/important-dates/salary-received-sheet";
 import { SalarySection } from "@/components/important-dates/salary-section";
+import { isSalaryInView } from "@/lib/finance/selectors";
 import { useSalaryEditor } from "@/components/important-dates/use-salary-editor";
 import { NotificationNotice } from "@/components/important-dates/notification-notice";
 import { ReminderDetail } from "@/components/important-dates/reminder-detail";
@@ -245,7 +246,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
         </EmptyState>
       ) : (
         <>
-          {filter === "all" && !trimmed && (
+          {filter === "all" && !trimmed && (!receiving.salary || isSalaryInView(receiving.salary)) && (
             <SalarySection
               salary={receiving.salary}
               configured={reminders.some((reminder) => reminder.salary)}
@@ -253,6 +254,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
               onSetup={() => salaryEditor.open()}
               onEdit={() => salaryEditor.open(receiving.salary?.reminder.id ?? reminders.find((reminder) => reminder.salary)?.id)}
               onReceive={receiving.receive}
+              onSkip={receiving.skip}
             />
           )}
           {allDone && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}

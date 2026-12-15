@@ -83,9 +83,6 @@ describe("PasswordsView", () => {
     expect(open?.getAttribute("target")).toBe("_blank");
     expect(dialog?.textContent).toContain("Related");
     expect(dialog?.querySelector('a[href="/emails-mobile?id=ct1"]')).not.toBeNull();
-    const rowLink = document.querySelector<HTMLAnchorElement>('a[aria-label="Open Netflix login page"]');
-    expect(rowLink?.getAttribute("href")).toBe("https://netflix.com");
-    expect(rowLink?.getAttribute("rel")).toBe("noopener noreferrer");
   });
 
   it("shows two-factor status and every recovery contact without opening a section", async () => {

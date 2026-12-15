@@ -14,9 +14,10 @@ type SalarySectionProps = {
   onSetup: () => void;
   onEdit: () => void;
   onReceive: () => void;
+  onSkip: () => void;
 };
 
-export function SalarySection({ salary, configured, show, onSetup, onEdit, onReceive }: SalarySectionProps) {
+export function SalarySection({ salary, configured, show, onSetup, onEdit, onReceive, onSkip }: SalarySectionProps) {
   if (!salary) {
     return (
       <section aria-labelledby="salary-heading" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card">
@@ -60,10 +61,15 @@ export function SalarySection({ salary, configured, show, onSetup, onEdit, onRec
           <Pencil aria-hidden />
         </Button>
       </div>
-      <Button className="mt-3 h-11 w-full sm:w-auto md:h-9" onClick={onReceive}>
-        <Check aria-hidden />
-        Mark as Received
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button className="h-11 max-sm:flex-1 md:h-9" onClick={onReceive}>
+          <Check aria-hidden />
+          Mark as Received
+        </Button>
+        <Button variant="ghost" className="h-11 text-muted-foreground max-sm:flex-1 md:h-9" onClick={onSkip}>
+          Skip this month
+        </Button>
+      </div>
     </section>
   );
 }

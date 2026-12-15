@@ -5,6 +5,7 @@ import { Banknote, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/lib/format";
 import { IMPORTANT_DATES_HREF } from "@/lib/important-dates";
+import { isSalaryInView } from "@/lib/finance/selectors";
 import { Button } from "@/components/ui/button";
 import { useReceiveSalary } from "@/components/important-dates/salary-received-sheet";
 import { Amount } from "@/components/money/amount";
@@ -12,8 +13,8 @@ import { Amount } from "@/components/money/amount";
 type SalaryCardProps = { show: boolean; className?: string };
 
 export function SalaryCard({ show, className }: SalaryCardProps) {
-  const { salary, receive, overlay } = useReceiveSalary();
-  if (!salary) return null;
+  const { salary, receive, skip, overlay } = useReceiveSalary();
+  if (!salary || !isSalaryInView(salary)) return null;
 
   const { config, account, dueOn, daysLeft } = salary;
   const late = daysLeft <= 0;
@@ -36,10 +37,15 @@ export function SalaryCard({ show, className }: SalaryCardProps) {
           {account && <p className="truncate text-xs text-muted-foreground">To {account.nickname || account.bankName}</p>}
         </div>
       </div>
-      <Button className="mt-3 h-11 w-full sm:w-auto md:h-9" onClick={receive}>
-        <Check aria-hidden />
-        Mark as Received
-      </Button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button className="h-11 max-sm:flex-1 md:h-9" onClick={receive}>
+          <Check aria-hidden />
+          Mark as Received
+        </Button>
+        <Button variant="ghost" className="h-11 text-muted-foreground max-sm:flex-1 md:h-9" onClick={skip}>
+          Skip this month
+        </Button>
+      </div>
       {overlay}
     </section>
   );
