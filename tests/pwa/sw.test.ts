@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NAVIGATION_TIMEOUT_MS, SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
+import { NAVIGATION_TIMEOUT_MS, PAYLOAD_CACHE, SHELL_CACHE, STATIC_CACHE } from "@/lib/pwa/sw-rules";
 import { assetRequest, html, loadServiceWorker, makeResponse, navRequest, ORIGIN } from "./sw-harness";
 
 const offline = async (): Promise<Response> => {
@@ -285,7 +285,7 @@ describe("service worker", () => {
     expect(sw.state.skipWaiting).toBe(1);
 
     const warmed = await sw.message({ type: "WARM_URLS", urls: ["/documents", "/api/shares", "https://evil.example/", "/documents"] });
-    expect(warmed).toEqual([{ type: "WARMED" }]);
+    expect(warmed).toEqual([{ type: "WARMED", saved: 1, failed: 0 }]);
     expect(sw.calls).toEqual([ORIGIN + "/documents", ORIGIN + "/documents?_rsc"]);
 
     await sw.caches.open(STATIC_CACHE);
@@ -296,6 +296,79 @@ describe("service worker", () => {
     expect(await sw.message({ type: "GET_VERSION" })).toEqual([{ type: "VERSION", version: "v1" }]);
     expect(await sw.message("SKIP_WAITING")).toEqual([]);
     expect(await sw.message({ type: "WARM_URLS", urls: "nope" })).toEqual([]);
+  });
+
+  it("keeps warming past failures, retries each failed page once and reports the outcome", async () => {
+    const attempts = new Map<string, number>();
+    const sw = loadServiceWorker(async (input) => {
+      const url = String(input);
+      const count = (attempts.get(url) ?? 0) + 1;
+      attempts.set(url, count);
+      if (url === ORIGIN + "/documents" && count === 1) throw new TypeError("Failed to fetch");
+      if (url === ORIGIN + "/passwords") throw new TypeError("Failed to fetch");
+      if (url === ORIGIN + "/notes") return makeResponse("", { status: 503, headers: { "content-type": "text/html" } });
+      return html();
+    });
+    const replies = await sw.message({ type: "WARM_URLS", urls: ["/documents", "/passwords", "/notes", "/vehicle"] });
+    expect(replies).toEqual([{ type: "WARMED", saved: 2, failed: 2 }]);
+    expect(attempts.get(ORIGIN + "/documents")).toBe(2);
+    expect(attempts.get(ORIGIN + "/passwords")).toBe(2);
+    expect(attempts.get(ORIGIN + "/notes")).toBe(2);
+    expect([...sw.caches.stores.get(SHELL_CACHE)!.entries.keys()]).toEqual([ORIGIN + "/documents", ORIGIN + "/vehicle"]);
+  });
+
+  it("refetches a page refused for a session refresh once and saves the refreshed copy", async () => {
+    const refreshed = { "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate", expires: "0", pragma: "no-cache" };
+    let refreshes = 1;
+    const sw = loadServiceWorker(async (input) => {
+      if (String(input).endsWith("?_rsc")) return html("payload", { "content-type": "text/x-component" });
+      if (refreshes > 0) {
+        refreshes -= 1;
+        return html("<html>refreshing</html>", refreshed);
+      }
+      return html("<html>documents</html>");
+    });
+    expect(await sw.message({ type: "WARM_URLS", urls: ["/documents"] })).toEqual([{ type: "WARMED", saved: 1, failed: 0 }]);
+    expect(sw.calls).toEqual([ORIGIN + "/documents", ORIGIN + "/documents", ORIGIN + "/documents?_rsc"]);
+    expect(await (await sw.caches.stores.get(SHELL_CACHE)!.match(ORIGIN + "/documents"))!.text()).toBe("<html>documents</html>");
+
+    refreshes = 2;
+    expect(await sw.message({ type: "WARM_URLS", urls: ["/passwords"] })).toEqual([{ type: "WARMED", saved: 0, failed: 1 }]);
+    expect(sw.caches.stores.get(SHELL_CACHE)!.entries.has(ORIGIN + "/passwords")).toBe(false);
+  });
+
+  it("skips a signed-out redirect while warming without retrying or reporting a failure", async () => {
+    const sw = loadServiceWorker(async () =>
+      makeResponse("<html>login</html>", { headers: { "content-type": "text/html", pragma: "no-cache" }, redirected: true }),
+    );
+    expect(await sw.message({ type: "WARM_URLS", urls: ["/documents"] })).toEqual([{ type: "WARMED", saved: 0, failed: 0 }]);
+    expect(sw.calls).toEqual([ORIGIN + "/documents"]);
+  });
+
+  it("counts pages left unwarmed when offline access is turned off mid-warm as failed", async () => {
+    const sw = loadServiceWorker(async (input) => {
+      if (String(input) === ORIGIN + "/documents?_rsc") await sw.caches.delete(SHELL_CACHE);
+      return html();
+    });
+    expect(await sw.message({ type: "WARM_URLS", urls: ["/documents", "/passwords", "/notes"] })).toEqual([
+      { type: "WARMED", saved: 1, failed: 2 },
+    ]);
+  });
+
+  it("lets an unsaved page transition fail offline so the full navigation falls back to the saved shell", async () => {
+    let online = true;
+    const sw = loadServiceWorker(async () => {
+      if (!online) throw new TypeError("Failed to fetch");
+      return html("<html>documents</html>");
+    });
+    await sw.message({ type: "WARM_URLS", urls: ["/documents"] });
+    expect(sw.caches.stores.get(PAYLOAD_CACHE)?.entries.size ?? 0).toBe(0);
+    online = false;
+    const transition = sw.fetch(navRequest("/documents?_rsc=abc", { mode: "cors", destination: "", headers: { rsc: "1" } }), { clientId: "a" });
+    await expect(transition.settled()).rejects.toThrow("Failed to fetch");
+    const response = await sw.fetch(navRequest("/documents")).settled();
+    expect(response!.status).toBe(200);
+    expect(await response!.text()).toBe("<html>documents</html>");
   });
 
   it("caps the shell cache size", async () => {

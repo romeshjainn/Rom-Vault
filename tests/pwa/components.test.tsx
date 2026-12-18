@@ -160,6 +160,7 @@ describe("<PwaController />", () => {
   it("registers, warms once per build and offers updates when enabled", async () => {
     setOfflineEnabled(true);
     container.controller = new FakeWorker("https://vault.example/sw.js");
+    container.nextRegistration.active = Object.assign(new FakeWorker("https://vault.example/sw.js"), { warmReply: { saved: 2, failed: 0 } });
     act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
     await flush();
     expect(container.registerCalls).toHaveLength(1);
@@ -200,6 +201,46 @@ describe("<PwaController />", () => {
     act(() => setOfflineEnabled(true));
     await flush();
     expect(registration.active!.messages).toHaveLength(2);
+  });
+
+  it("keeps retrying a partial warm on reconnect and on the next launch", async () => {
+    setOfflineEnabled(true);
+    const worker = Object.assign(new FakeWorker("https://vault.example/sw.js"), { warmReply: { saved: 1, failed: 1 } });
+    container.nextRegistration.active = worker;
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
+    await flush();
+    expect(worker.messages).toHaveLength(1);
+    expect(window.localStorage.getItem(WARMED_KEY)).toBeNull();
+
+    act(() => setOnline(true));
+    await flush();
+    expect(worker.messages).toHaveLength(2);
+
+    act(() => root.unmount());
+    root = createRoot(host);
+    worker.warmReply = { saved: 2, failed: 0 };
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/", "/documents"]} />));
+    await flush();
+    expect(worker.messages).toHaveLength(3);
+    expect(window.localStorage.getItem(WARMED_KEY)).not.toBeNull();
+
+    act(() => setOnline(true));
+    await flush();
+    expect(worker.messages).toHaveLength(3);
+  });
+
+  it("waits for a connection before warming", async () => {
+    setOfflineEnabled(true);
+    const worker = Object.assign(new FakeWorker("https://vault.example/sw.js"), { warmReply: { saved: 1, failed: 0 } });
+    container.nextRegistration.active = worker;
+    setOnline(false);
+    act(() => root.render(<PwaController enabledInDevelopment warmUrls={["/"]} />));
+    await flush();
+    expect(worker.messages).toEqual([]);
+    act(() => setOnline(true));
+    await flush();
+    expect(worker.messages).toEqual([{ type: "WARM_URLS", urls: ["/"] }]);
+    expect(window.localStorage.getItem(WARMED_KEY)).not.toBeNull();
   });
 
   it("keeps the worker and deletes page shells when offline mode is turned off", async () => {

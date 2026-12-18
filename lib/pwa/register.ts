@@ -86,6 +86,42 @@ export function warmAppShell(registration: ServiceWorkerRegistration, urls: read
   return true;
 }
 
+export type WarmResult = { saved: number; failed: number };
+export const WARM_TIMEOUT_MS = 60_000;
+
+function isWarmReply(data: unknown): data is WarmResult & { type: "WARMED" } {
+  if (!data || typeof data !== "object") return false;
+  const reply = data as Record<string, unknown>;
+  return reply.type === "WARMED" && typeof reply.saved === "number" && typeof reply.failed === "number";
+}
+
+export function warmAppShellAndWait(
+  registration: ServiceWorkerRegistration,
+  urls: readonly string[],
+  timeoutMs = WARM_TIMEOUT_MS,
+): Promise<WarmResult | null> {
+  const worker = registration.active;
+  if (!worker || urls.length === 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    const finish = (result: WarmResult | null) => {
+      clearTimeout(timer);
+      channel.port1.onmessage = null;
+      channel.port1.close();
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(null), timeoutMs);
+    channel.port1.onmessage = (event: MessageEvent) => {
+      if (isWarmReply(event.data)) finish({ saved: event.data.saved, failed: event.data.failed });
+    };
+    try {
+      worker.postMessage({ type: "WARM_URLS", urls: [...urls] } satisfies SwMessage, [channel.port2]);
+    } catch {
+      finish(null);
+    }
+  });
+}
+
 export async function unregisterServiceWorkers(): Promise<number> {
   if (!isServiceWorkerSupported()) return 0;
   let registrations: readonly ServiceWorkerRegistration[];

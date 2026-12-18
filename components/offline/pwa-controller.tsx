@@ -11,7 +11,7 @@ import {
   isServiceWorkerSupported,
   registerServiceWorker,
   unregisterServiceWorkers,
-  warmAppShell,
+  warmAppShellAndWait,
   watchForUpdates,
 } from "@/lib/pwa/register";
 import { isNativeAndroid } from "@/lib/sms/native";
@@ -27,16 +27,22 @@ type PwaControllerProps = {
   enabledInDevelopment?: boolean;
 };
 
-function markWarmed(): boolean {
-  if (navigator.onLine === false) return false;
-  const build = runningBuild?.id ?? "dev";
+function currentBuild(): string {
+  return runningBuild?.id ?? "dev";
+}
+
+function needsWarming(): boolean {
   try {
-    if (window.localStorage.getItem(WARMED_KEY) === build) return false;
-    window.localStorage.setItem(WARMED_KEY, build);
+    return window.localStorage.getItem(WARMED_KEY) !== currentBuild();
   } catch {
     return true;
   }
-  return true;
+}
+
+function markWarmed() {
+  try {
+    window.localStorage.setItem(WARMED_KEY, currentBuild());
+  } catch {}
 }
 
 function forgetWarmed() {
@@ -63,10 +69,31 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
     let disposed = false;
     let stopWatching: (() => void) | null = null;
     let queue: Promise<void> = Promise.resolve();
+    let shellEnabled = false;
+    let ready: ServiceWorkerRegistration | null = null;
+    let warmRun = 0;
+    let warming = false;
+
+    const warmShell = async () => {
+      if (disposed || !ready || !shellEnabled || !warm || warming || navigator.onLine === false || !needsWarming()) return;
+      const run = ++warmRun;
+      warming = true;
+      const result = await warmAppShellAndWait(ready, warmUrls);
+      if (run !== warmRun) return;
+      warming = false;
+      if (!disposed && shellEnabled && result?.failed === 0) markWarmed();
+    };
+
+    const onOnline = () => void warmShell();
 
     const apply = (enabled: boolean) => {
       queue = queue.then(async () => {
         if (disposed) return;
+        shellEnabled = enabled;
+        if (!enabled) {
+          warmRun += 1;
+          warming = false;
+        }
         stopWatching?.();
         stopWatching = null;
         if (!allowed) {
@@ -82,14 +109,18 @@ export function PwaController({ warmUrls = DEFAULT_WARM_URLS, warm = true, enabl
         if (!registration || disposed) return;
         stopWatching = watchForUpdates(registration, showUpdateToast);
         await navigator.serviceWorker.ready;
-        if (!disposed && enabled && warm && markWarmed()) warmAppShell(registration, warmUrls);
+        if (disposed) return;
+        ready = registration;
+        if (enabled) void warmShell();
       });
     };
 
     apply(getOfflineEnabled());
     const unsubscribe = subscribeOfflineEnabled(apply);
+    window.addEventListener("online", onOnline);
     return () => {
       disposed = true;
+      window.removeEventListener("online", onOnline);
       unsubscribe();
       stopWatching?.();
     };

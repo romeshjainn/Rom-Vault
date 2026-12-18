@@ -610,24 +610,40 @@ async function storeResponse(cacheName, key, response, maxEntries) {
   }
 }
 
+const WARM_FETCH = { credentials: "same-origin", redirect: "follow", cache: "no-cache" };
+
+function isTransientRefusal(response) {
+  if (response.status >= 500) return true;
+  return response.status === 200 && !response.redirected && carriesAuthNoStore(response.headers);
+}
+
+async function warmPage(url) {
+  const response = await fetch(url, WARM_FETCH);
+  if (!isCacheableResponse(response, "navigation")) return isTransientRefusal(response) ? "failed" : "skipped";
+  await storeShell(url, response);
+  const key = pagePayloadKey(url);
+  const payload = await fetch(key, { ...WARM_FETCH, headers: { RSC: "1" } });
+  if (!isPagePayload(payload)) return isTransientRefusal(payload) ? "failed" : "saved";
+  if (await isShellEnabled()) await storeResponse(PAYLOAD_CACHE, key, payload, MAX_SHELL_ENTRIES);
+  return "saved";
+}
+
 async function warmUrls(urls) {
   const origin = self.location.origin;
   const unique = Array.from(new Set(urls.filter((url) => isWarmableUrl(url, origin)))).slice(0, MAX_SHELL_ENTRIES);
-  for (const candidate of unique) {
-    if (!(await isShellEnabled())) return;
-    const url = new URL(candidate, origin).href;
-    try {
-      const response = await fetch(url, { credentials: "same-origin", redirect: "follow", cache: "no-cache" });
-      if (isCacheableResponse(response, "navigation")) {
-        await storeShell(url, response);
-        const key = pagePayloadKey(url);
-        const payload = await fetch(key, { credentials: "same-origin", redirect: "follow", cache: "no-cache", headers: { RSC: "1" } });
-        if (isPagePayload(payload) && (await isShellEnabled())) await storeResponse(PAYLOAD_CACHE, key, payload, MAX_SHELL_ENTRIES);
-      }
-    } catch {
-      return;
+  const result = { saved: 0, failed: 0 };
+  for (let index = 0; index < unique.length; index += 1) {
+    if (!(await isShellEnabled())) {
+      result.failed += unique.length - index;
+      break;
     }
+    const url = new URL(unique[index], origin).href;
+    let outcome = await warmPage(url).catch(() => "failed");
+    if (outcome === "failed" && (await isShellEnabled())) outcome = await warmPage(url).catch(() => "failed");
+    if (outcome === "saved") result.saved += 1;
+    else if (outcome === "failed") result.failed += 1;
   }
+  return result;
 }
 
 async function clearAllCaches() {
@@ -797,7 +813,7 @@ self.addEventListener("message", (event) => {
       caches
         .open(SHELL_CACHE)
         .then(() => warmUrls(data.urls.slice(0, MAX_SHELL_ENTRIES)))
-        .then(() => reply({ type: "WARMED" })),
+        .then((result) => reply({ type: "WARMED", ...result })),
     );
   } else if (data.type === "CLEAR_CACHES") {
     event.waitUntil(clearAllCaches().then(() => reply({ type: "CLEARED" })));

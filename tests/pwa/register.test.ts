@@ -8,6 +8,7 @@ import {
   registerServiceWorker,
   unregisterServiceWorkers,
   warmAppShell,
+  warmAppShellAndWait,
   watchForUpdates,
 } from "@/lib/pwa/register";
 import { FakeCaches, FakeContainer, FakeRegistration, FakeWorker, installFakeContainer, removeFakeContainer } from "./fake-sw-container";
@@ -110,6 +111,35 @@ describe("warmAppShell", () => {
     expect(warmAppShell(asRegistration(registration), [])).toBe(false);
     expect(warmAppShell(asRegistration(registration), ["/", "/documents"])).toBe(true);
     expect(registration.active.messages).toEqual([{ type: "WARM_URLS", urls: ["/", "/documents"] }]);
+  });
+});
+
+describe("warmAppShellAndWait", () => {
+  it("resolves with the worker's report", async () => {
+    const registration = new FakeRegistration();
+    expect(await warmAppShellAndWait(asRegistration(registration), ["/"])).toBeNull();
+    registration.active = new FakeWorker(SW);
+    expect(await warmAppShellAndWait(asRegistration(registration), [])).toBeNull();
+    registration.active.warmReply = { saved: 1, failed: 1 };
+    expect(await warmAppShellAndWait(asRegistration(registration), ["/", "/documents"])).toEqual({ saved: 1, failed: 1 });
+    expect(registration.active.messages).toEqual([{ type: "WARM_URLS", urls: ["/", "/documents"] }]);
+  });
+
+  it("ignores unrelated replies and gives up after the timeout", async () => {
+    const registration = new FakeRegistration();
+    registration.active = new FakeWorker(SW);
+    const pending = warmAppShellAndWait(asRegistration(registration), ["/"], 50);
+    registration.active.ports[0].postMessage({ type: "WARMED" });
+    expect(await pending).toBeNull();
+  });
+
+  it("returns null when posting fails", async () => {
+    const registration = new FakeRegistration();
+    registration.active = new FakeWorker(SW);
+    registration.active.postMessage = () => {
+      throw new Error("detached");
+    };
+    expect(await warmAppShellAndWait(asRegistration(registration), ["/"])).toBeNull();
   });
 });
 

@@ -1,6 +1,8 @@
 export class FakeWorker extends EventTarget {
   state: ServiceWorkerState;
   messages: unknown[] = [];
+  ports: MessagePort[] = [];
+  warmReply: { saved: number; failed: number } | null = null;
   constructor(
     public scriptURL: string,
     state: ServiceWorkerState = "activated",
@@ -8,8 +10,12 @@ export class FakeWorker extends EventTarget {
     super();
     this.state = state;
   }
-  postMessage(message: unknown) {
+  postMessage(message: unknown, transfer: Transferable[] = []) {
     this.messages.push(message);
+    const port = transfer.find((item): item is MessagePort => item instanceof MessagePort);
+    if (!port) return;
+    this.ports.push(port);
+    if (this.warmReply) port.postMessage({ type: "WARMED", ...this.warmReply });
   }
   setState(state: ServiceWorkerState) {
     this.state = state;

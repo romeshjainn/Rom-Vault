@@ -8,6 +8,7 @@ import type { Database, VaultUpsertResult } from "@/lib/supabase/database.types"
 import { resolveConflict } from "@/lib/sync/conflict";
 import { classifySyncError, isSessionEndedCode, SyncError, syncErrorMessage, type SyncErrorCode } from "@/lib/sync/errors";
 import { openLocalDb, type LocalDb } from "@/lib/sync/local-db";
+import { networkSource, type NetworkSource } from "@/lib/sync/network";
 import { getOfflineEnabled as readOfflineFlag, setOfflineEnabled as writeOfflineFlag } from "@/lib/sync/offline-flag";
 import { itemIdSchema, localChangeSchema, remoteRowSchema, upsertResultSchema } from "@/lib/sync/schema";
 import { createIdbKeyringCache, type KeyringCache } from "@/lib/vault/keyring-cache";
@@ -48,6 +49,7 @@ export type SyncEngineOptions = {
   uploadQueued?: (upload: QueuedUpload) => Promise<void>;
   keyringCache?: Pick<KeyringCache, "delete"> | null;
   isOnline?: () => boolean;
+  network?: NetworkSource;
   now?: () => Date;
   random?: () => number;
 };
@@ -104,10 +106,6 @@ const SHARED_KEYRING_MS = 5_000;
 
 const log = createLogger("sync");
 
-function defaultIsOnline(): boolean {
-  return typeof navigator === "undefined" || navigator.onLine !== false;
-}
-
 function sameRow(a: RemoteRow, b: RemoteRow): boolean {
   return a.seq === b.seq && a.revision === b.revision && a.deleted === b.deleted;
 }
@@ -142,7 +140,8 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   const backoffBaseMs = options.backoffBaseMs ?? DEFAULTS.backoffBaseMs;
   const backoffMaxMs = options.backoffMaxMs ?? DEFAULTS.backoffMaxMs;
   const debounceMs = options.debounceMs ?? DEFAULTS.debounceMs;
-  const isOnline = options.isOnline ?? defaultIsOnline;
+  const network = options.network ?? networkSource();
+  const isOnline = options.isOnline ?? network.isOnline;
   const now = options.now ?? (() => new Date());
   const random = options.random ?? Math.random;
   const securityChecks = options.securityChecks !== false;
@@ -987,22 +986,27 @@ export function createSyncEngine(options: SyncEngineOptions): SyncEngine {
   }
 
   function attachWindow() {
-    if (typeof window === "undefined") return;
-    const onOnline = () => {
-      failureStreak = 0;
-      void requestSync(false, true);
+    const onNetwork = (online: boolean) => {
+      if (online) {
+        failureStreak = 0;
+        void requestSync(false, true);
+      } else {
+        patchStatus({ state: "offline", error: syncErrorMessage("network"), errorCode: "network" });
+      }
     };
-    const onOffline = () => patchStatus({ state: "offline", error: syncErrorMessage("network"), errorCode: "network" });
+    const onResume = () => {
+      if (Date.now() - lastCycleAt >= wakeGapMs()) void requestSync(false, true);
+    };
     const onVisibility = () => {
-      if (document.visibilityState === "visible" && Date.now() - lastCycleAt >= wakeGapMs()) void requestSync(false, true);
+      if (document.visibilityState === "visible") onResume();
     };
-    window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOffline);
-    document.addEventListener("visibilitychange", onVisibility);
+    const unsubscribeNetwork = network.subscribe(onNetwork);
+    const unsubscribeResume = network.onResume(onResume);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
     detachWindow = () => {
-      window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOffline);
-      document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribeNetwork();
+      unsubscribeResume();
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     };
   }
 
