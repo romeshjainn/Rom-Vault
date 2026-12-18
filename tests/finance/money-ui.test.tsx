@@ -378,7 +378,13 @@ describe("quick update", () => {
     expect(vault().creditCards[0]).toMatchObject({ outstanding: 100, minimumDue: 100, balanceHistory: [{ from: 400, to: 100 }] });
     expect(total()).toContain("₹1,650.00Left after dues · ₹1,750.00 total money");
     await act(async () => {
-      await vi.waitFor(() => expect(engine.enqueued).toHaveLength(3));
+      await vi.waitFor(() =>
+        expect(engine.enqueued.filter((change) => change.collection !== "transactions").map((change) => change.collection)).toEqual([
+          "bankAccounts",
+          "holdings",
+          "creditCards",
+        ]),
+      );
     });
   });
 
