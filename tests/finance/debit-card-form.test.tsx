@@ -89,6 +89,22 @@ describe("DebitCardForm", () => {
     expect(saved.posLimit).toBeUndefined();
   });
 
+  it("asks for the network next to the number, outside More details, only when it can't be detected", async () => {
+    const onSave = await render({ defaultAccountId: "a1" });
+    expect(container.querySelector('button[aria-label="Visa"]')).toBeNull();
+    type(input("Card number"), "4111111111111111");
+    expect(container.querySelector('button[aria-label="Visa"]')).toBeNull();
+    expect(container.textContent).toContain("Wrong network? Choose it yourself");
+
+    type(input("Card number"), "9999999999999999");
+    expect(container.querySelector('button[aria-label="RuPay"]')).not.toBeNull();
+    expect(container.textContent).toContain("We couldn't tell the network from the number");
+    expect(container.textContent).not.toContain("Card type");
+    type(input("Expiry"), "1230");
+    submit();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   it("detects American Express and asks for its 4-digit CVV", async () => {
     await render({ defaultAccountId: "a1" });
     type(input("Card number"), "378282246310005");

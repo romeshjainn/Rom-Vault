@@ -51,7 +51,7 @@ function Preview({ file, state, onRetry }: { file: SharedFile; state: SharedFile
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
         <AlertCircle className="size-5 text-destructive" aria-hidden />
         <p className="text-sm text-muted-foreground">This file couldn&apos;t be loaded.</p>
-        <Button variant="outline" className="h-10 bg-card md:h-8" onClick={onRetry}>
+        <Button variant="outline" className="h-11 bg-card md:h-8" onClick={onRetry}>
           <RefreshCw aria-hidden />
           Try again
         </Button>
@@ -132,7 +132,7 @@ export function SharedFiles({ files, states, allowDownload, downloadingId, onDow
         {allowDownload && (
           <Button
             variant="outline"
-            className="h-10 shrink-0 bg-card md:h-8"
+            className="h-11 shrink-0 bg-card md:h-8"
             disabled={activeState.state !== "ready" || downloadingId === active.id}
             onClick={() => activeState.state === "ready" && onDownload(active, activeState.url)}
           >

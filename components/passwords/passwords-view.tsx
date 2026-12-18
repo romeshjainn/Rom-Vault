@@ -9,7 +9,8 @@ import { nowIso, plural } from "@/lib/format";
 import { byId } from "@/lib/selectors";
 import { haptic } from "@/lib/haptics";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
-import { getPasswordHealth, needsAttention } from "@/lib/password-health";
+import { getPasswordHealth, healthIssues, type HealthIssue } from "@/lib/password-health";
+import { securityScore } from "@/lib/security-score";
 import {
   categoryIds,
   credentialCategories,
@@ -32,8 +33,15 @@ import { CredentialGroup } from "@/components/passwords/credential-group";
 import { CredentialDetail } from "@/components/passwords/credential-detail";
 import { CredentialForm, CREDENTIAL_FORM_ID } from "@/components/passwords/credential-form";
 import { GeneratorDialog } from "@/components/passwords/generator-dialog";
+import { PasswordHealthPanel } from "@/components/passwords/password-health-panel";
 
 const MISSING_LINK_MS = 1500;
+
+const issueLabels: Record<HealthIssue, string> = { weak: "Weak", reused: "Reused", old: "Older than a year" };
+
+function isHealthIssue(filter: PasswordFilter): filter is HealthIssue {
+  return filter === "weak" || filter === "reused" || filter === "old";
+}
 const OVERLAY_EXIT_MS = 200;
 
 type PasswordsViewProps = { initialId?: string; startAdding?: boolean };
@@ -118,13 +126,14 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   }, [linkConsumed, router]);
 
   const health = useMemo(() => getPasswordHealth(credentials), [credentials]);
+  const score = useMemo(() => securityScore({ credentials }), [credentials]);
   const selected = byId(credentials, selectedId);
   useTrackAccess("credentials", selected?.id, detailOpen);
   if (selected && selected !== shown) setShown(selected);
   const editing = byId(credentials, editingId);
 
   const counts = useMemo(() => {
-    const result = { all: credentials.length, attention: health.attention } as Record<PasswordFilter, number>;
+    const result = { all: credentials.length, attention: health.attention, weak: health.weak, reused: health.reused, old: health.old } as Record<PasswordFilter, number>;
     categoryIds.forEach((id) => (result[id] = 0));
     credentials.forEach((c) => result[c.category]++);
     return result;
@@ -134,7 +143,9 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   const filtering = Boolean(q) || filter !== "all";
   const results = credentials.filter((c) => {
     const h = health.byId.get(c.id);
-    const inFilter = filter === "all" || (filter === "attention" ? needsAttention(h) : c.category === filter);
+    const issues = healthIssues(h);
+    const inFilter =
+      filter === "all" || (filter === "attention" ? issues.length > 0 : isHealthIssue(filter) ? issues.includes(filter) : c.category === filter);
     return inFilter && matchesQuery(c, q);
   });
   const pinned = sortCredentials(
@@ -270,7 +281,13 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
   }
 
   const filterLabel =
-    filter === "all" ? undefined : filter === "attention" ? "Needs attention" : credentialCategories[filter].label;
+    filter === "all"
+      ? undefined
+      : filter === "attention"
+        ? "Needs attention"
+        : isHealthIssue(filter)
+          ? issueLabels[filter]
+          : credentialCategories[filter].label;
 
   const overlays = (
     <>
@@ -328,9 +345,6 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
             <span className="tabular-nums">{credentials.length}</span> saved
-            {health.weak > 0 && <span className="text-destructive"> · {health.weak} weak</span>}
-            {health.reused > 0 && <span className="text-warning"> · {health.reused} reused</span>}
-            {health.old > 0 && <span> · {health.old} old</span>}
           </p>
           <div className="flex gap-2">
             <Button variant="outline" className="h-11 bg-card px-3 md:h-9" onClick={() => setGeneratorOpen(true)}>
@@ -343,6 +357,14 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
             </Button>
           </div>
         </div>
+
+        <PasswordHealthPanel
+          health={health}
+          score={score.score}
+          label={score.label}
+          active={isHealthIssue(filter) ? filter : undefined}
+          onSelect={(issue) => changeFilter(filter === issue ? "all" : issue)}
+        />
 
         <PasswordsToolbar
           query={query}
@@ -375,7 +397,7 @@ export function PasswordsView({ initialId, startAdding = false }: PasswordsViewP
           icon={SearchX}
           title={q ? `No logins match “${query.trim()}”` : `Nothing in ${filterLabel}`}
           description={
-            filter === "attention" && !q
+            (filter === "attention" || isHealthIssue(filter)) && !q
               ? "Every password is strong, unique and changed within the last year."
               : `${filterLabel ? `Nothing in ${filterLabel}. ` : ""}Try the site name, a username or an email.`
           }

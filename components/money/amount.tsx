@@ -12,7 +12,7 @@ export function Amount({ value, show, surplus = false, className }: AmountProps)
       className={cn("font-mono tabular-nums motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150", className, extra && "text-success")}
     >
       {show ? formatInr(extra ? -value : value) : MASKED_AMOUNT}
-      {extra && <span className="font-sans"> surplus</span>}
+      {extra && <span className="font-sans"> credit balance</span>}
     </span>
   );
 }

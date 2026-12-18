@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { CREDIT_LIMIT_MAX } from "@/lib/credit-cards";
 import { formatRelative } from "@/lib/format";
 import type { MoneyEntry } from "@/lib/money";
@@ -38,14 +38,13 @@ export function MoneyRow({ entry, show, onEdit, onDelete, onOpen }: MoneyRowProp
           value={entry.amount}
           max={source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
           show
+          spend={source.type === "card" ? "add" : "subtract"}
+          saveLabel={`Save ${entry.title}`}
           autoFocus
           onCommit={(amount, edit) => updateBalance(entry, amount, edit)}
           onClose={() => setEditing(false)}
-          className="w-40 shrink-0"
+          className="w-52 shrink-0 sm:w-60"
         />
-        <Button variant="ghost" size="icon" className="size-11 shrink-0 text-primary md:size-9" aria-label={`Save ${entry.title}`}>
-          <Check aria-hidden />
-        </Button>
       </li>
     );
 

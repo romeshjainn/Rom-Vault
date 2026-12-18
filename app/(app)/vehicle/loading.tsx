@@ -11,7 +11,7 @@ export default function VehicleLoading() {
           </div>
           <div className="flex gap-2">
             <Skeleton className="h-11 w-28 md:h-9" />
-            <Skeleton className="h-11 w-32 md:h-9" />
+            <Skeleton className="h-11 w-32 max-md:hidden md:h-9" />
           </div>
         </div>
         <div className="-mx-4 flex gap-3 overflow-hidden px-4 md:mx-0 md:px-0 lg:gap-4">
@@ -33,22 +33,19 @@ export default function VehicleLoading() {
       </div>
 
       <div className="space-y-6 border-t pt-6 md:pt-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-4 w-64" />
-            <Skeleton className="h-6 w-40" />
-          </div>
+        <div className="flex items-center justify-between gap-3">
+          <Skeleton className="h-6 w-48" />
           <div className="flex gap-2">
-            <Skeleton className="h-11 flex-1 md:h-9 md:w-20 md:flex-none" />
+            <Skeleton className="h-11 w-20 md:h-9" />
             <Skeleton className="size-11 md:size-9" />
           </div>
         </div>
         <div className="space-y-2.5">
-          <Skeleton className="h-5 w-32" />
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Skeleton className="h-14 rounded-xl" />
-            <Skeleton className="h-14 rounded-xl" />
+          <Skeleton className="h-5 w-24" />
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+            {[0, 1, 2, 3].map((tile) => (
+              <Skeleton key={tile} className="h-14 rounded-xl" />
+            ))}
           </div>
         </div>
         <div className="space-y-2.5">
@@ -63,6 +60,13 @@ export default function VehicleLoading() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+        <div className="space-y-2.5">
+          <Skeleton className="h-5 w-32" />
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Skeleton className="h-14 rounded-xl" />
+            <Skeleton className="h-14 rounded-xl" />
           </div>
         </div>
         <div className="space-y-2.5">

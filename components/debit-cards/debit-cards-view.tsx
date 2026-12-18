@@ -94,14 +94,10 @@ export function DebitCardsView({ initialId, startAdding = false, accountId }: De
     const next = cards[index + 1] ?? cards[index - 1];
     const undo = actions.remove("debitCards", deleting.id);
     if (selected?.id === deleting.id) setSelectedId(next?.id ?? "");
-    toastWithUndo(
-      "Card deleted",
-      () => {
-        undo();
-        setSelectedId(deleting.id);
-      },
-      nameOf(deleting, accounts),
-    );
+    toastWithUndo(`${nameOf(deleting, accounts)} deleted`, () => {
+      undo();
+      setSelectedId(deleting.id);
+    });
   }
 
   const overlays = (

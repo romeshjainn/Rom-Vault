@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Dashboard Layout Proposals **[P]**
 
 Three compositions, each built only from data in `DASHBOARD_STATISTICS.md`. Sketches are structural, not visual design.

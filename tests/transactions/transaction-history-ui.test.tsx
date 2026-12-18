@@ -130,14 +130,14 @@ describe("transaction history on the web", () => {
     await act(async () => {
       await vi.waitFor(() => expect(engine.enqueued.map((change) => change.collection)).toEqual(["bankAccounts", "transactions"]));
     });
-    expect(button("Sync Transaction Records")).toBeUndefined();
+    expect(button("Sync transaction records")).toBeUndefined();
     expect(container.textContent).toContain("Balance set");
     expect(container.textContent).not.toContain("Pending");
   });
 });
 
 describe("transaction history on Android", () => {
-  it("keeps changes on the phone until Sync Transaction Records is tapped", async () => {
+  it("keeps changes on the phone until Sync transaction records is tapped", async () => {
     await render(true, [account("a1", { balance: 1000 })]);
     await setBalance("quick-a1", "600");
     await settle();
@@ -153,14 +153,14 @@ describe("transaction history on Android", () => {
     await settle();
     expect(engine.enqueued).toHaveLength(0);
 
-    await act(async () => button("Sync Transaction Records")!.click());
+    await act(async () => button("Sync transaction records")!.click());
     await act(async () => {
       await vi.waitFor(() => expect(engine.enqueued.map((change) => change.collection)).toEqual(["bankAccounts", "transactions"]));
     });
     await settle();
     expect(probe.vault!.bankAccounts[0].balance).toBe(600);
     expect(container.textContent).not.toContain("Pending");
-    expect(button("Sync Transaction Records")!.disabled).toBe(true);
+    expect(button("Sync transaction records")!.disabled).toBe(true);
     expect(toast.success).toHaveBeenCalledWith("1 transaction record synced.");
   });
 

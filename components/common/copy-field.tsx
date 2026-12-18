@@ -34,7 +34,7 @@ export function CopyField({ label, value, display, mono = false, copyable = true
           onClick={async () => {
             if (await copy(value, label)) onCopied?.();
           }}
-          className={cn("size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
+          className={cn("size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
         >
           {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         </Button>

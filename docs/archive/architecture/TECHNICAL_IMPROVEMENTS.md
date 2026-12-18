@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Technical Improvements
 
 | # | Item | Evidence | Priority | Cx |

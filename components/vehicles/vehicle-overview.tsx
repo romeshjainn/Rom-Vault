@@ -9,7 +9,7 @@ import { useVault } from "@/lib/vault-store";
 import { formatKm, getRenewals, getSpecFields, licenceCover, renewalToneStyles, type Renewal } from "@/lib/vehicles";
 import { DetailAccordion, DetailAccordionSection } from "@/components/common/detail-accordion";
 import { DetailRows, type DetailRow } from "@/components/vehicles/detail-rows";
-import { NeedsAttention } from "@/components/vehicles/needs-attention";
+import { RenewalsStrip } from "@/components/vehicles/renewals-strip";
 import { VehicleDocuments } from "@/components/vehicles/vehicle-documents";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
 
@@ -40,9 +40,9 @@ export function VehicleOverview({ vehicle, onEdit, className, ...props }: Vehicl
 
   return (
     <div className={cn("space-y-6", className)} {...props}>
-      <VehicleDocuments vehicle={vehicle} />
+      <RenewalsStrip renewals={renewals} onEdit={onEdit} />
 
-      <NeedsAttention renewals={renewals} onEdit={onEdit} />
+      <VehicleDocuments vehicle={vehicle} />
 
       <RelatedItemsSection item={{ collection: "vehicles", id: vehicle.id }} title="Linked items" />
 

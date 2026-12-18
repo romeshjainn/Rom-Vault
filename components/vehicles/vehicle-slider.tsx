@@ -68,7 +68,7 @@ export function VehicleSlider({ vehicles, activeIndex, onActiveChange, onAdd }: 
     slides()[Math.max(0, Math.min(vehicles.length - 1, next))]?.querySelector("button")?.focus({ preventScroll: true });
   }
 
-  const navButton = "size-10 rounded-full md:size-8";
+  const navButton = "size-11 rounded-full md:size-8";
 
   return (
     <section aria-roledescription="carousel" aria-label="Your vehicles" className="space-y-3">

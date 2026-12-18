@@ -32,14 +32,24 @@ type BankAccountDetailsProps = {
   onEdit: () => void;
   onCopy: () => void;
   onShare: () => void;
+  onAddMissing: () => void;
   onMakePrimary: () => void;
   onDelete: () => void;
 };
 
-const missing = <span className="text-muted-foreground">—</span>;
-
 function contactNode(contact?: Contact) {
-  return contact ? <LinkedValue href={`/emails-mobile?id=${contact.id}`}>{contact.value}</LinkedValue> : missing;
+  return contact ? <LinkedValue href={`/emails-mobile?id=${contact.id}`}>{contact.value}</LinkedValue> : undefined;
+}
+
+function isFilled(field: FieldSpec) {
+  return field.node != null || Boolean(field.value);
+}
+
+function missingDetailsLabel(fields: FieldSpec[]) {
+  const names = fields.filter((field) => !isFilled(field)).map((field) => field.label.replace(/ \(.*\)$/, ""));
+  if (names.length === 0) return undefined;
+  const shown = names.slice(0, 3).join(", ");
+  return `Add missing details (${shown}${names.length > 3 ? "…" : ""})`;
 }
 
 export function BankAccountDetails({
@@ -52,6 +62,7 @@ export function BankAccountDetails({
   onEdit,
   onCopy,
   onShare,
+  onAddMissing,
   onMakePrimary,
   onDelete,
 }: BankAccountDetailsProps) {
@@ -67,7 +78,7 @@ export function BankAccountDetails({
     {
       id: "number",
       label: "Account number",
-      node: account.accountNumber ? <MaskedValue value={account.accountNumber} label="Account number" reveal={revealNumber} className="-mr-1.5" /> : missing,
+      node: account.accountNumber ? <MaskedValue value={account.accountNumber} label="Account number" reveal={revealNumber} className="-mr-1.5" /> : undefined,
     },
     { id: "ifsc", label: "IFSC (branch code)", value: account.ifsc, mono: true },
     { id: "holder", label: "Account holder", value: account.holder },
@@ -86,6 +97,8 @@ export function BankAccountDetails({
     { id: "nominee", label: "Nominee", value: account.nominee, copyable: false },
     { id: "opened", label: "Opened on", value: account.openedOn && formatDate(account.openedOn), copyable: false },
   ];
+
+  const missingLabel = missingDetailsLabel([...information, ...additional]);
 
   return (
     <AccountDetail
@@ -108,7 +121,13 @@ export function BankAccountDetails({
               label="More actions"
               actions={[
                 { id: "primary", label: "Make primary", icon: Star, onSelect: onMakePrimary, hidden: Boolean(account.primary) },
-                { id: "delete", label: "Delete account", icon: Trash2, onSelect: onDelete, destructive: true },
+                {
+                  id: "delete",
+                  label: debitCards.length > 0 ? `Delete account and ${plural(debitCards.length, "debit card")}` : "Delete account",
+                  icon: Trash2,
+                  onSelect: onDelete,
+                  destructive: true,
+                },
               ]}
             />
           }
@@ -182,17 +201,27 @@ export function BankAccountDetails({
             </div>
           ),
         },
-        { id: "information", title: "Account information", fields: information },
+        { id: "information", title: "Account information", fields: information.filter(isFilled) },
         customSection(account.customFields, onEdit),
         {
           id: "additional",
           title: "Additional details",
-          fields: additional,
+          fields: additional.filter(isFilled),
           children:
-            history.length > 0 ? (
-              <DetailBlock title="Balance history" meta={history.length}>
-                <BalanceHistory history={history} show={showBalance} />
-              </DetailBlock>
+            history.length > 0 || missingLabel ? (
+              <>
+                {history.length > 0 && (
+                  <DetailBlock title="Balance history" meta={history.length}>
+                    <BalanceHistory history={history} show={showBalance} />
+                  </DetailBlock>
+                )}
+                {missingLabel && (
+                  <Button variant="ghost" className="-mx-2.5 mt-1 h-11 max-w-full justify-start px-2.5 text-muted-foreground hover:text-foreground md:h-9" onClick={onAddMissing}>
+                    <Plus aria-hidden />
+                    <span className="truncate">{missingLabel}</span>
+                  </Button>
+                )}
+              </>
             ) : undefined,
         },
       ]}

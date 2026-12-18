@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Plus } from "lucide-react";
@@ -18,8 +19,17 @@ const tabs = [
 const tabClass =
   "flex min-h-14 w-full flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 focus-visible:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
 
+const SCROLL_TOP_THRESHOLD = 24;
+
+const subscribeScroll = (onChange: () => void) => {
+  window.addEventListener("scroll", onChange, { passive: true });
+  return () => window.removeEventListener("scroll", onChange);
+};
+const getAtTop = () => window.scrollY < SCROLL_TOP_THRESHOLD;
+const getServerAtTop = () => true;
+
 const addClass =
-  "press flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "press flex h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary text-primary-foreground shadow-popover outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function BottomTabBar() {
   const pathname = usePathname();
@@ -46,6 +56,8 @@ export function BottomTabBar() {
 
   const moreActive = !tabs.some((tab) => tab.match.some((href) => isActivePath(pathname, href)));
   const sectionAdd = sectionAddItem(pathname);
+  const atTop = useSyncExternalStore(subscribeScroll, getAtTop, getServerAtTop);
+  const extended = Boolean(sectionAdd) && atTop;
   const hideAdd = pathname.startsWith("/settings") || pathname.startsWith("/money/update");
 
   return (
@@ -53,8 +65,15 @@ export function BottomTabBar() {
     {!hideAdd && (
       <div data-mobile-add className="fixed right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 md:hidden">
         {sectionAdd ? (
-          <Link href={sectionAdd.href} scroll={false} aria-label={sectionAdd.label} className={addClass}>
-            <Plus className="size-6" aria-hidden />
+          <Link
+            href={sectionAdd.href}
+            scroll={false}
+            aria-label={extended ? undefined : sectionAdd.label}
+            data-extended={extended || undefined}
+            className={cn(addClass, extended && "max-w-[calc(100vw-2rem)] pr-5 pl-4")}
+          >
+            <Plus className="size-6 shrink-0" aria-hidden />
+            {extended && <span className="truncate text-sm font-semibold">{sectionAdd.label}</span>}
           </Link>
         ) : (
           <QuickAddMenu side="top" align="end">

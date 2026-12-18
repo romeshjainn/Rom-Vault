@@ -153,7 +153,7 @@ export function TransactionHistory({ show }: { show: boolean }) {
             onClick={syncRecords}
           >
             <CloudUpload className={cn(pending.syncing && "motion-safe:animate-pulse")} aria-hidden />
-            {pending.syncing ? "Syncing…" : "Sync Transaction Records"}
+            {pending.syncing ? "Syncing…" : "Sync transaction records"}
             {pending.entries.length > 0 && !pending.syncing && <span className="font-mono tabular-nums">{pending.entries.length}</span>}
           </Button>
         )}

@@ -209,14 +209,47 @@ describe("DashboardView", () => {
 
     const stats = container.querySelector('[aria-label="Money at a glance"]')!;
     expect(stats.querySelectorAll("a")).toHaveLength(3);
-    expect(stats.textContent).toContain("Total Money₹1,000");
-    expect(stats.textContent).toContain("Credit Card Liabilities₹300");
-    expect(stats.textContent).toContain("Money You Owe₹0.3");
+    expect(stats.textContent).toContain("Total money₹1,000");
+    expect(stats.textContent).toContain("Credit card dues₹300");
+    expect(stats.textContent).toContain("Money you owe₹0.3");
     for (const label of ["Your vault", "Quick actions"]) expect(container.textContent).toContain(label);
     for (const label of ["Coming up", "Recent activity", "After card dues"]) expect(container.textContent).not.toContain(label);
     expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain("Security");
     expect(container.textContent).toContain("1 card bill needs attention and 1 item to renew");
     expect(container.textContent).not.toContain("Search your vault");
+
+    const attention = container.querySelector("#home-attention")!;
+    const rows = [...attention.querySelectorAll("li a")];
+    expect(rows.map((row) => row.getAttribute("href"))).toContain("/documents?id=d1");
+    expect(attention.textContent).toContain("Passport");
+    const statusLinks = [...container.querySelectorAll("header a")].map((a) => a.getAttribute("href"));
+    expect(statusLinks).toEqual(["/credit-cards", "#home-attention"]);
+    const [, cardsTile, debtsTile] = [...stats.querySelectorAll("a")];
+    expect(cardsTile.textContent).toContain("Next due");
+    expect(debtsTile.textContent).toContain("2 people");
+    expect(debtsTile.querySelector(".text-destructive")).toBeNull();
+    expect(stats.querySelector(".font-sans")).toBeNull();
+  });
+
+  it("says all caught up when nothing is due, and flags a missing recovery key and an old backup", async () => {
+    mocks.state = vaultState({ documents: [doc("d1", { title: "PAN" })] });
+    await render(<DashboardView />);
+    expect(container.querySelector("#home-attention")!.textContent).toContain("All caught up");
+    expect(container.textContent).toContain("Everything is up to date");
+
+    mocks.session = { ...mocks.session, hasRecoveryKey: false };
+    mocks.state = vaultState(
+      { documents: [doc("d1", { title: "PAN" })] },
+      { preferences: { maskByDefault: false, lastBackupAt: "2026-10-13T09:00:00Z" } } as unknown as Partial<VaultState>
+    );
+    await render(<DashboardView />);
+    const attention = container.querySelector("#home-attention")!;
+    expect(attention.textContent).not.toContain("All caught up");
+    const hrefs = [...attention.querySelectorAll("li a")].map((a) => [a.getAttribute("href"), a.textContent]);
+    expect(hrefs).toEqual([
+      ["/settings/security", "Create a recovery keyWithout one you could lose access"],
+      ["/settings/data", "Last backup 47 days agoBack up again"],
+    ]);
   });
 
   it("offers backup, offline, change password and stay unlocked, and says what stay unlocked changes", async () => {

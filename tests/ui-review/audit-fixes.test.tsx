@@ -125,8 +125,8 @@ describe("credit cards", () => {
     const input = document.querySelector<HTMLInputElement>('input[id$="-outstanding"]')!;
     const choice = (name: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent === name)!;
     expect(input.value).toBe("750");
-    expect(choice("I have surplus").getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Surplus on card");
+    expect(choice("I have a credit balance").getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Credit balance on card");
     await act(async () => document.querySelector("form")!.requestSubmit());
     expect(saved[0].outstanding).toBe(-750);
 

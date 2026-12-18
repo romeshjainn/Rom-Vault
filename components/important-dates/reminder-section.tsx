@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import type { Reminder } from "@/lib/types";
 import { reminderStatuses, reminderToneClass, type ReminderStatus } from "@/lib/important-dates";
 import { ReminderRow } from "@/components/important-dates/reminder-row";
+import { DebtDueRow } from "@/components/important-dates/debt-due-row";
+import type { DueDebt } from "@/components/important-dates/debt-due";
 
 type ReminderSectionProps = {
   status: ReminderStatus;
@@ -16,11 +18,14 @@ type ReminderSectionProps = {
   onToggle: (reminder: Reminder) => void;
   onEdit: (reminder: Reminder) => void;
   onDelete: (reminder: Reminder) => void;
+  debts?: DueDebt[];
+  show?: boolean;
 };
 
-export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete }: ReminderSectionProps) {
+export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onToggle, onEdit, onDelete, debts = [], show = false }: ReminderSectionProps) {
   const [expanded, setExpanded] = useState(false);
-  if (reminders.length === 0) return null;
+  const count = reminders.length + (status === "completed" ? 0 : debts.length);
+  if (count === 0) return null;
 
   const collapsible = status === "completed" && !forceOpen;
   const open = !collapsible || expanded;
@@ -28,7 +33,7 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
   const heading = (
     <>
       <span className={cn(status !== "upcoming" && reminderToneClass[status])}>{reminderStatuses[status]}</span>
-      <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{reminders.length}</span>
+      <span className="font-mono text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
     </>
   );
 
@@ -66,6 +71,7 @@ export function ReminderSection({ status, reminders, now, forceOpen, onOpen, onT
               onDelete={() => onDelete(reminder)}
             />
           ))}
+          {status !== "completed" && debts.map((debt) => <DebtDueRow key={debt.id} debt={debt} status={status} show={show} />)}
         </ul>
       )}
     </section>

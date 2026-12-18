@@ -136,7 +136,7 @@ async function settle(check: () => unknown) {
 const text = () => document.body.textContent ?? "";
 
 describe("credit card number reveal", () => {
-  it("keeps the face masked until the card is tapped, then flips to show number, CVV and PIN", async () => {
+  it("keeps the face masked until the card is tapped, then flips to show the number and asks again for CVV and PIN", async () => {
     await render(<CreditCardsView />, [{ collection: "creditCards", data: { ...creditCard("c1"), cvv: "321", pin: "8642" } }], false);
     expect(vault().creditCards[0].number).toBe("••••••••••••0004");
     expect(text()).toContain("•••• •••• •••• 0004");
@@ -148,7 +148,13 @@ describe("credit card number reveal", () => {
     await click(document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!);
     await settle(() => expect(text()).toContain("5500 0000 0000 0004"));
     expect(reveal).toHaveBeenCalledWith("creditCards", "c1");
+    expect(text()).not.toContain("321");
+    expect(text()).not.toContain("8642");
+    await click(button("Show CVV", true));
     expect(text()).toContain("321");
+    expect(text()).not.toContain("8642");
+    expect(document.activeElement).toBe(button("Copy CVV", true));
+    await click(button("Show PIN", true));
     expect(text()).toContain("8642");
     expect(button("Copy CVV", true)).toBeTruthy();
     expect(button("Copy PIN", true)).toBeTruthy();
@@ -157,6 +163,11 @@ describe("credit card number reveal", () => {
     expect(text()).not.toContain("5500 0000 0000 0004");
     expect(text()).not.toContain("8642");
     expect(text()).toContain("•••• •••• •••• 0004");
+
+    await click(document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!);
+    await settle(() => expect(text()).toContain("5500 0000 0000 0004"));
+    expect(text()).not.toContain("8642");
+    expect(button("Show PIN", true)).toBeTruthy();
   });
 
   it("edits a card with its real number, keeping or replacing it on save", async () => {

@@ -130,7 +130,7 @@ export function SharedView({ initialId }: SharedViewProps) {
           <p className="min-w-0 flex-1 text-sm text-muted-foreground">
             {serverError ?? "Couldn't check link status."} Showing what&apos;s saved in your vault.
           </p>
-          <Button variant="ghost" className="h-10 shrink-0 md:h-8" onClick={retryStatus} disabled={retrying}>
+          <Button variant="ghost" className="h-11 shrink-0 md:h-8" onClick={retryStatus} disabled={retrying}>
             <RotateCw className={cn(retrying && "motion-safe:animate-spin")} aria-hidden />
             Retry
           </Button>
@@ -156,7 +156,7 @@ export function SharedView({ initialId }: SharedViewProps) {
                 onClick={() => setTab(value)}
                 onKeyDown={onTabKeyDown}
                 className={cn(
-                  "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring sm:flex-none md:h-8",
+                  "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3.5 text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring sm:flex-none md:h-8",
                   selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >

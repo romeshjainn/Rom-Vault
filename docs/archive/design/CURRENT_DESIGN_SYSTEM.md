@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Current Design System
 
 Source: `app/globals.css`, `components/ui/*`, `lib/nav.ts`, `CLAUDE.md` **[V]**. No screenshots were taken (auth-gated).

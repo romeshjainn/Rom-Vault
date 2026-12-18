@@ -10,6 +10,7 @@ type CardNetworkFieldProps = {
   network?: CardNetwork;
   detected: boolean;
   networkError?: string;
+  hint?: string;
   onChange: (network: CardNetwork) => void;
 };
 
@@ -17,7 +18,7 @@ export function cardNetworkId(idPrefix: string) {
   return `${idPrefix}-network`;
 }
 
-export function CardNetworkField({ idPrefix, network, detected, networkError, onChange }: CardNetworkFieldProps) {
+export function CardNetworkField({ idPrefix, network, detected, networkError, hint, onChange }: CardNetworkFieldProps) {
   const networks = Object.keys(networkLabels) as CardNetwork[];
 
   return (
@@ -48,7 +49,7 @@ export function CardNetworkField({ idPrefix, network, detected, networkError, on
           </p>
         ) : (
           <p id={`${idPrefix}-network-message`} className="text-xs text-muted-foreground">
-            {detected ? "Detected from the card number. Change it if it looks wrong." : "Choose the one printed on your card."}
+            {hint ?? (detected ? "Detected from the card number. Change it if it looks wrong." : "Choose the one printed on your card.")}
           </p>
         )}
       </div>

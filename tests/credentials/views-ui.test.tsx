@@ -124,7 +124,32 @@ describe("PasswordsView", () => {
     expect(text).toContain("This password is weak");
     expect(text).toContain("Forum uses the same password");
     expect(text).toContain("This password is old");
-    expect(container.textContent).toContain("1 old");
+    const panel = container.querySelector('[aria-labelledby="password-health-title"]');
+    expect(panel?.textContent).toContain("1Older than a year");
+    expect(panel?.textContent).toContain("2Weak");
+  });
+
+  it("filters the list from the password health counters and toggles back to all", async () => {
+    const key = await generateVaultKey();
+    const rows = [
+      await encryptedRow(key, "credentials", credential("pw1", { name: "Shop", password: "password1", passwordChangedAt: "2024-01-01T00:00:00.000Z" })),
+      await encryptedRow(key, "credentials", credential("pw2", { name: "Forum", password: "Zx!a7cd9Lm#Q-long", passwordChangedAt: new Date().toISOString() })),
+    ];
+    await mount(rows, <PasswordsView />, key);
+    const counter = (label: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Show logins with a problem"] button')].find((button) => button.textContent?.includes(label))!;
+    expect(container.textContent).toMatch(/Password health\d+\/100/);
+    expect(counter("Reused").disabled).toBe(true);
+    await act(async () => counter("Older than a year").click());
+    expect(counter("Older than a year").getAttribute("aria-pressed")).toBe("true");
+    const headings = () => [...container.querySelectorAll("h3")].map((heading) => heading.textContent);
+    expect(headings()[0]).toBe("Older than a year");
+    expect(container.textContent).toContain("1 login");
+    expect(container.textContent).toContain("Shop");
+    expect(container.textContent).not.toContain("Forum");
+    await act(async () => counter("Older than a year").click());
+    expect(headings()[0]).toBe("All passwords");
+    expect(counter("Older than a year").getAttribute("aria-pressed")).toBe("false");
   });
 });
 

@@ -35,7 +35,7 @@ import { NotesTabs } from "@/components/notes/notes-tabs";
 import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
-import { MoneyOwedSection, pendingDebts } from "@/components/money/money-owed-section";
+import { dueDebtsByStatus } from "@/components/important-dates/debt-due";
 import { useReceiveSalary } from "@/components/important-dates/salary-received-sheet";
 import { SalarySection } from "@/components/important-dates/salary-section";
 import { isSalaryInView } from "@/lib/finance/selectors";
@@ -104,7 +104,8 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   const cardBills = cardBillsInFilter(allCardBills, filter, query);
   const trimmed = query.trim();
   const debts = getDebts(state);
-  const hasDebts = pendingDebts(debts, "i-owe").length + pendingDebts(debts, "owed-to-me").length > 0;
+  const dueDebts = dueDebtsByStatus(debts, localDateIso(now));
+  const hasDebts = dueDebts.overdue.length + dueDebts.today.length + dueDebts.upcoming.length > 0;
   const isEmpty = reminders.length === 0 && allExpiring.length === 0 && allCardBills.length === 0 && !hasDebts;
   const noResults = !isEmpty && !(hasDebts && filter === "all" && !trimmed) && expiring.length === 0 && cardBills.length === 0 && reminderStatusIds.every((status) => groups[status].length === 0);
   const allDone = !isEmpty && !trimmed && filter === "all" && totals.completed.length === reminders.length;
@@ -165,7 +166,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
   function requestDelete(reminder: Reminder) {
     setSelected((current) => ({ ...current, open: false }));
     const undo = actions.remove("reminders", reminder.id);
-    toastWithUndo(`“${reminder.title}” deleted`, undo);
+    toastWithUndo(`${reminder.title} deleted`, undo);
   }
 
   return (
@@ -257,7 +258,7 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
               onSkip={receiving.skip}
             />
           )}
-          {allDone && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
+          {allDone && !hasDebts && expiring.length === 0 && cardBills.length === 0 && <p className="rounded-xl border bg-card px-4 py-5 text-sm text-muted-foreground shadow-card">All caught up. New bills and dates will show here.</p>}
           {cardBills.length > 0 && <BillAlerts bills={cardBills} show={showAmounts} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />}
           {reminderStatusIds.map((status) => (
             <Fragment key={status}>
@@ -271,13 +272,13 @@ export function ImportantDatesView({ initialId, startAdding, startAsBill = false
                 onToggle={toggle}
                 onEdit={(reminder) => openForm(reminder.id)}
                 onDelete={requestDelete}
+                debts={filter === "all" && !trimmed && status !== "completed" ? dueDebts[status] : undefined}
+                show={showAmounts}
               />
             </Fragment>
           ))}
         </>
       )}
-
-      {filter === "all" && !trimmed && hasDebts && <MoneyOwedSection show={showAmounts} />}
 
       {billing.overlay}
       {salaryEditor.overlay}

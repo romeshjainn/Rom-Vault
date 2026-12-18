@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Product Vision
 
 **Vault** is a single-owner personal vault and life organizer: documents, IDs, vehicles, bank accounts, cards, passwords, emails/phones, notes, bills and dates in one encrypted place. Core promise (from `CLAUDE.md`): *find anything in seconds, feel safe doing it.*

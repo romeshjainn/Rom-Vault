@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Camera, Check, Crop, ImagePlus, Loader2, Plus, RotateCw, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import type { VaultDocument } from "@/lib/types";
+import type { DocumentTypeId, VaultDocument } from "@/lib/types";
+import { documentTypes } from "@/lib/document-types";
 import { formatDate, newId, nowIso, plural, todayIso } from "@/lib/format";
 import { buildPdf } from "@/lib/pdf/to-jpeg";
 import { useVault } from "@/lib/vault-store";
@@ -30,7 +31,7 @@ type DocumentScannerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   documentId?: string;
-  onSaved?: (documentId: string) => void;
+  onSaved?: (documentId: string, created: boolean) => void;
   onFiles?: (files: File[]) => void;
 };
 
@@ -51,7 +52,7 @@ export function DocumentScanner({ open, onOpenChange, documentId, onSaved, onFil
   );
 }
 
-function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: string; onClose: () => void; onSaved?: (id: string) => void; onFiles?: (files: File[]) => void }) {
+function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: string; onClose: () => void; onSaved?: (id: string, created: boolean) => void; onFiles?: (files: File[]) => void }) {
   const { documents, profile, actions } = useVault();
   const attach = useAttachFiles();
   const [stage, setStage] = useState<Stage>("capture");
@@ -62,6 +63,7 @@ function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: s
   const [asPdf, setAsPdf] = useState(true);
   const [title, setTitle] = useState(() => `Scan ${formatDate(todayIso())}`);
   const [target, setTarget] = useState<Target>(documentId ?? "new");
+  const [docType, setDocType] = useState<DocumentTypeId>("custom");
   const [queue, setQueue] = useState<HTMLCanvasElement[]>([]);
   const documentsRef = useRef(documents);
   const pagesRef = useRef(pages);
@@ -217,7 +219,7 @@ function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: s
       } else {
         saved = {
           id: itemId,
-          type: "custom",
+          type: docType,
           title: name,
           holder: profile.name,
           number: "",
@@ -230,7 +232,7 @@ function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: s
       }
       actions.save("documents", saved);
       toast.success(existing ? `Added to ${existing.title}` : `${name} saved`, { description: plural(pages.length, "page") });
-      onSaved?.(saved.id);
+      onSaved?.(saved.id, !existing);
       onClose();
     } catch (error) {
       toast.error(fileErrorMessage(error));
@@ -438,8 +440,25 @@ function ScannerBody({ documentId, onClose, onSaved, onFiles }: { documentId?: s
                 </Select>
               </label>
             )}
+            {!onFiles && target === "new" && (
+              <label className="block space-y-1.5 text-sm">
+                <span className="text-muted-foreground">Type</span>
+                <Select value={docType} onValueChange={(value) => setDocType(value as DocumentTypeId)}>
+                  <SelectTrigger className="h-11! w-full bg-card md:h-9!" aria-label="Document type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {documentTypes.map((type) => (
+                      <SelectItem key={type.id} value={type.id}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
             <label className="block space-y-1.5 text-sm">
-              <span className="text-muted-foreground">File name</span>
+              <span className="text-muted-foreground">{!onFiles && target === "new" ? "Title" : "File name"}</span>
               <Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} className="h-11 md:h-9" />
             </label>
             <div role="group" aria-label="Format" className="grid grid-cols-2 gap-1.5">

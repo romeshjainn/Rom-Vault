@@ -10,13 +10,13 @@ type AmountsToggleProps = { noun?: string; withLabel?: boolean; className?: stri
 export function AmountsToggle({ noun = "amounts", withLabel = false, className }: AmountsToggleProps) {
   const [show, toggle] = useShowAmounts();
   const label = `${show ? "Hide" : "Show"} ${noun}`;
-  const Icon = show ? EyeOff : Eye;
+  const Icon = show ? Eye : EyeOff;
 
   return (
     <Button
       variant={withLabel ? "outline" : "ghost"}
       size={withLabel ? "default" : "icon"}
-      aria-pressed={show}
+      aria-pressed={!show}
       aria-label={withLabel ? undefined : label}
       onClick={toggle}
       className={cn(

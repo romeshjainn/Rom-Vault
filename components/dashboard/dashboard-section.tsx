@@ -19,7 +19,7 @@ export function DashboardSection({ title, description, count, action, className,
             {title}
           </h2>
           {count !== undefined && (
-            <span className="shrink-0 self-center rounded-full bg-foreground px-2 py-0.5 text-xs font-bold text-background tabular-nums">{count}</span>
+            <span className="shrink-0 self-center rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-foreground tabular-nums">{count}</span>
           )}
           {description && <p className="truncate text-xs font-medium text-muted-foreground">{description}</p>}
         </div>

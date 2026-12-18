@@ -4,7 +4,7 @@ type DashboardHeaderProps = {
   greeting: string;
   name?: string;
   date: string;
-  status: string;
+  status: React.ReactNode;
   action?: React.ReactNode;
   className?: string;
 };

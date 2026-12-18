@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { sameAmount } from "@/lib/balances";
 import {
@@ -11,6 +11,7 @@ import {
   validateMoney,
 } from "@/lib/validation";
 import { MoneyInput } from "@/components/common/money-input";
+import { Button } from "@/components/ui/button";
 import type { BalanceEdit } from "@/lib/transactions/balance";
 
 type BalanceInputProps = {
@@ -24,10 +25,23 @@ type BalanceInputProps = {
   onClose?: () => void;
   autoFocus?: boolean;
   spend?: "subtract" | "add";
+  saveLabel?: string;
   className?: string;
 } & Pick<React.ComponentProps<"input">, "enterKeyHint" | "aria-describedby">;
 
 type Mode = "set" | "spent" | "paid";
+
+const MODES: Record<"subtract" | "add", { mode: Mode; label: string }[]> = {
+  subtract: [
+    { mode: "set", label: "Set balance" },
+    { mode: "spent", label: "Spent" },
+  ],
+  add: [
+    { mode: "set", label: "Set owed" },
+    { mode: "spent", label: "Spent" },
+    { mode: "paid", label: "Paid off" },
+  ],
+};
 
 const inputOf = (value: number | undefined) => (value !== undefined && value < 0 ? "" : moneyToInput(value));
 
@@ -70,6 +84,7 @@ export function BalanceInput({
   onClose,
   autoFocus = false,
   spend,
+  saveLabel,
   enterKeyHint = "done",
   className,
   "aria-describedby": describedBy,
@@ -134,6 +149,10 @@ export function BalanceInput({
       wrapper.current?.contains(event.relatedTarget)
     )
       return;
+    finish();
+  }
+
+  function finish() {
     const typed = cancelled.current ? null : pending.current;
     cancelled.current = false;
     const result =
@@ -150,18 +169,11 @@ export function BalanceInput({
     onClose?.();
   }
 
-  function toggleMode(target: Exclude<Mode, "set">) {
-    const next = mode === target ? "set" : target;
+  function selectMode(next: Mode) {
     setMode(next);
     change(next === "set" ? inputOf(value) : "");
     input.current?.focus();
   }
-
-  const modeButtonClass = (active: boolean) =>
-    cn(
-      "relative flex size-9 shrink-0 items-center justify-center rounded-lg border text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-1 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-      active && "border-primary bg-accent text-foreground",
-    );
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") {
@@ -177,66 +189,76 @@ export function BalanceInput({
 
   return (
     <div ref={wrapper} className={cn("min-w-0", className)}>
+      {spend && (
+        <div
+          role="group"
+          aria-label={`${label}: how to update`}
+          className="mb-1 flex rounded-lg border bg-muted p-0.5"
+        >
+          {MODES[spend].map((option) => (
+            <button
+              key={option.mode}
+              type="button"
+              aria-pressed={mode === option.mode}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => selectMode(option.mode)}
+              onBlur={handleBlur}
+              className={cn(
+                "relative h-7 min-w-0 flex-1 truncate rounded-md px-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors duration-150 after:absolute after:-inset-y-2 after:inset-x-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                mode === option.mode && "bg-card text-foreground shadow-xs",
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center gap-1">
-        {spend && (
-          <button
-            type="button"
-            aria-pressed={mode === "spent"}
-            aria-label={`${label}: enter amount spent`}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => toggleMode("spent")}
+        <div className="min-w-0 flex-1">
+          <MoneyInput
+            ref={input}
+            id={id}
+            data-balance-input=""
+            aria-label={label}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={
+              [error && `${id}-error`, describedBy].filter(Boolean).join(" ") ||
+              undefined
+            }
+            enterKeyHint={enterKeyHint}
+            placeholder={
+              mode === "spent"
+                ? "Amount spent"
+                : mode === "paid"
+                  ? "Amount paid"
+                  : !show && value !== undefined
+                    ? "••••••"
+                    : value !== undefined && value < 0
+                      ? `${formatMoney(-value)} surplus`
+                      : "0"
+            }
+            value={draft ?? (mode === "set" && show ? inputOf(value) : "")}
+            onValueChange={change}
+            onFocus={handleFocus}
             onBlur={handleBlur}
-            className={modeButtonClass(mode === "spent")}
-          >
-            {spend === "add" ? (
-              <Plus className="size-4" aria-hidden />
-            ) : (
-              <Minus className="size-4" aria-hidden />
-            )}
-          </button>
-        )}
-        {spend === "add" && (
-          <button
+            onKeyDown={handleKeyDown}
+            className="text-right"
+          />
+        </div>
+        {saveLabel && (
+          <Button
             type="button"
-            aria-pressed={mode === "paid"}
-            aria-label={`${label}: enter amount paid`}
+            variant="ghost"
+            size="icon"
+            aria-label={saveLabel}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => toggleMode("paid")}
+            onClick={finish}
             onBlur={handleBlur}
-            className={modeButtonClass(mode === "paid")}
+            className="size-11 shrink-0 text-primary md:size-9"
           >
-            <Minus className="size-4" aria-hidden />
-          </button>
+            <Check aria-hidden />
+          </Button>
         )}
-        <MoneyInput
-          ref={input}
-          id={id}
-          data-balance-input=""
-          aria-label={label}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={
-            [error && `${id}-error`, describedBy].filter(Boolean).join(" ") ||
-            undefined
-          }
-          enterKeyHint={enterKeyHint}
-          placeholder={
-            mode === "spent"
-              ? "Amount spent"
-              : mode === "paid"
-                ? "Amount paid"
-                : !show && value !== undefined
-                  ? "••••••"
-                  : value !== undefined && value < 0
-                    ? `${formatMoney(-value)} surplus`
-                    : "0"
-          }
-          value={draft ?? (mode === "set" && show ? inputOf(value) : "")}
-          onValueChange={change}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
-          className="min-w-0 flex-1 text-right"
-        />
       </div>
       {error && (
         <p

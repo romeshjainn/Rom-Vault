@@ -1,8 +1,10 @@
 "use client";
 
-import { Download, Eye, MoreHorizontal, Pencil, Pin, PinOff, Share2, Star, Trash2 } from "lucide-react";
+import { Copy, Download, Eye, MoreHorizontal, Pencil, Pin, PinOff, Share2, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { VaultDocument } from "@/lib/types";
+import { getDocumentType } from "@/lib/document-types";
+import { useCopy } from "@/lib/use-copy";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +23,10 @@ type DocumentActionsMenuProps = {
 };
 
 export function DocumentActionsMenu({ document, onAction, className }: DocumentActionsMenuProps) {
+  const { copy } = useCopy();
   const hasFiles = document.files.length > 0;
+  const number = document.number?.trim();
+  const numberLabel = getDocumentType(document.type).numberLabel;
 
   return (
     <DropdownMenu>
@@ -40,6 +45,12 @@ export function DocumentActionsMenu({ document, onAction, className }: DocumentA
           <Eye aria-hidden />
           Open and preview
         </DropdownMenuItem>
+        {number && (
+          <DropdownMenuItem onSelect={() => void copy(number, numberLabel)}>
+            <Copy aria-hidden />
+            Copy {numberLabel}
+          </DropdownMenuItem>
+        )}
         {hasFiles && (
           <DropdownMenuItem onSelect={() => onAction("download")}>
             <Download aria-hidden />

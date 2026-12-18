@@ -176,15 +176,19 @@ describe("FaceShell and PaymentCard", () => {
 });
 
 describe("card and account backs", () => {
-  it("shows card secrets and flips back on Escape", () => {
+  it("shows the card number, keeps CVV behind a second tap, and flips back on Escape", () => {
     const onFlipBack = vi.fn();
     render(<CardBack face={card} details={{ number: card.number, expiry: "12/30", cvv: "123", pin: "" }} onFlipBack={onFlipBack} />);
     const back = host.querySelector("[role=group]") as HTMLElement;
     expect(back.getAttribute("aria-label")).toBe("HDFC Bank card details");
     expect(back.textContent).toContain("4111 1111 1111 1111");
-    expect(back.textContent).toContain("123");
+    expect(back.textContent).not.toContain("123");
     expect(back.textContent).toContain("Not saved");
     expect(document.activeElement).toBe(back);
+    const showCvv = [...back.querySelectorAll("button")].find((el) => el.textContent?.startsWith("Show CVV"))!;
+    act(() => showCvv.click());
+    expect(back.textContent).toContain("123");
+    expect(document.activeElement?.textContent).toContain("Copy CVV");
     act(() => {
       back.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });

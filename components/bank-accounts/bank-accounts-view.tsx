@@ -20,6 +20,7 @@ import { useAccountReveal } from "@/components/finance/use-reveal-flip";
 import { BankAccountCarousel } from "@/components/bank-accounts/bank-account-carousel";
 import { BankAccountDetails } from "@/components/bank-accounts/bank-account-details";
 import { BankAccountForm } from "@/components/bank-accounts/bank-account-form";
+import { BankShareSheet } from "@/components/bank-accounts/bank-share-sheet";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
@@ -50,6 +51,9 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   const [formSession, setFormSession] = useState(0);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
   const [editing, setEditing] = useState<BankAccount | undefined>();
+  const [openMore, setOpenMore] = useState(false);
+  const [sharing, setSharing] = useState<BankAccount | undefined>();
+  const [shareOpen, setShareOpen] = useState(false);
 
   if (initialId !== prevInitialId) {
     setPrevInitialId(initialId);
@@ -59,6 +63,7 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     setPrevStartAdding(startAdding);
     if (startAdding) {
       setEditing(undefined);
+      setOpenMore(false);
       setFormSession((session) => session + 1);
       setFormOpen(true);
     }
@@ -75,8 +80,9 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   const total = sumMoney(bankAccounts.map((account) => account.balance));
   const autopayFor = (id: string) => creditCards.filter((card) => card.autopayAccountId === id);
 
-  function openForm(account?: BankAccount) {
+  function openForm(account?: BankAccount, more = false) {
     setEditing(account);
+    setOpenMore(more);
     setFormSession((session) => session + 1);
     setFormOpen(true);
   }
@@ -91,16 +97,6 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
   async function copyDetails(account: BankAccount) {
     const text = await fullDetails(account);
     if (text) await copyText(text, "account details");
-  }
-
-  async function share(account: BankAccount) {
-    const text = await fullDetails(account);
-    if (!text) return;
-    if (navigator.share) {
-      navigator.share({ title: `${bankNameOf(account.bank, account.bankName)} account details`, text }).catch(() => {});
-      return;
-    }
-    await copyText(text, "account details");
   }
 
   function makePrimary(account: BankAccount) {
@@ -129,11 +125,14 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
     const description = [cards > 0 && `${plural(cards, "debit card")} deleted with it`, autopay > 0 && `Autopay turned off on ${plural(autopay, "credit card")}`]
       .filter(Boolean)
       .join(". ");
-    toastWithUndo(`${bankNameOf(account.bank, account.bankName)} account deleted`, undo, description || undefined);
+    toastWithUndo(`${account.nickname || `${bankNameOf(account.bank, account.bankName)} account`} deleted`, undo, description || undefined);
   }
 
   const form = (
-    <BankAccountForm key={formSession} open={formOpen} onOpenChange={setFormOpen} account={editing} onSave={handleSave} />
+    <>
+      <BankAccountForm key={formSession} open={formOpen} onOpenChange={setFormOpen} account={editing} openMore={openMore} onSave={handleSave} />
+      {sharing && <BankShareSheet open={shareOpen} onOpenChange={setShareOpen} account={sharing} />}
+    </>
   );
 
   return (
@@ -187,7 +186,11 @@ export function BankAccountsView({ initialId, startAdding = false }: BankAccount
         showBalance={showBalances}
         onEdit={() => openForm(selected)}
         onCopy={() => copyDetails(selected)}
-        onShare={() => share(selected)}
+        onShare={() => {
+          setSharing(selected);
+          setShareOpen(true);
+        }}
+        onAddMissing={() => openForm(selected, true)}
         onMakePrimary={() => makePrimary(selected)}
         onDelete={() => requestDelete(selected)}
       />

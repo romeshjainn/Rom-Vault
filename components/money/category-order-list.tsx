@@ -9,12 +9,12 @@ import { Amount } from "@/components/money/amount";
 import { CategoryTag, type CategoryTagType } from "@/components/money/category-tag";
 
 export const CATEGORY_META: Record<MoneyCategoryId, { label: string; tag: CategoryTagType }> = {
-  "bank-accounts": { label: "Bank Accounts", tag: "asset" },
-  "credit-cards": { label: "Credit Cards", tag: "liability" },
-  "debit-cards": { label: "Debit Cards", tag: "info" },
+  "bank-accounts": { label: "Bank accounts", tag: "asset" },
+  "credit-cards": { label: "Credit cards", tag: "liability" },
+  "debit-cards": { label: "Debit cards", tag: "info" },
   wallets: { label: "Wallets", tag: "asset" },
-  "pf-investments": { label: "PF & Investments", tag: "asset" },
-  "money-owed": { label: "Money Owed", tag: "liability" },
+  "pf-investments": { label: "PF & investments", tag: "asset" },
+  "money-owed": { label: "Money owed", tag: "liability" },
 };
 
 type CategoryOrderListProps = {

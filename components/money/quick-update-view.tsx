@@ -80,15 +80,15 @@ export function QuickUpdateView() {
       <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 flex items-center gap-3 rounded-xl border bg-popover px-4 py-3 shadow-card md:bottom-4 md:px-5">
         <section aria-label="Total money" className="min-w-0 flex-1">
           <p className="truncate text-lg font-semibold tracking-tight">
-            <Amount value={summary.total} show={show} />
+            <Amount value={summary.hasDues ? summary.net : summary.total} show={show} />
           </p>
           <p className="truncate text-xs text-muted-foreground">
-            Total money
-            {summary.hasCards && (
+            {summary.hasDues ? (
               <>
-                {" · "}
-                <Amount value={summary.net} show={show} /> after cards
+                Left after dues · <Amount value={summary.total} show={show} /> total money
               </>
+            ) : (
+              "Total money"
             )}
           </p>
         </section>

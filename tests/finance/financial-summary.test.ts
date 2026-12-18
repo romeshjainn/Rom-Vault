@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Holding, MoneyCountable } from "@/lib/types";
-import { getFinancialSummary, getMoneySummary } from "@/lib/money";
+import { getFinancialSummary, getMoneySummary, sumMoney } from "@/lib/money";
 import { account, creditCard } from "../relations/fixtures";
 import { vaultState } from "../dashboard/fixtures";
 
@@ -32,6 +32,8 @@ describe("getFinancialSummary", () => {
       receivables: 0,
       pf: 0,
       byCategory: { bank: 1200.3, wallets: 50.5, cash: 300, investments: 7500.75, cards: 1051.55 },
+      byCategoryCounted: { bank: 1200.3, wallets: 50.5, cash: 300, investments: 7500.75, cards: 1051.55 },
+      excluded: [],
     });
   });
 
@@ -50,6 +52,9 @@ describe("getFinancialSummary", () => {
     expect(summary.totalMoney).toBe(1250.8);
     expect(summary.byCategory.investments).toBe(7500.75);
     expect(summary.byCategory.cash).toBe(300);
+    expect(summary.excluded).toEqual(moneyExcluded);
+    expect(summary.byCategoryCounted).toEqual({ bank: 1200.3, wallets: 50.5, cash: 0, investments: 0, cards: 1051.55 });
+    expect(sumMoney([summary.byCategoryCounted.bank, summary.byCategoryCounted.wallets, summary.byCategoryCounted.cash, summary.byCategoryCounted.investments])).toBe(summary.totalMoney);
   });
 
   it("never lets a card surplus raise card liabilities or total money", () => {
@@ -75,6 +80,8 @@ describe("getFinancialSummary", () => {
       receivables: 0,
       pf: 0,
       byCategory: { bank: 0, wallets: 0, cash: 0, investments: 0, cards: 0 },
+      byCategoryCounted: { bank: 0, wallets: 0, cash: 0, investments: 0, cards: 0 },
+      excluded: [],
     });
   });
 });

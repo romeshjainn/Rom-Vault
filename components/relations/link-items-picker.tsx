@@ -167,7 +167,7 @@ export function LinkItemsPicker({ item, open, onOpenChange, title = "Link items"
                   aria-pressed={pressed}
                   onClick={() => setFilter(value)}
                   className={cn(
-                    "inline-flex min-h-10 shrink-0 items-center rounded-lg border px-3 text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:text-xs",
+                    "inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 text-sm whitespace-nowrap text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-8 md:text-xs",
                     "aria-pressed:border-primary/40 aria-pressed:bg-primary/10 aria-pressed:text-foreground"
                   )}
                 >

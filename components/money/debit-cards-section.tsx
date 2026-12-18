@@ -29,14 +29,14 @@ export function DebitCardsSection({ cards, accounts }: DebitCardsSectionProps) {
               <CardIcon className="size-4" aria-hidden />
             </span>
             <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-              <span className="text-sm leading-tight font-semibold tracking-tight">Debit Cards</span>
+              <span className="text-sm leading-tight font-semibold tracking-tight">Debit cards</span>
               <CategoryTag type="info" />
             </span>
             <span className="font-mono text-sm text-muted-foreground tabular-nums">{cards.length}</span>
             <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none", open && "rotate-180")} aria-hidden />
           </button>
         </h2>
-        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to Debit Cards" asChild>
+        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to debit cards" asChild>
           <Link href="/debit-cards?new=1">
             <Plus aria-hidden />
           </Link>

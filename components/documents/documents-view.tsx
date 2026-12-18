@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, SearchX, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { toastWithUndo } from "@/components/common/undo-toast";
 import { ShareRequestError } from "@/lib/sharing/client";
 import type { DocumentFile, Share, VaultDocument } from "@/lib/types";
 import {
@@ -36,7 +37,8 @@ import { ALL_TAGS, DocumentToolbar, type DocumentFilter } from "@/components/doc
 import { DocumentDetailSheet } from "@/components/documents/document-detail-sheet";
 import type { DocumentAction } from "@/components/documents/document-actions-menu";
 import { DocumentCategories } from "@/components/documents/document-categories";
-import { DocumentList } from "@/components/documents/document-list";
+import { DocumentList, type DocumentListLayout } from "@/components/documents/document-list";
+import { getExpiringItems } from "@/lib/selectors";
 import { RecentDocuments } from "@/components/documents/recent-documents";
 import { DocumentForm, type DocumentSubmit, type DocumentTemplate } from "@/components/documents/document-form";
 import { storedFileRef } from "@/components/files/attachment-ref";
@@ -96,7 +98,8 @@ function panelFor(initialId: string | undefined, startAdding: boolean | undefine
 }
 
 export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
-  const { documents, vehicles, shares, profile, actions } = useVault();
+  const vault = useVault();
+  const { documents, vehicles, shares, profile, actions } = vault;
   const router = useRouter();
   const downloadFiles = useDownloadFiles();
   const attach = useAttachFiles();
@@ -168,6 +171,12 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     return pinnedFirst(sortDocuments(matched, sort));
   }, [documents, query, filter, activeTag, sort]);
   const filtered = Boolean(query.trim()) || filter !== "all" || activeTag !== ALL_TAGS;
+
+  const layout: DocumentListLayout = selecting || filtered ? "plain" : sort === "urgency" ? "grouped" : "flat";
+  const vehicleAlerts = useMemo(
+    () => (layout === "grouped" ? getExpiringItems(vault).filter((item) => item.href.startsWith("/vehicle")) : []),
+    [layout, vault]
+  );
 
   const papers = filter === "all" && activeTag === ALL_TAGS && !selecting ? vehiclePapers(vehicles, query) : [];
 
@@ -347,16 +356,14 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
     setSubjectId(null);
     setPicked((ids) => ids.filter((id) => id !== subject.id));
     deleted.current = true;
-    toast.success(`${subject.title} deleted`, { action: { label: "Undo", onClick: undo } });
+    toastWithUndo(`${subject.title} deleted`, undo);
   }
 
   function confirmBulkDelete() {
     const undo = visiblePicked.map((id) => actions.remove("documents", id));
     setSelectMode(false);
     setPanel(null);
-    toast.success(`${plural(undo.length, "document")} deleted`, {
-      action: { label: "Undo", onClick: () => undo.forEach((restore) => restore()) },
-    });
+    toastWithUndo(`${plural(undo.length, "document")} deleted`, () => undo.forEach((restore) => restore()));
   }
 
   function confirmRevoke() {
@@ -475,7 +482,8 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
               ) : (
                 <DocumentList
                   documents={visible}
-                  stacked={!selecting && !filtered}
+                  layout={layout}
+                  vehicleAlerts={vehicleAlerts}
                   selectedIds={selecting ? picked : undefined}
                   onOpen={open}
                   onAction={runAction}
@@ -554,12 +562,15 @@ export function DocumentsView({ initialId, startAdding }: DocumentsViewProps) {
         open={scanner.open}
         onOpenChange={(isOpen) => {
           setScanner((current) => ({ ...current, open: isOpen }));
-          if (!isOpen && scanner.documentId && byId(documents, scanner.documentId)) setPanel("detail");
+          if (!isOpen && scanner.documentId && byId(documents, scanner.documentId)) setPanel((current) => current ?? "detail");
         }}
         documentId={scanner.documentId}
-        onSaved={(id) => {
+        onSaved={(id, created) => {
           setSubjectId(id);
-          setPanel("detail");
+          if (created) {
+            setForm((current) => ({ mode: "edit", key: current.key + 1 }));
+            setPanel("edit");
+          } else setPanel("detail");
         }}
       />
 

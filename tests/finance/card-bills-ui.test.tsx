@@ -103,7 +103,7 @@ describe("dashboard bills", () => {
     expect(section.querySelector("a")?.getAttribute("aria-label")).toContain("3 days left");
     expect(section.textContent).toContain("₹1,200");
     expect(section.textContent).not.toContain("₹5,000");
-    expect(container.textContent).toContain("Credit Card Liabilities");
+    expect(container.textContent).toContain("Credit card dues");
 
     await click("Mark Rewards as paid");
     expect(saved()).toMatchObject({ outstanding: 3800, statements: [{ id: "b1", paidOn: "2026-12-22" }] });

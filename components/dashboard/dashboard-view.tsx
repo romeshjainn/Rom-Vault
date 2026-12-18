@@ -1,17 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import { Plus, Vault } from "lucide-react";
 import { useVault } from "@/lib/vault-store";
+import { useVaultSession } from "@/lib/vault/session-provider";
 import { getCounts, getExpiringItems, totalItems } from "@/lib/selectors";
-import { billUrgency, getOpenBills } from "@/lib/card-bills";
-import { getFinancialSummary } from "@/lib/money";
-import { upcomingReminders } from "@/lib/important-dates";
-import { plural } from "@/lib/format";
+import { getOpenBills } from "@/lib/card-bills";
+import { getFinancialSummary, getMoneySummary } from "@/lib/money";
+import { getDebts } from "@/lib/finance/selectors";
+import { getPasswordHealth } from "@/lib/password-health";
+import { IMPORTANT_DATES_HREF, upcomingReminders } from "@/lib/important-dates";
+import { localDateIso, plural } from "@/lib/format";
 import { useToday } from "@/lib/use-today";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuickAddMenu } from "@/components/layout/quick-add-menu";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { AttentionList } from "@/components/dashboard/attention-list";
+import { getAttentionItems, isAttentionBill } from "@/components/dashboard/attention-items";
+import { cardsNote, debtsNote, totalNote } from "@/components/dashboard/kpi-notes";
 import { BillAlerts } from "@/components/dashboard/bill-alerts";
 import { ModuleGrid } from "@/components/dashboard/module-grid";
 import { MoneyKpis } from "@/components/dashboard/money-kpis";
@@ -33,21 +40,36 @@ function greetingFor(hour: number) {
   return "Good evening";
 }
 
-function statusLine(urgentBills: number, dueDates: number, expiring: number) {
-  const parts = [
-    urgentBills > 0 && `${plural(urgentBills, "card bill")} ${urgentBills === 1 ? "needs" : "need"} attention`,
-    dueDates > 0 && `${plural(dueDates, "reminder")} this week`,
-    expiring > 0 && `${plural(expiring, "item")} to renew`,
-  ].filter((part): part is string => Boolean(part));
+const statusLinkClass = "rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
+
+type StatusPart = { key: string; text: string; href: string };
+
+function statusParts(urgentBills: number, dueDates: number, expiring: number): StatusPart[] {
+  const parts: (StatusPart | false)[] = [
+    urgentBills > 0 && { key: "bills", text: `${plural(urgentBills, "card bill")} ${urgentBills === 1 ? "needs" : "need"} attention`, href: "/credit-cards" },
+    dueDates > 0 && { key: "dates", text: `${plural(dueDates, "reminder")} this week`, href: IMPORTANT_DATES_HREF },
+    expiring > 0 && { key: "renew", text: `${plural(expiring, "item")} to renew`, href: "#home-attention" },
+  ];
+  return parts.filter((part): part is StatusPart => Boolean(part));
+}
+
+function StatusLine({ parts }: { parts: StatusPart[] }) {
   if (parts.length === 0) return "Everything is up to date";
-  if (parts.length === 1) return parts[0];
-  return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return parts.map((part, index) => (
+    <span key={part.key}>
+      {index > 0 && (index === parts.length - 1 ? " and " : ", ")}
+      <Link href={part.href} className={statusLinkClass}>
+        {part.text}
+      </Link>
+    </span>
+  ));
 }
 
 const EXPIRED_HIDE_DAYS = 30;
 
 export function DashboardView() {
   const state = useVault();
+  const session = useVaultSession();
   const now = useNow();
   const today = useToday();
   const [show] = useShowAmounts();
@@ -72,9 +94,26 @@ export function DashboardView() {
 
   const expiring = getExpiringItems(state).filter((item) => item.status.days >= -EXPIRED_HIDE_DAYS);
   const cardBills = getOpenBills(state.creditCards, today);
-  const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS);
-  const urgentBills = cardBills.filter((bill) => billUrgency(bill) !== "normal").length;
+  const dueDates = upcomingReminders(state.reminders, now, DUE_WINDOW_DAYS).filter((reminder) => !reminder.salary);
+  const urgentBills = cardBills.filter(isAttentionBill).length;
   const summary = getFinancialSummary(state);
+  const todayIso = localDateIso(now);
+  const kpiNotes = {
+    total: totalNote(getMoneySummary(state), todayIso),
+    cards: cardsNote(cardBills),
+    debts: debtsNote(getDebts(state), todayIso),
+  };
+  const attention = getAttentionItems({
+    bills: [],
+    reminders: dueDates,
+    expiring,
+    atRiskPasswords: getPasswordHealth(state.credentials).atRisk,
+    hasRecoveryKey: session.status === "unlocked" ? session.hasRecoveryKey : undefined,
+    lastBackupAt: state.preferences.lastBackupAt,
+    totalItems: totalItems(state),
+    now,
+  });
+  const showCarousel = cardBills.length > 0;
   const hasMoney = state.bankAccounts.length + state.holdings.length + state.creditCards.length + (state.preferences.moneyOwed?.length ?? 0) + (state.debts?.length ?? 0) > 0;
   const firstName = state.profile.name.trim().split(/\s+/)[0];
 
@@ -85,19 +124,22 @@ export function DashboardView() {
         greeting={greetingFor(now.getHours())}
         name={firstName}
         date={now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}
-        status={statusLine(urgentBills, dueDates.length, expiring.length)}
+        status={<StatusLine parts={statusParts(urgentBills, dueDates.length, expiring.length)} />}
         action={hasMoney ? <AmountsToggle className="-mt-1 -mr-2" /> : undefined}
       />
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-2 lg:row-start-2">
-        <MoneyKpis summary={summary} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
+        <MoneyKpis summary={summary} notes={kpiNotes} hasMoney={hasMoney} show={show} className="max-lg:order-1" />
         <QuickActions className="max-lg:order-6" />
       </div>
 
       <div className="flex min-w-0 flex-col gap-6 max-lg:contents md:gap-8 lg:col-start-1 lg:row-start-2">
         <SalaryCard show={show} className="max-lg:order-2" />
-        {cardBills.length > 0 && (
-          <div className="space-y-3 max-lg:order-2">
+        <div className="space-y-3 max-lg:order-3">
+          <AttentionList items={attention} show={show} />
+        </div>
+        {showCarousel && (
+          <div className="space-y-3 max-lg:order-3">
             <BillAlerts bills={cardBills} show={show} onMarkPaid={billing.onMarkPaid} onAddBill={billing.onAddBill} />
             <ReminderPrompt />
           </div>

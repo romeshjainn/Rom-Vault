@@ -22,9 +22,9 @@ export function MoneyControls() {
   }
 
   return (
-    <Accordion type="single" collapsible className="rounded-xl border bg-card px-4 shadow-card md:px-5">
+    <Accordion id="money-controls" type="single" collapsible className="scroll-mt-20 rounded-xl border bg-card px-4 shadow-card md:px-5">
       <AccordionItem value="controls">
-        <AccordionTrigger className="min-h-12 items-center py-3 hover:no-underline">
+        <AccordionTrigger id="money-controls-trigger" className="min-h-12 items-center py-3 hover:no-underline">
           <span className="flex items-center gap-2">
             <SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden />
             Controls

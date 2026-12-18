@@ -2,7 +2,8 @@
 
 import { FilterChip } from "@/components/common/filter-chip";
 import { useEffect, useRef } from "react";
-import { Search, ShieldAlert, X, type LucideIcon } from "lucide-react";
+import { CalendarClock, Copy, Search, ShieldAlert, X, type LucideIcon } from "lucide-react";
+import type { HealthIssue } from "@/lib/password-health";
 import { cn } from "@/lib/utils";
 import type { CredentialCategory } from "@/lib/types";
 import { categoryIds, credentialCategories, type CredentialSort } from "@/lib/credentials";
@@ -10,7 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-export type PasswordFilter = CredentialCategory | "all" | "attention";
+export type PasswordFilter = CredentialCategory | "all" | "attention" | HealthIssue;
+
+const issueChips: Record<HealthIssue, { label: string; icon: LucideIcon }> = {
+  weak: { label: "Weak", icon: ShieldAlert },
+  reused: { label: "Reused", icon: Copy },
+  old: { label: "Older than a year", icon: CalendarClock },
+};
 
 type PasswordsToolbarProps = {
   query: string;
@@ -41,6 +48,7 @@ export function PasswordsToolbar({ query, onQueryChange, filter, onFilterChange,
   const chips: { id: PasswordFilter; label: string; icon?: LucideIcon }[] = [
     { id: "all", label: "All" },
     ...(counts.attention > 0 || filter === "attention" ? [{ id: "attention" as const, label: "Needs attention", icon: ShieldAlert }] : []),
+    ...(filter === "weak" || filter === "reused" || filter === "old" ? [{ id: filter, ...issueChips[filter] }] : []),
     ...categoryIds
       .filter((id) => counts[id] > 0 || filter === id)
       .map((id) => ({ id, label: credentialCategories[id].label, icon: credentialCategories[id].icon })),

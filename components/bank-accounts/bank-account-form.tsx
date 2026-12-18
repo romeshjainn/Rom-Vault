@@ -55,6 +55,7 @@ type BankAccountFormProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account?: BankAccount;
+  openMore?: boolean;
   onSave: (account: BankAccount) => void;
 };
 
@@ -88,7 +89,7 @@ function initialDraft(account: BankAccount | undefined, holder: string): Draft {
   };
 }
 
-function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" | "onSave">) {
+function AccountForm({ account, openMore = false, onSave }: Pick<BankAccountFormProps, "account" | "openMore" | "onSave">) {
   const { profile, contacts } = useVault();
   const details = usePersonalDetails();
   const [bank, setBank] = useState<BankId | undefined>(account?.bank);
@@ -99,7 +100,7 @@ function AccountForm({ account, onSave }: Pick<BankAccountFormProps, "account" |
   const [mobileId, setMobileId] = useState(account?.mobileId ?? NONE);
   const [emailId, setEmailId] = useState(account?.emailId ?? NONE);
   const [customFields, setCustomFields] = useState<CustomField[]>(account?.customFields ?? []);
-  const [sections, setSections] = useState<string[]>([]);
+  const [sections, setSections] = useState<string[]>(openMore ? ["more"] : []);
   useUnsavedChanges({ bank, type, draft, mobileId, emailId, customFields });
   const meta = banks[bank ?? "other"];
   const phones = contacts.filter((contact) => contact.kind === "phone");
@@ -433,7 +434,7 @@ function ContactSelect({ id, label, value, onChange, options, suggestions }: Con
   );
 }
 
-export function BankAccountForm({ open, onOpenChange, account, onSave }: BankAccountFormProps) {
+export function BankAccountForm({ open, onOpenChange, account, openMore, onSave }: BankAccountFormProps) {
   return (
     <FormOverlay
       open={open}
@@ -446,7 +447,7 @@ export function BankAccountForm({ open, onOpenChange, account, onSave }: BankAcc
       submitLabel={account ? "Save changes" : "Add account"}
     >
       <RevealedForm collection="bankAccounts" id={account?.id} label="account" onFailed={() => onOpenChange(false)}>
-        {(saved) => <AccountForm account={saved} onSave={onSave} />}
+        {(saved) => <AccountForm account={saved} openMore={openMore} onSave={onSave} />}
       </RevealedForm>
     </FormOverlay>
   );

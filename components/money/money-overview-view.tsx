@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowDownUp, Plus, Zap } from "lucide-react";
-import type { MoneyCategoryId } from "@/lib/types";
+import type { MoneyCategoryId, MoneyCountable } from "@/lib/types";
 import { formatRelative } from "@/lib/format";
 import {
   DEFAULT_MONEY_ORDER,
@@ -12,6 +12,7 @@ import {
   getMoneySummary,
   resolveMoneyOrder,
   sumMoney,
+  type FinancialSummary,
   type MoneyCategory,
   type SummaryCategoryId,
 } from "@/lib/money";
@@ -47,6 +48,43 @@ const emptyText: Record<SummaryCategoryId, string> = {
   cards: "No credit cards yet.",
 };
 
+const COUNTABLE_LABEL: Record<MoneyCountable, string> = { bank: "bank accounts", wallets: "wallets", cash: "cash", investments: "investments" };
+
+function excludedLabel(excluded: MoneyCountable[]) {
+  const text = new Intl.ListFormat("en", { type: "conjunction" }).format(excluded.map((id) => COUNTABLE_LABEL[id]));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+type SummaryTile = { label: string; value?: number; note?: string; href?: string; notCounted?: boolean };
+
+function summaryTiles(
+  { byCategory, byCategoryCounted, excluded, pf }: Pick<FinancialSummary, "byCategory" | "byCategoryCounted" | "excluded" | "pf">,
+  salary: { amount: number; note: string } | undefined
+): SummaryTile[] {
+  const tile = (label: string, ids: SummaryCategoryId[], full: number, counted: number): SummaryTile | undefined => {
+    if (full === 0) return undefined;
+    const left = ids.filter((id) => excluded.includes(id as MoneyCountable));
+    if (left.length === ids.length) return { label, value: full, note: "Not in total", notCounted: true };
+    return { label, value: counted, note: left.length > 0 ? `${excludedLabel(left as MoneyCountable[])} not counted` : undefined };
+  };
+  return [
+    tile("Wallet balance", ["wallets", "cash"], sumMoney([byCategory.wallets, byCategory.cash]), sumMoney([byCategoryCounted.wallets, byCategoryCounted.cash])),
+    salary ? { label: "Salary", value: salary.amount, note: salary.note } : { label: "Salary", note: "Not set up", href: "/notes/dates" },
+    tile("Investments", ["investments"], sumMoney([byCategory.investments, -pf]), sumMoney([byCategory.investments, -pf])),
+    tile("PF", ["investments"], pf, pf),
+  ].filter((item): item is SummaryTile => item !== undefined);
+}
+
+function scrollToSection(id: string) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+}
+
+function openControls() {
+  scrollToSection("money-controls");
+  document.getElementById("money-controls-trigger")?.focus({ preventScroll: true });
+}
+
 const sameOrder = (a: readonly MoneyCategoryId[], b: readonly MoneyCategoryId[]) => a.length === b.length && a.every((id, index) => id === b[index]);
 
 export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProps) {
@@ -55,8 +93,8 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const [show] = useShowAmounts();
   const [reordering, setReordering] = useState(false);
   const editor = useMoneyEditor(startAdding);
-  const { categories, surplus, net, excluded, updatedOn, count, hasDues } = getMoneySummary(state);
-  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables, pf, byCategory } = getFinancialSummary(state);
+  const { categories, surplus, net, updatedOn, count, hasDues } = getMoneySummary(state);
+  const { totalMoney: total, cardLiabilities: outstanding, personalDebts: owed, receivables, pf, byCategory, byCategoryCounted, excluded } = getFinancialSummary(state);
   const today = useToday();
   const bills = getOpenBills(state.creditCards, today);
   const dues = summarizeBills(bills).due;
@@ -67,6 +105,9 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
   const order = resolveMoneyOrder(preferences.moneyOrder);
   const totals = getMoneyCategoryTotals(state);
   const hasCash = state.holdings.some((holding) => holding.kind === "cash");
+
+  const tiles = summaryTiles({ byCategory, byCategoryCounted, excluded, pf }, salary ? { amount: salary.config.amount, note: `Expected ${formatDate(salary.dueOn)}` } : undefined);
+  const excludedText = excludedLabel(excluded);
 
   const byId = (id: SummaryCategoryId) => categories.find((item) => item.id === id)!;
   const summaryByCategory: Partial<Record<MoneyCategoryId, MoneyCategory>> = {
@@ -147,69 +188,102 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
           <AmountsToggle className="-mt-2 -mr-2" />
         </div>
 
-        <dl className="mt-4 grid grid-cols-2 gap-2">
-          {state.creditCards.length > 0 && (
-            <div className="col-span-2 rounded-xl border bg-card px-3 py-2">
-              <dt className="text-xs text-muted-foreground">Credit cards</dt>
-              <dd className="mt-0.5">
-                <p className={cn("flex flex-wrap items-baseline gap-x-1.5 text-xl font-semibold wrap-anywhere", (dues > 0 || outstanding > 0) && "text-destructive", cardState === "Extra" && "text-cat-bank")}>
-                  <span className="text-sm">{cardState}</span>
-                  {cardAmount > 0 && <Amount value={cardAmount} show={show} />}
-                  {surplus > 0 && cardState !== "Extra" && (
-                    <span className="ml-auto text-sm text-cat-bank">
-                      Extra <Amount value={surplus} show={show} />
+        {hasDues && (
+          <ul aria-label="How this adds up" className="mt-3 divide-y rounded-xl border bg-card px-3 text-sm">
+            {[
+              { label: "Total money", value: total, sign: "", target: "your-money", shown: true },
+              { label: "Card credit balance", value: surplus, sign: "+", target: "cards", shown: surplus > 0 },
+              { label: "Owed on cards", value: outstanding, sign: "−", target: "cards", shown: state.creditCards.length > 0 },
+              { label: "Money you owe", value: owed, sign: "−", target: "money-owed", shown: owed > 0 },
+            ]
+              .filter((line) => line.shown)
+              .map((line) => (
+                <li key={line.label}>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection(line.target)}
+                    className="flex min-h-11 w-full items-center justify-between gap-3 text-left outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
+                  >
+                    <span className="text-muted-foreground">
+                      {line.sign && (
+                        <span aria-hidden className="mr-1.5 inline-block w-2.5 font-mono">
+                          {line.sign}
+                        </span>
+                      )}
+                      {line.sign && <span className="sr-only">{line.sign === "+" ? "plus " : "minus "}</span>}
+                      {line.label}
                     </span>
+                    <Amount value={line.value} show={show} className="text-right font-medium" />
+                  </button>
+                </li>
+              ))}
+          </ul>
+        )}
+
+        {(state.creditCards.length > 0 || tiles.length > 0) && (
+          <dl className="mt-3 grid grid-cols-2 gap-2">
+            {state.creditCards.length > 0 && (
+              <div className="col-span-2 rounded-xl border bg-card px-3 py-2">
+                <dt className="text-xs text-muted-foreground">Credit cards</dt>
+                <dd className="mt-0.5">
+                  <p className={cn("flex flex-wrap items-baseline gap-x-1.5 text-xl font-semibold wrap-anywhere", (dues > 0 || outstanding > 0) && "text-destructive", cardState === "Extra" && "text-cat-bank")}>
+                    <span className="text-sm">{cardState}</span>
+                    {cardAmount > 0 && <Amount value={cardAmount} show={show} />}
+                    {surplus > 0 && cardState !== "Extra" && (
+                      <span className="ml-auto text-sm text-cat-bank">
+                        Extra <Amount value={surplus} show={show} />
+                      </span>
+                    )}
+                  </p>
+                  <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {nextBill ? <span>{daysLeftLabel(nextBill)}</span> : outstanding > 0 && <span>No bill due</span>}
+                    {dues > 0 && outstanding > 0 && (
+                      <span>
+                        Total owed <Amount value={outstanding} show={show} />
+                      </span>
+                    )}
+                  </p>
+                </dd>
+              </div>
+            )}
+            {tiles.map((tile) => (
+              <div key={tile.label} className={cn("rounded-xl border bg-card px-3 py-2", tile.notCounted && "bg-transparent")}>
+                <dt className="text-xs text-muted-foreground">{tile.label}</dt>
+                <dd className={cn("mt-0.5 text-base font-semibold wrap-anywhere", tile.notCounted && "text-muted-foreground")}>
+                  {tile.value !== undefined && <Amount value={tile.value} show={show} />}
+                  {tile.note && <span className="block text-xs font-normal text-muted-foreground">{tile.note}</span>}
+                  {tile.href && (
+                    <Link
+                      href={tile.href}
+                      className="relative block text-xs font-medium text-primary underline-offset-4 outline-none after:absolute after:-inset-y-3 after:-inset-x-1 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      Set up salary
+                    </Link>
                   )}
-                </p>
-                <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                  {nextBill ? <span>{daysLeftLabel(nextBill)}</span> : outstanding > 0 && <span>No bill due</span>}
-                  {dues > 0 && outstanding > 0 && (
-                    <span>
-                      Total owed <Amount value={outstanding} show={show} />
-                    </span>
-                  )}
-                </p>
-              </dd>
-            </div>
-          )}
-          {[
-            { label: "Total money", value: total, sign: "", shown: true },
-            { label: "Money you owe", value: owed, sign: "−", shown: owed > 0 },
-            { label: "Wallet balance", value: sumMoney([byCategory.wallets, byCategory.cash]), sign: "", shown: true },
-            {
-              label: "Salary",
-              value: salary?.config.amount,
-              sign: "",
-              shown: true,
-              note: salary ? `Expected ${formatDate(salary.dueOn)}` : "Not set up",
-            },
-            { label: "Investments", value: sumMoney([byCategory.investments, -pf]), sign: "", shown: true },
-            { label: "PF", value: pf, sign: "", shown: true },
-          ]
-            .filter((row) => row.shown)
-            .map((row) => (
-              <div key={row.label} className="rounded-xl border bg-card px-3 py-2">
-                <dt className="text-xs text-muted-foreground">{row.label}</dt>
-                <dd className={cn("mt-0.5 text-base font-semibold wrap-anywhere", row.sign === "−" && "text-destructive", row.sign === "+" && "text-cat-bank")}>
-                  {row.sign && (
-                    <span aria-hidden className="mr-1">
-                      {row.sign}
-                    </span>
-                  )}
-                  {row.value !== undefined && <Amount value={row.value} show={show} />}
-                  {row.note && <span className="block text-xs font-normal text-muted-foreground">{row.note}</span>}
                 </dd>
               </div>
             ))}
-        </dl>
+          </dl>
+        )}
 
         {receivables > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Owed to you <Amount value={receivables} show={show} className="font-medium text-foreground" />. Not counted in Total Money.
+            Owed to you <Amount value={receivables} show={show} className="font-medium text-foreground" />. Not counted in your total.
           </p>
         )}
 
-        {excluded.length > 0 && <p className="mt-3 text-xs text-muted-foreground">{excluded.length} categories not counted. See Controls below.</p>}
+        {excluded.length > 0 && (
+          <p className="mt-3 text-xs text-muted-foreground">
+            {excludedText} not counted.{" "}
+            <button
+              type="button"
+              onClick={openControls}
+              className="relative font-medium text-primary underline-offset-4 outline-none after:absolute after:-inset-x-1 after:-inset-y-3 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Change
+            </button>
+          </p>
+        )}
 
         {updatedOn && <p className="mt-3 text-xs text-muted-foreground">Last updated {formatRelative(updatedOn)}</p>}
 
@@ -248,7 +322,7 @@ export function MoneyOverviewView({ startAdding = false }: MoneyOverviewViewProp
       ) : (
         <>
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold tracking-tight">Your money</h2>
+            <h2 id="your-money" className="scroll-mt-20 text-base font-semibold tracking-tight">Your money</h2>
             <Button variant="outline" className="h-11 gap-1.5 px-3 md:h-9" onClick={() => setReordering(true)}>
               <ArrowDownUp aria-hidden />
               Reorder

@@ -152,7 +152,7 @@ export function SessionsPanel({ overview, refreshing, onRefresh, onRetry, userId
         <Button
           variant="ghost"
           size="icon"
-          className="size-10 shrink-0 text-muted-foreground md:size-8"
+          className="size-11 shrink-0 text-muted-foreground md:size-8"
           aria-label="Refresh sessions"
           title="Refresh sessions"
           disabled={overview.status === "loading" || refreshing || working}

@@ -235,7 +235,7 @@ export function VehicleDocuments({ vehicle }: VehicleDocumentsProps) {
           Documents
           {documents.length > 0 && <span className="ml-1.5 font-mono text-sm font-normal text-muted-foreground tabular-nums">{documents.length}</span>}
         </h3>
-        <Button variant="ghost" size="sm" className="h-10 text-muted-foreground md:h-8" onClick={() => setPickerOpen(true)}>
+        <Button variant="ghost" size="sm" className="h-11 text-muted-foreground md:h-8" onClick={() => setPickerOpen(true)}>
           <Link2 aria-hidden />
           Link from Documents
         </Button>

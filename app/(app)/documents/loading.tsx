@@ -27,16 +27,19 @@ export default function DocumentsLoading() {
 
       <div className="space-y-4 lg:col-start-2">
         <Skeleton className="h-4 w-40" />
-        <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:gap-x-4 md:gap-y-6 xl:grid-cols-4">
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((card) => (
-            <div key={card}>
-              <Skeleton className="aspect-[4/3] w-full rounded-xl" />
-              <Skeleton className="mt-2.5 h-4 w-4/5" />
-              <Skeleton className="mt-1.5 h-3 w-1/2" />
-              <Skeleton className="mt-1 h-3 w-2/3" />
-            </div>
+        <ul className="flex flex-col gap-2.5">
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <li key={row} className="flex items-center gap-3 rounded-xl border bg-card py-3 pr-1 pl-3 shadow-card md:gap-4 md:pr-2 md:pl-4">
+              <Skeleton className="size-11 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-44 max-w-full" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-3.5 w-16 shrink-0" />
+              <Skeleton className="size-11 shrink-0 md:size-8" />
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     </div>
   );

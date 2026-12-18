@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 export type CategoryTagType = "asset" | "liability" | "info";
 
 const tags: Record<CategoryTagType, { label: string; className: string }> = {
-  asset: { label: "Asset", className: "bg-success/10 text-success" },
-  liability: { label: "Liability", className: "bg-destructive/10 text-destructive" },
-  info: { label: "Info only", className: "bg-muted text-muted-foreground" },
+  asset: { label: "Counted in your total", className: "bg-muted text-muted-foreground" },
+  liability: { label: "Money you owe", className: "bg-muted text-muted-foreground" },
+  info: { label: "Details only", className: "bg-muted text-muted-foreground" },
 };
 
 export function CategoryTag({ type, className }: { type: CategoryTagType; className?: string }) {

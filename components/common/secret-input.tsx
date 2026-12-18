@@ -30,7 +30,7 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
         spellCheck={false}
         autoCapitalize="none"
         autoCorrect="off"
-        className={cn(inputClass, canCopy ? "pr-21 md:pr-17" : "pr-11 md:pr-9", mono && "font-mono tabular-nums", className)}
+        className={cn(inputClass, canCopy ? "pr-22 md:pr-17" : "pr-11 md:pr-9", mono && "font-mono tabular-nums", className)}
         {...props}
         disabled={disabled}
         type={shown && !disabled ? "text" : "password"}
@@ -45,9 +45,9 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
           aria-controls={id}
           aria-label={shown ? `Hide ${name}` : `Show ${name}`}
           onClick={() => setShown((current) => !current)}
-          className="size-10 text-muted-foreground hover:text-foreground md:size-8"
+          className="size-11 text-muted-foreground hover:text-foreground md:size-8"
         >
-          {shown ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {shown ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
         </Button>
         {canCopy && (
           <Button
@@ -57,7 +57,7 @@ export function SecretInput({ id, value, label, copyable = false, mono = false, 
             disabled={disabled}
             aria-label={`Copy ${name}`}
             onClick={() => copy(value, label)}
-            className={cn("size-10 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
+            className={cn("size-11 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success hover:text-success")}
           >
             {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
           </Button>

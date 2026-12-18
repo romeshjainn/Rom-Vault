@@ -19,9 +19,10 @@ type ConfirmDeleteDialogProps = {
   confirmLabel?: string;
   cancelLabel?: string;
   onConfirm: () => void;
+  tone?: "default" | "destructive";
 };
 
-export function ConfirmDeleteDialog({ open, onOpenChange, title, description, confirmLabel = "Delete", cancelLabel = "Cancel", onConfirm }: ConfirmDeleteDialogProps) {
+export function ConfirmDeleteDialog({ open, onOpenChange, title, description, confirmLabel = "Delete", cancelLabel = "Cancel", onConfirm, tone = "destructive" }: ConfirmDeleteDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -31,7 +32,7 @@ export function ConfirmDeleteDialog({ open, onOpenChange, title, description, co
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+          <AlertDialogAction variant={tone} onClick={onConfirm}>
             {confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

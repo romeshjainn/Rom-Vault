@@ -17,7 +17,7 @@ export function CopyLinkButton({ url, label = "Copy link", className }: CopyLink
       size="icon"
       aria-label={label}
       onClick={() => copy(url, "Share link")}
-      className={cn("size-10 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success", className)}
+      className={cn("size-11 shrink-0 text-muted-foreground hover:text-foreground md:size-8", copied && "text-success", className)}
     >
       <Icon aria-hidden />
     </Button>

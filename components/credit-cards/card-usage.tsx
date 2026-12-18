@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CreditCard } from "@/lib/types";
 import { cardEntry } from "@/lib/money";
 import { CREDIT_LIMIT_MAX, amount, availableOf, utilizationOf, utilizationTone } from "@/lib/credit-cards";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Amount } from "@/components/money/amount";
 import { BalanceInput } from "@/components/money/balance-input";
@@ -14,7 +13,7 @@ import { useUpdateBalance } from "@/components/money/use-update-balance";
 
 type CardUsageProps = { card: CreditCard; show: boolean };
 
-const toneBar = { low: "*:bg-primary", medium: "*:bg-warning", high: "*:bg-destructive" };
+const toneBar = { low: "*:bg-success", medium: "*:bg-warning", high: "*:bg-destructive" };
 
 export function CardUsage({ card, show }: CardUsageProps) {
   const { updateBalance } = useUpdateBalance();
@@ -38,11 +37,9 @@ export function CardUsage({ card, show }: CardUsageProps) {
               autoFocus
               onCommit={(value, edit) => updateBalance(entry, value, edit)}
               onClose={() => setEditing(false)}
+              saveLabel="Save amount owed"
               className="max-w-56 flex-1"
             />
-            <Button variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Save amount owed">
-              <Check aria-hidden />
-            </Button>
           </div>
         ) : (
           <button

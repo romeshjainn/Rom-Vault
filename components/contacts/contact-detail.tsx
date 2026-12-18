@@ -59,12 +59,12 @@ export function ContactDetail({ contact, onProfile, open, onOpenChange, onEdit, 
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" side="top" className="w-60">
-              <DropdownMenuItem disabled={contact.primary} onSelect={onMakePrimary} className="min-h-10 md:min-h-8">
+              <DropdownMenuItem disabled={contact.primary} onSelect={onMakePrimary} className="min-h-11 md:min-h-8">
                 <Star aria-hidden />
                 {contact.primary ? "Already primary" : "Make primary"}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" disabled={onProfile} onSelect={onDelete} className="min-h-10 md:min-h-8">
+              <DropdownMenuItem variant="destructive" disabled={onProfile} onSelect={onDelete} className="min-h-11 md:min-h-8">
                 <Trash2 aria-hidden />
                 Delete {kind.noun}
               </DropdownMenuItem>

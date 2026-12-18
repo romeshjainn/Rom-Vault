@@ -157,7 +157,7 @@ export function ContactsView({ initialId, startAdding }: ContactsViewProps) {
       .filter(Boolean)
       .join(". ");
     const undo = actions.remove("contacts", contact.id);
-    toastWithUndo(`${contactKinds[contact.kind].label} deleted`, undo, description || undefined);
+    toastWithUndo(`${contact.label || contactKinds[contact.kind].label} deleted`, undo, description || undefined);
   }
 
   const overlays = (

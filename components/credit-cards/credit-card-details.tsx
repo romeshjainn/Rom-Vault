@@ -9,6 +9,7 @@ import { useToday } from "@/lib/use-today";
 import { copyText } from "@/lib/use-copy";
 import { cardDetailsText, creditCardFace, getCardExpiry, networkLabels } from "@/lib/cards";
 import { amount, annualFeeLabel, nextDateForDay, ordinal } from "@/lib/credit-cards";
+import { accountLabel } from "@/lib/selectors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RelatedItemsSection } from "@/components/relations/related-items-section";
@@ -33,7 +34,7 @@ type CreditCardDetailsProps = {
   onDelete: () => void;
 };
 
-export function CreditCardDetails({ card, showAmounts, onEdit, onMarkPaid, onEditBill, onDelete }: CreditCardDetailsProps) {
+export function CreditCardDetails({ card, autopayAccount, showAmounts, onEdit, onMarkPaid, onEditBill, onDelete }: CreditCardDetailsProps) {
   const today = useToday();
   const face = creditCardFace(card);
   const expiry = getCardExpiry(card.expiry);
@@ -137,6 +138,15 @@ export function CreditCardDetails({ card, showAmounts, onEdit, onMarkPaid, onEdi
                 <p className="flex items-baseline justify-between gap-3 text-sm">
                   <span className="text-muted-foreground">Last payment due date</span>
                   <span className="font-medium">{formatDate(dues.lastDue)}</span>
+                </p>
+              )}
+              {autopayAccount && (
+                <p className="flex items-center gap-1.5 text-sm text-info">
+                  <Repeat className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0">
+                    Autopay from <span className="font-medium">{accountLabel(autopayAccount)}</span>
+                    {card.dueDay !== undefined && ` on the ${ordinal(card.dueDay)}`}
+                  </span>
                 </p>
               )}
               <CardUsage card={card} show={showAmounts} />

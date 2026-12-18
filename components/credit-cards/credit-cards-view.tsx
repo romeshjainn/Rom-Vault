@@ -4,15 +4,16 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard as CardIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
-import type { CardNetwork, CreditCard } from "@/lib/types";
+import type { CreditCard } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { plural } from "@/lib/format";
 import { owedOf } from "@/lib/credit-cards";
 import { sumMoney } from "@/lib/money";
 import { byId } from "@/lib/selectors";
-import { networkShortLabels } from "@/lib/cards";
 import { withBillingDays } from "@/lib/card-bills";
 import { haptic } from "@/lib/haptics";
 import { useSettled } from "@/lib/use-settled";
+import { useToday } from "@/lib/use-today";
 import { useVault, useTrackAccess } from "@/lib/vault-store";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/common/filter-chip";
@@ -24,26 +25,23 @@ import { CreditCardFormSheet } from "@/components/credit-cards/credit-card-form-
 import { CardKindSwitch } from "@/components/cards/card-kind-switch";
 import { useCardReveal } from "@/components/cards/use-card-reveal";
 import { useBillActions } from "@/components/credit-cards/use-bill-actions";
+import { CardPortfolio } from "@/components/credit-cards/card-portfolio";
+import { CARD_STATUS_FILTERS, cardStatusLabels, matchesStatus, statusCounts, type CardStatusFilter } from "@/components/credit-cards/card-status";
 import { Amount } from "@/components/money/amount";
 import { useShowAmounts } from "@/components/money/use-show-amounts";
 import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type CreditCardsViewProps = { initialId?: string; startAdding?: boolean };
 
-type NetworkFilter = "all" | CardNetwork;
-
-function matchesFilter(card: CreditCard, filter: NetworkFilter) {
-  return filter === "all" || card.network === filter;
-}
-
 export function CreditCardsView({ initialId, startAdding = false }: CreditCardsViewProps) {
   const { creditCards: cards, bankAccounts, actions } = useVault();
   const router = useRouter();
   const billing = useBillActions();
+  const today = useToday();
   const [showAmounts] = useShowAmounts();
   const [selectedId, setSelectedId] = useState(initialId ?? "");
   const [prevInitialId, setPrevInitialId] = useState(initialId);
-  const [filter, setFilter] = useState<NetworkFilter>("all");
+  const [filter, setFilter] = useState<CardStatusFilter>("all");
   const reveal = useCardReveal("creditCards");
   const [formOpen, setFormOpen] = useState(startAdding);
   const [prevStartAdding, setPrevStartAdding] = useState(startAdding);
@@ -69,9 +67,10 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
   }, [startAdding, formOpen, router]);
 
   const withDues = cards.filter((card) => owedOf(card) > 0).length;
-  const networks = (Object.keys(networkShortLabels) as CardNetwork[]).filter((network) => cards.some((card) => card.network === network));
-  const activeFilter = filter !== "all" && !networks.includes(filter) ? "all" : filter;
-  const shown = cards.filter((card) => matchesFilter(card, activeFilter));
+  const counts = statusCounts(cards, today);
+  const statuses = CARD_STATUS_FILTERS.filter((status) => status === "all" || counts[status] > 0);
+  const activeFilter = statuses.includes(filter) ? filter : "all";
+  const shown = cards.filter((card) => matchesStatus(card, activeFilter, today));
   const selected = byId(shown, selectedId) ?? shown[0];
   const settledId = useSettled(selected?.id);
   useTrackAccess("creditCards", settledId === selected?.id ? settledId : undefined);
@@ -81,7 +80,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
     reveal.hide();
   }
 
-  function chooseFilter(next: NetworkFilter) {
+  function chooseFilter(next: CardStatusFilter) {
     setFilter(next);
     reveal.hide();
   }
@@ -93,7 +92,7 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
 
   function handleSave(card: CreditCard) {
     actions.save("creditCards", editing ? withBillingDays(editing, card) : card);
-    if (!matchesFilter(card, activeFilter)) setFilter("all");
+    if (!matchesStatus(card, activeFilter, today)) setFilter("all");
     select(card.id);
     setFormOpen(false);
     haptic("success");
@@ -152,14 +151,17 @@ export function CreditCardsView({ initialId, startAdding = false }: CreditCardsV
           </div>
         </div>
 
+        <CardPortfolio cards={cards} today={today} show={showAmounts} />
+
         <div
           role="group"
-          aria-label="Filter by network"
+          aria-label="Filter by bill status"
           className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0"
         >
-          {(["all", ...networks] as const).map((id) => (
+          {statuses.map((id) => (
             <FilterChip key={id} active={activeFilter === id} onClick={() => chooseFilter(id)}>
-              {id === "all" ? "All" : networkShortLabels[id]}
+              {cardStatusLabels[id]}
+              <span className={cn("font-mono text-xs tabular-nums", activeFilter === id ? "text-primary-foreground/80" : "text-muted-foreground")}>{counts[id]}</span>
             </FilterChip>
           ))}
         </div>

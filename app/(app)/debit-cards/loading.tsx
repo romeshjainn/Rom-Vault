@@ -3,12 +3,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function DebitCardsLoading() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Loading your cards">
+      <Skeleton className="h-13 w-full rounded-xl sm:w-72 md:h-11" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-2">
           <Skeleton className="h-6 w-28" />
           <Skeleton className="h-4 w-48" />
         </div>
-        <Skeleton className="h-11 w-28 md:h-9" />
+        <Skeleton className="h-11 w-28 max-md:hidden md:h-9" />
       </div>
       <div className="space-y-2">
         <div className="-mx-4 md:mx-0">

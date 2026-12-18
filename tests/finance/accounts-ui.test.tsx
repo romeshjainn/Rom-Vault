@@ -155,6 +155,40 @@ describe("bank account screen", () => {
     expect(text()).not.toContain("5010 0012 3456 78");
   });
 
+  it("hides empty fields and offers to add the missing ones", async () => {
+    await render(<BankAccountsView />, [{ collection: "bankAccounts", data: account("a1") }], false);
+    const labels = [...document.querySelectorAll("#strip-panel dt")].map((el) => el.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Account number", "IFSC (branch code)", "Account holder", "Branch"]));
+    expect(labels).not.toContain("UPI ID");
+    expect(labels).not.toContain("Nominee");
+    expect(document.getElementById("strip-panel")!.textContent).not.toContain("—");
+    await click(button("Add missing details", true));
+    await settle(() => expect(document.getElementById("bank-nominee")).not.toBeNull());
+  });
+
+  it("names the debit cards that go with an account in the delete action", async () => {
+    await render(<BankAccountsView />, [
+      { collection: "bankAccounts", data: account("a1") },
+      { collection: "debitCards", data: debitCard("d1", "a1") },
+      { collection: "debitCards", data: debitCard("d2", "a1") },
+    ]);
+    await act(async () => {
+      button("More actions").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0 }));
+    });
+    await settle(() => expect(text()).toContain("Delete account and 2 debit cards"));
+  });
+
+  it("shares a masked summary by default, with a preview and the full details only on request", async () => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: undefined });
+    await render(<BankAccountsView />, [{ collection: "bankAccounts", data: account("a1") }], false);
+    await click(button("Share details"));
+    const preview = () => document.querySelector('[aria-labelledby="bank-share-form-preview-label"]')?.textContent ?? "";
+    await settle(() => expect(preview()).toBe("Bank: HDFC Bank\nAccount ending 5678\nIFSC: HDFC0000001"));
+    expect(text()).toContain("Shared text isn't cleared automatically.");
+    await click(document.querySelector<HTMLInputElement>('input[value="receiving"]')!);
+    expect(preview()).toBe("Account holder: Test Holder\nAccount number: 50100012345678\nIFSC: HDFC0000001\nBank: HDFC Bank\nBranch: Main");
+  });
+
   it("ties the balance to its account in the overview", async () => {
     await render(<BankAccountsView />, [{ collection: "bankAccounts", data: account("a1", { balance: 2500 }) }], false);
     const overview = document.querySelector("#strip-panel section")!;
@@ -188,22 +222,42 @@ describe("credit card filters and dues", () => {
   });
   const bare = creditCard("c3", undefined, { nickname: "No Network", network: undefined });
   const seeds: Seed[] = [visa, amex, bare].map((data) => ({ collection: "creditCards", data }));
-  const chip = (name: string) => [...document.querySelectorAll<HTMLElement>('[role=group][aria-label="Filter by network"] button')].find((el) => el.textContent === name)!;
+  const chips = () => [...document.querySelectorAll<HTMLElement>('[role=group][aria-label="Filter by bill status"] button')];
+  const chip = (name: string) => chips().find((el) => el.textContent?.startsWith(name))!;
   const tabs = () => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].map((el) => el.getAttribute("aria-label")!.split(",")[0]);
 
-  it("offers only the networks of saved cards and filters the strip", async () => {
+  it("offers status chips with counts, hiding empty ones, and filters the strip", async () => {
     await render(<CreditCardsView />, seeds, false);
-    expect([...document.querySelectorAll('[role=group][aria-label="Filter by network"] button')].map((el) => el.textContent)).toEqual([
-      "All",
-      "Visa",
-      "Amex",
-    ]);
+    expect(chips().map((el) => el.textContent)).toEqual(["All3", "Has dues1", "Paid2"]);
     expect(tabs()).toHaveLength(3);
-    await click(chip("Amex"));
+    await click(chip("Has dues"));
     expect(tabs()).toEqual(["Amex Gold"]);
-    expect(chip("Amex").getAttribute("aria-pressed")).toBe("true");
+    expect(chip("Has dues").getAttribute("aria-pressed")).toBe("true");
+    await click(chip("Paid"));
+    expect(tabs().sort()).toEqual(["No Network", "Visa One"]);
     await click(chip("All"));
     expect(tabs()).toHaveLength(3);
+  });
+
+  it("sums the cycle's dues, limits and utilisation above the cards", async () => {
+    await render(<CreditCardsView />, seeds, false);
+    const summary = document.querySelector<HTMLElement>('section[aria-label="Credit card summary"]')!;
+    expect(summary.textContent).toContain("Due this cycle₹1,200.00");
+    expect(summary.textContent).toContain("Total limit₹3,00,000.00");
+    expect(summary.textContent).toContain("2%");
+    expect(summary.querySelector('[role="meter"]')?.getAttribute("aria-valuenow")).toBe("2");
+  });
+
+  it("shows which account pays the bill on autopay", async () => {
+    await render(
+      <CreditCardsView initialId="c9" />,
+      [
+        { collection: "bankAccounts", data: account("a1") },
+        { collection: "creditCards", data: creditCard("c9", "a1", { nickname: "Auto" }) },
+      ],
+      false
+    );
+    expect(document.getElementById("strip-panel")!.textContent).toContain("Autopay from Salary ·· 5678 on the 25th");
   });
 
   it("opens a deep-linked card whatever the filter would hide", async () => {
@@ -219,7 +273,7 @@ describe("credit card filters and dues", () => {
     expect(amexCaption).toContain("₹1,200.00 due");
     expect(amexCaption).toContain("Last payment due 25-01-2030");
     expect(captions.find((value) => value.includes("Visa One"))).toContain("No dues");
-    await click(chip("Amex"));
+    await click(chip("Has dues"));
     expect(document.getElementById("strip-panel")!.textContent).toContain("Last payment due date");
   });
 

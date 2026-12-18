@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onVa
             disabled={disabled}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              "flex h-10 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 md:h-8",
+              "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 md:h-8",
               active ? "bg-card font-medium text-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"
             )}
           >

@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Dashboard Statistics — what is worth showing
 
 Classification: **EXISTS** (shown now) · **DERIVABLE** (data+code exist, not shown) · **FUTURE** (needs new data/feature). Nothing here is invented: each cites its source.

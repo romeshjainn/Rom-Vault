@@ -100,9 +100,9 @@ function BillFormFields({ card, statement, onSave, onRemove, onMarkPaid }: BillF
   return (
     <form id={FORM_ID} onSubmit={handleSubmit} onBlur={handleBlur} noValidate className="space-y-4">
       {onMarkPaid && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/10 py-2 pr-2 pl-3">
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-subtle py-2 pr-2 pl-3">
           <span className="text-sm font-medium">Already paid this bill?</span>
-          <Button type="button" onClick={onMarkPaid} className="h-11 gap-1.5 bg-success text-background hover:bg-success/90 md:h-9">
+          <Button type="button" onClick={onMarkPaid} className="h-11 gap-1.5 md:h-9">
             <CircleCheck aria-hidden />
             Mark as paid
           </Button>

@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { BankMark } from "@/components/cards/bank-mark";
 import { Amount } from "@/components/money/amount";
 import { DashboardSection } from "@/components/dashboard/dashboard-section";
-import { AmountsToggle } from "@/components/money/amounts-toggle";
 
 type BillAlertsProps = {
   bills: CardBill[];
@@ -23,7 +22,7 @@ const NO_DATE = Number.MAX_SAFE_INTEGER;
 
 const red = { card: "border-destructive/35 bg-destructive/10", pill: "bg-destructive text-background" };
 const amber = { card: "border-warning/40 bg-warning/12", pill: "bg-warning text-background" };
-const plain = { card: "bg-card", pill: "bg-foreground text-background" };
+const plain = { card: "bg-card", pill: "bg-muted text-foreground" };
 
 const tone: Record<BillTone, { card: string; pill: string }> = {
   overdue: red,
@@ -55,11 +54,6 @@ export function BillAlerts({ bills, show, onMarkPaid, onAddBill }: BillAlertsPro
       count={sorted.length}
       description={summary || undefined}
       className="scroll-mt-20"
-      action={
-        sorted.some((bill) => bill.statement) && (
-          <AmountsToggle className="-mr-2" />
-        )
-      }
     >
       {sorted.length === 0 ? (
         <p className="flex min-h-14 items-center gap-2.5 rounded-xl border bg-card px-4 text-sm text-muted-foreground shadow-card">

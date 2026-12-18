@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Visual Improvement Guidelines **[P]**
 
 Scoped to concrete gaps; the visual language itself (calm indigo, hairline cards) is sound and should not be redesigned.

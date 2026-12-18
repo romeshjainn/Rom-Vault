@@ -11,7 +11,7 @@ export function VaultPreferences() {
   return (
     <>
       <SettingsGroup title="Privacy">
-        <SettingRow label="Privacy mode" description="Mask card numbers, passwords and account numbers by default. Same as the eye toggle in the top bar.">
+        <SettingRow label="Privacy mode" description="Mask card numbers, passwords and account numbers, and hide money amounts, by default. Same as the eye toggle in the top bar.">
           <Switch
             aria-label="Privacy mode"
             checked={preferences.maskByDefault}

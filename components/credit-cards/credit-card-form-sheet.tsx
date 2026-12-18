@@ -2,13 +2,14 @@
 
 import { useId, useState } from "react";
 import { flushSync } from "react-dom";
-import { CreditCard as CardIcon, Gift, ListPlus, SlidersHorizontal } from "lucide-react";
+import { CreditCard as CardIcon, Gift, ListPlus, Repeat, SlidersHorizontal } from "lucide-react";
 import type { BankId, CardNetwork, CreditCard, CustomField } from "@/lib/types";
 import { BANK_TEXT_LIMITS, banks, bankIds } from "@/lib/banks";
 import { cardTiers, detectNetwork, formatCardNumber, validateCardBasics, validateCustomFields } from "@/lib/cards";
 import type { CardScan } from "@/lib/card-scan/parse";
 import { withOutstanding } from "@/lib/balances";
 import { newId, nowIso } from "@/lib/format";
+import { accountLabel, byId } from "@/lib/selectors";
 import { CREDIT_LIMIT_MAX, billingWarning, ordinal, suggestedDueDay } from "@/lib/credit-cards";
 import { moneyToInput, parseMoney, validateCardPin, validateCvv, validateDayOfMonth, validateLength, validateMoney, validateNotes } from "@/lib/validation";
 import { usePersonalDetails } from "@/lib/personal/context";
@@ -82,8 +83,9 @@ type Errors = Partial<Record<ErrorKey, string>>;
 const FORM_ID = "credit-card-form";
 const balanceKinds: SegmentOption<"owe" | "surplus">[] = [
   { value: "owe", label: "I owe" },
-  { value: "surplus", label: "I have surplus" },
+  { value: "surplus", label: "I have a credit balance" },
 ];
+const NO_AUTOPAY = "none";
 const days = Array.from({ length: 31 }, (_, index) => index + 1);
 const sectionOf: Partial<Record<ErrorKey, string>> = {
   holder: "card",
@@ -175,7 +177,7 @@ function validate(draft: Draft, card: CreditCard | undefined, customFields: Cust
 
 function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" | "onSave">) {
   const id = useId();
-  const { profile } = useVault();
+  const { profile, bankAccounts } = useVault();
   const details = usePersonalDetails();
   const [draft, setDraft] = useState<Draft>(() => initialDraft(card, profile.name));
   const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
@@ -184,6 +186,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
   const [sections, setSections] = useState<string[]>([]);
   const cardLimits = useCardLimits(card);
   useUnsavedChanges({ draft, surplus, customFields, limits: cardLimits.limits });
+  const autopayAccount = draft.autopay ? byId(bankAccounts, draft.autopayAccountId) : undefined;
   const owedInput = (amount: number | undefined) => (surplus && amount ? -amount : amount);
 
   const fieldIds: Record<ErrorKey, string> = {
@@ -261,6 +264,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
     const outstanding = owedInput(parseMoney(draft.outstanding)) ?? card?.outstanding ?? 0;
     const bankName = draft.bankName.trim() || banks[bank].name;
 
+    const autopayAccountId = draft.autopay ? byId(bankAccounts, draft.autopayAccountId)?.id : undefined;
     const next: CreditCard = {
       ...card,
       ...draft,
@@ -281,6 +285,8 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
       holder: draft.holder.trim(),
       tier: draft.tier.trim(),
       notes: draft.notes?.trim() || undefined,
+      autopay: Boolean(autopayAccountId),
+      autopayAccountId,
       customFields: customFields
         .map((field) => ({ ...field, label: field.label.trim(), value: field.value.trim() }))
         .filter((field) => field.label),
@@ -347,7 +353,7 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               <MoneyInput {...control} value={draft.creditLimit} onValueChange={(creditLimit) => update({ creditLimit })} placeholder="5,00,000" />
             )}
           </FormField>
-          <FormField id={fieldIds.outstanding} label={surplus ? "Surplus on card" : "Amount you owe"} optional error={errors.outstanding}>
+          <FormField id={fieldIds.outstanding} label={surplus ? "Credit balance on card" : "Amount you owe"} optional error={errors.outstanding}>
             {(control) => (
               <>
                 <MoneyInput {...control} value={draft.outstanding} onValueChange={(outstanding) => update({ outstanding })} placeholder="0" />
@@ -479,6 +485,47 @@ function CreditCardForm({ card, onSave }: Pick<CreditCardFormSheetProps, "card" 
               onLimitChange={cardLimits.set}
               onLimitBlur={cardLimits.blur}
             />
+          </div>
+        </DetailAccordionSection>
+
+        <DetailAccordionSection
+          value="autopay"
+          title="Autopay"
+          icon={Repeat}
+          meta={autopayAccount ? `From ${accountLabel(autopayAccount)}` : "Off"}
+        >
+          <div className="pt-1">
+            <FormField
+              id={`${id}-autopay`}
+              label="Autopay from"
+              optional
+              hint={
+                bankAccounts.length === 0
+                  ? "Add a bank account first to set up autopay."
+                  : "The account your bank debits the full bill from on the due date. You'll get one reminder to keep the balance ready."
+              }
+            >
+              {(control) => (
+                <Select
+                  value={autopayAccount?.id ?? NO_AUTOPAY}
+                  onValueChange={(value) => update(value === NO_AUTOPAY ? { autopay: false, autopayAccountId: undefined } : { autopay: true, autopayAccountId: value })}
+                  disabled={bankAccounts.length === 0}
+                >
+                  <SelectTrigger {...control} className={triggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_AUTOPAY}>No autopay</SelectItem>
+                    {bankAccounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        <BankMark bank={account.bank} size="sm" className="size-5 rounded text-xs" />
+                        <span className="font-mono tabular-nums">{accountLabel(account)}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
           </div>
         </DetailAccordionSection>
 

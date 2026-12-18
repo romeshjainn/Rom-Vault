@@ -40,7 +40,7 @@ export function AccountButton() {
       <SessionWatchdog engine={engine} />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-10 gap-2.5 rounded-full p-1 md:h-auto lg:rounded-lg lg:pr-3" aria-label={`Account menu for ${title}`}>
+          <Button variant="ghost" className="h-11 gap-2.5 rounded-full p-1 md:h-auto lg:rounded-lg lg:pr-3" aria-label={`Account menu for ${title}`}>
             <ProfileAvatar
               avatar={profile.avatar}
               fallback={initials}

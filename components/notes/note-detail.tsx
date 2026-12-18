@@ -163,7 +163,7 @@ export function NoteDetail({
                 variant="ghost"
                 size="sm"
                 onClick={() => text.copy(note.content ?? "", "Text")}
-                className="h-10 text-muted-foreground md:h-7"
+                className="h-11 text-muted-foreground md:h-7"
               >
                 {text.copied ? <Check aria-hidden /> : <Copy aria-hidden />}
                 Copy
@@ -199,7 +199,7 @@ export function NoteDetail({
                     type="button"
                     onClick={() => onCategoryClick(note.category ?? "")}
                     aria-label={`Show everything in ${note.category}`}
-                    className="inline-flex h-10 items-center rounded-md border bg-muted px-2.5 text-xs font-medium outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
+                    className="inline-flex h-11 items-center rounded-md border bg-muted px-2.5 text-xs font-medium outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
                   >
                     {note.category}
                   </button>
@@ -211,7 +211,7 @@ export function NoteDetail({
                     type="button"
                     onClick={() => onTagClick(tag)}
                     aria-label={`Show everything tagged ${tag}`}
-                    className="inline-flex h-10 items-center rounded-md border bg-card px-2.5 text-xs text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
+                    className="inline-flex h-11 items-center rounded-md border bg-card px-2.5 text-xs text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
                   >
                     #{tag}
                   </button>

@@ -26,7 +26,7 @@ function PinnedTile({ item, count }: { item: NavItem; count?: number }) {
       <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-current/10 ring-1 ring-current/15">
         <Icon className="size-5" strokeWidth={2} aria-hidden />
         {count !== undefined && count > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-xs font-bold text-background tabular-nums ring-2 ring-background">
+          <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1 text-xs font-semibold text-foreground tabular-nums ring-2 ring-background">
             {count}
           </span>
         )}

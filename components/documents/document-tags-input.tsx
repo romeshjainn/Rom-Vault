@@ -44,13 +44,13 @@ export function DocumentTagsInput({ id, tags, suggestions, onChange, error }: Do
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Added tags">
           {tags.map((tag) => (
-            <li key={tag} className="flex h-10 items-center gap-0.5 rounded-md border bg-subtle pl-2.5 text-sm md:h-8">
+            <li key={tag} className="flex h-11 items-center gap-0.5 rounded-md border bg-subtle pl-2.5 text-sm md:h-8">
               <span className="max-w-48 truncate">#{tag}</span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-10 shrink-0 rounded-md text-muted-foreground md:size-8"
+                className="size-11 shrink-0 rounded-md text-muted-foreground md:size-8"
                 aria-label={`Remove tag ${tag}`}
                 onClick={() => onChange(tags.filter((item) => item !== tag))}
               >
@@ -112,7 +112,7 @@ export function DocumentTagsInput({ id, tags, suggestions, onChange, error }: Do
               key={tag}
               type="button"
               onClick={() => add(tag)}
-              className="flex h-10 items-center rounded-md border border-dashed px-2.5 text-xs text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
+              className="flex h-11 items-center rounded-md border border-dashed px-2.5 text-xs text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:h-7"
               aria-label={`Add tag ${tag}`}
             >
               #{tag}

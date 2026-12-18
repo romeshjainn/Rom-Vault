@@ -56,7 +56,7 @@ export function RelatedItemsSection({
   };
 
   const linkButton = (
-    <Button variant="ghost" size="sm" onClick={() => setPickerOpen(true)} className="h-10 text-muted-foreground md:h-7">
+    <Button variant="ghost" size="sm" onClick={() => setPickerOpen(true)} className="h-11 text-muted-foreground md:h-7">
       <Plus aria-hidden />
       Link item
     </Button>

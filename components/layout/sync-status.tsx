@@ -138,7 +138,7 @@ export function SyncStatus({ status, onRetry, onSessionEnded, className }: SyncS
             aria-label={[`Sync status: ${label}.`, lastSync + ".", hint].filter(Boolean).join(" ")}
             data-state-sync={state}
             className={cn(
-              "h-10 min-w-10 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 aria-disabled:cursor-default md:h-8 md:px-3",
+              "h-11 min-w-11 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors duration-150 aria-disabled:cursor-default md:h-8 md:px-3",
               critical
                 ? "border-destructive/25 bg-destructive/10 hover:bg-destructive/15"
                 : "border-border bg-muted/60 hover:bg-muted hover:text-foreground",

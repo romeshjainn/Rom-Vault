@@ -21,7 +21,8 @@ type NoteCardProps = {
 
 const CHECKLIST_LIMIT = 2;
 const TAG_LIMIT = 2;
-const hoverReveal = "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100";
+const idleAction = "text-muted-foreground/60";
+const iconButton = "relative z-10 size-11 text-muted-foreground hover:text-foreground md:size-8 md:pointer-coarse:size-11";
 
 export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorite, onToggleChecklist, onRestore, onTagClick }: NoteCardProps) {
   const checklist = note.checklist ?? [];
@@ -47,7 +48,7 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
             size="icon"
             aria-label={`Restore ${note.title}`}
             onClick={onRestore}
-            className="relative z-10 -my-1.5 -mr-2 size-10 text-muted-foreground hover:text-foreground md:size-8"
+            className={cn(iconButton, "-my-1.5 -mr-2")}
           >
             <ArchiveRestore aria-hidden />
           </Button>
@@ -59,7 +60,7 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
               aria-pressed={Boolean(note.favorite)}
               aria-label={note.favorite ? `Remove ${note.title} from favorites` : `Add ${note.title} to favorites`}
               onClick={onToggleFavorite}
-              className={cn("relative z-10 size-10 text-muted-foreground hover:text-foreground md:size-8", note.favorite ? "text-foreground" : hoverReveal)}
+              className={cn(iconButton, note.favorite ? "text-foreground" : idleAction)}
             >
               <Star className={cn(note.favorite && "fill-current")} aria-hidden />
             </Button>
@@ -69,7 +70,7 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
               aria-pressed={note.pinned}
               aria-label={note.pinned ? `Unpin ${note.title}` : `Pin ${note.title}`}
               onClick={onTogglePin}
-              className={cn("relative z-10 size-10 text-muted-foreground hover:text-foreground md:size-8", note.pinned ? "text-foreground" : hoverReveal)}
+              className={cn(iconButton, note.pinned ? "text-foreground" : idleAction)}
             >
               <Pin className={cn(note.pinned && "fill-current")} aria-hidden />
             </Button>
@@ -111,7 +112,7 @@ export function NoteCard({ note, activeTag, onOpen, onTogglePin, onToggleFavorit
                   onClick={() => onTagClick(tag)}
                   aria-pressed={activeTag === tag}
                   className={cn(
-                    "relative z-10 inline-flex h-11 items-center rounded-md px-2 text-xs outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:px-1.5",
+                    "relative z-10 inline-flex h-11 items-center rounded-md px-2 text-xs outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring md:h-6 md:px-1.5 md:pointer-coarse:h-11",
                     activeTag === tag ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"
                   )}
                 >

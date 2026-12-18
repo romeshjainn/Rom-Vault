@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { CREDIT_LIMIT_MAX } from "@/lib/credit-cards";
 import { formatDateTime } from "@/lib/format";
 import type { MoneyEntry } from "@/lib/money";
-import { Button } from "@/components/ui/button";
 import { Amount } from "@/components/money/amount";
 import { BalanceInput } from "@/components/money/balance-input";
 import { useUpdateBalance } from "@/components/money/use-update-balance";
@@ -28,14 +27,12 @@ export function EditableBalance({ entry, label, show }: EditableBalanceProps) {
             max={entry.source.type === "card" ? CREDIT_LIMIT_MAX : undefined}
             show
             spend={entry.source.type === "card" ? "add" : "subtract"}
+            saveLabel="Save balance"
             autoFocus
             onCommit={(amount, edit) => updateBalance(entry, amount, edit)}
             onClose={() => setEditing(false)}
-            className="max-w-64 flex-1"
+            className="max-w-72 flex-1"
           />
-          <Button variant="outline" size="icon" className="size-11 shrink-0 md:size-9" aria-label="Save balance">
-            <Check aria-hidden />
-          </Button>
         </div>
       ) : (
         <button

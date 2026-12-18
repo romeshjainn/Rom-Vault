@@ -31,7 +31,7 @@ export function MoneyOwedSection({ show }: { show: boolean }) {
         </span>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <h2 id="owed-heading" className="text-sm leading-tight font-semibold tracking-tight">
-            Money Owed
+            Money owed
           </h2>
           <CategoryTag type="liability" />
         </span>

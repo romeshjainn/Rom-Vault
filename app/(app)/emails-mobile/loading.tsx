@@ -33,7 +33,7 @@ export default function EmailsMobileLoading() {
             <Skeleton className="h-6 w-52" />
             <Skeleton className="h-4 w-36" />
           </div>
-          <Skeleton className="h-10 w-20 md:h-9 sm:w-44" />
+          <Skeleton className="h-9 w-44 max-md:hidden" />
         </div>
         <div className="flex flex-col gap-3 md:flex-row">
           <Skeleton className="h-11 w-full md:h-9 md:flex-1" />

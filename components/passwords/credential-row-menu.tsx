@@ -32,7 +32,7 @@ export function CredentialRowMenu({ credential, onView, onEdit, onTogglePin, onO
           variant="ghost"
           size="icon"
           aria-label={`More actions for ${credential.name}`}
-          className="size-10 text-muted-foreground hover:text-foreground md:size-8"
+          className="size-11 text-muted-foreground hover:text-foreground md:size-8"
         >
           <Ellipsis aria-hidden />
         </Button>

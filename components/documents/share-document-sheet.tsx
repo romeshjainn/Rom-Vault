@@ -138,7 +138,7 @@ function LinkRow({ view, onRevoke }: { view: ShareView; onRevoke: () => void }) 
         <Button
           variant="ghost"
           size="icon"
-          className={cn("size-10 shrink-0 text-muted-foreground md:size-8", copied && "text-success")}
+          className={cn("size-11 shrink-0 text-muted-foreground md:size-8", copied && "text-success")}
           aria-label="Copy link"
           onClick={() => copy(link.url, "share link")}
         >
@@ -147,7 +147,7 @@ function LinkRow({ view, onRevoke }: { view: ShareView; onRevoke: () => void }) 
       )}
       <Button
         variant="ghost"
-        className="h-10 shrink-0 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive md:h-8"
+        className="h-11 shrink-0 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive md:h-8"
         onClick={onRevoke}
       >
         Revoke

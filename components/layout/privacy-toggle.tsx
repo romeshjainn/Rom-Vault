@@ -18,8 +18,7 @@ export function PrivacyToggle() {
     <Button
       variant="ghost"
       aria-pressed={masked}
-      aria-label="Mask sensitive values"
-      title={masked ? "Privacy on" : "Privacy off"}
+      aria-label={masked ? "Show sensitive values" : "Hide sensitive values"}
       onClick={toggle}
       className="size-11 text-muted-foreground hover:text-foreground aria-pressed:text-primary md:size-10"
     >

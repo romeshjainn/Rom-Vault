@@ -125,7 +125,7 @@ export function DevicesList({ userId }: DevicesListProps) {
         <p className="text-sm text-muted-foreground">Devices couldn&apos;t be loaded. Check your connection.</p>
         <Button
           variant="outline"
-          className="h-10 gap-1.5 md:h-8"
+          className="h-11 gap-1.5 md:h-8"
           onClick={() => void refresh()}
         >
           <RotateCw aria-hidden />
@@ -177,7 +177,7 @@ export function DevicesList({ userId }: DevicesListProps) {
                 </p>
               </div>
               {current ? (
-                <label className="flex min-h-10 shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                <label className="flex min-h-11 shrink-0 items-center gap-2 text-xs text-muted-foreground">
                   Trust this device
                   <Switch
                     aria-label="Trust this device"
@@ -190,7 +190,7 @@ export function DevicesList({ userId }: DevicesListProps) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="size-10 shrink-0 text-muted-foreground md:size-8"
+                  className="size-11 shrink-0 text-muted-foreground md:size-8"
                   aria-label={`Remove ${device.label}`}
                   title="Remove from list"
                   disabled={busy}

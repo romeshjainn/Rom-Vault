@@ -1,26 +1,46 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Layers, Pin, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Layers, Pin, Plus, TriangleAlert } from "lucide-react";
 import type { VaultDocument } from "@/lib/types";
-import { documentCategories, groupDocumentSets, isPinned } from "@/lib/document-types";
+import { documentCategories, documentExpiryStatus, groupDocumentSets, isPinned, missingParts, needsDocumentRenewal } from "@/lib/document-types";
+import type { ExpiringItem } from "@/lib/selectors";
 import { plural } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import type { DocumentAction } from "@/components/documents/document-actions-menu";
 import { DocumentRow } from "@/components/documents/document-row";
+import { VehicleAlertRow } from "@/components/documents/vehicle-alert-row";
+
+export type DocumentListLayout = "plain" | "flat" | "grouped";
 
 type DocumentListProps = {
   documents: VaultDocument[];
-  stacked: boolean;
+  layout: DocumentListLayout;
+  vehicleAlerts?: ExpiringItem[];
   selectedIds?: string[];
   onOpen: (id: string) => void;
   onAction: (id: string, action: DocumentAction) => void;
   onAddToSet: (set: string) => void;
 };
 
-const listClass = "flex flex-col gap-2.5";
+type AttentionEntry = { kind: "document"; doc: VaultDocument; days: number } | { kind: "vehicle"; item: ExpiringItem; days: number };
 
-export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction, onAddToSet }: DocumentListProps) {
+const listClass = "flex flex-col gap-2.5";
+const headingClass = "mb-2.5 flex items-center gap-2 text-sm font-semibold tracking-tight";
+
+export function needsAttention(doc: VaultDocument) {
+  return needsDocumentRenewal(doc) || missingParts(doc).length > 0;
+}
+
+export function attentionEntries(documents: VaultDocument[], vehicleAlerts: ExpiringItem[]): AttentionEntry[] {
+  const docs = documents
+    .filter((doc) => !isPinned(doc) && needsAttention(doc))
+    .map((doc): AttentionEntry => ({ kind: "document", doc, days: needsDocumentRenewal(doc) ? documentExpiryStatus(doc)!.days : Number.MAX_SAFE_INTEGER }));
+  const vehicles = vehicleAlerts.map((item): AttentionEntry => ({ kind: "vehicle", item, days: item.status.days }));
+  return [...docs, ...vehicles].map((entry, index) => ({ entry, index })).sort((a, b) => a.entry.days - b.entry.days || a.index - b.index).map(({ entry }) => entry);
+}
+
+export function DocumentList({ documents, layout, vehicleAlerts = [], selectedIds, onOpen, onAction, onAddToSet }: DocumentListProps) {
   const [openSets, setOpenSets] = useState<string[]>([]);
 
   const row = (doc: VaultDocument) => (
@@ -29,12 +49,11 @@ export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction
       document={doc}
       selection={selectedIds && (selectedIds.includes(doc.id) ? "selected" : "unselected")}
       onOpen={() => onOpen(doc.id)}
-      onOpenDocument={onOpen}
       onAction={(action) => onAction(doc.id, action)}
     />
   );
 
-  if (!stacked) return <ul className={listClass}>{documents.map(row)}</ul>;
+  if (layout === "plain") return <ul className={listClass}>{documents.map(row)}</ul>;
 
   const toggle = (set: string) => setOpenSets((sets) => (sets.includes(set) ? sets.filter((entry) => entry !== set) : [...sets, set]));
 
@@ -76,20 +95,44 @@ export function DocumentList({ documents, stacked, selectedIds, onOpen, onAction
     });
 
   const pinned = documents.filter(isPinned);
+  const pinnedSection = pinned.length > 0 && (
+    <section aria-labelledby="group-pinned">
+      <h3 id="group-pinned" className={headingClass}>
+        <Pin className="size-3.5 text-primary" aria-hidden />
+        Pinned
+        <span className="font-normal text-muted-foreground tabular-nums">{pinned.length}</span>
+      </h3>
+      <ul className={listClass}>{pinned.map(row)}</ul>
+    </section>
+  );
+
+  if (layout === "flat") {
+    const rest = documents.filter((doc) => !isPinned(doc));
+    return (
+      <div className="space-y-8">
+        {pinnedSection}
+        {rest.length > 0 && <ul className={listClass}>{rows(rest)}</ul>}
+      </div>
+    );
+  }
+
+  const attention = attentionEntries(documents, vehicleAlerts);
+  const flaggedIds = new Set(attention.flatMap((entry) => (entry.kind === "document" ? [entry.doc.id] : [])));
   const groups = documentCategories
-    .map((category) => ({ category, docs: documents.filter((doc) => !isPinned(doc) && category.types.includes(doc.type)) }))
+    .map((category) => ({ category, docs: documents.filter((doc) => !isPinned(doc) && !flaggedIds.has(doc.id) && category.types.includes(doc.type)) }))
     .filter((group) => group.docs.length > 0);
 
   return (
     <div className="space-y-8">
-      {pinned.length > 0 && (
-        <section aria-labelledby="group-pinned">
-          <h3 id="group-pinned" className="mb-2.5 flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <Pin className="size-3.5 text-primary" aria-hidden />
-            Pinned
-            <span className="font-normal text-muted-foreground tabular-nums">{pinned.length}</span>
+      {pinnedSection}
+      {attention.length > 0 && (
+        <section aria-labelledby="group-attention">
+          <h3 id="group-attention" className={headingClass}>
+            <TriangleAlert className="size-3.5 text-warning" aria-hidden />
+            Needs attention
+            <span className="font-normal text-muted-foreground tabular-nums">{attention.length}</span>
           </h3>
-          <ul className={listClass}>{pinned.map(row)}</ul>
+          <ul className={listClass}>{attention.map((entry) => (entry.kind === "document" ? row(entry.doc) : <VehicleAlertRow key={entry.item.id} item={entry.item} />))}</ul>
         </section>
       )}
       {groups.map(({ category, docs }) => (

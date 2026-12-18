@@ -97,6 +97,7 @@ export function QuickActions({ className }: { className?: string }) {
         description="Vault will open without your master password, even after you close and reopen it. Anyone using this device can see everything."
         confirmLabel="Stay unlocked"
         cancelLabel="Ask for my password"
+        tone="default"
         onConfirm={() => {
           session.setStayUnlocked(true);
           setOverlay(null);

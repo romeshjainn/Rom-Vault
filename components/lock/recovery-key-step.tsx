@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useCopy } from "@/lib/use-copy";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField, inputClass } from "@/components/common/form-field";
 import { AuthCard } from "@/components/auth/auth-card";
+import { RecoveryKeyPrintSheet } from "@/components/lock/recovery-key-print-sheet";
 
 type RecoveryKeyStepProps = {
   recoveryKey: string;
@@ -141,6 +142,7 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
 
   return (
     <AuthCard title={text.title} description={text.description}>
+      <RecoveryKeyPrintSheet groups={groups} />
       <div className="space-y-4">
         <div role="group" aria-label="Recovery key" className="rounded-lg border bg-subtle p-3 md:p-4">
           <p className="sr-only">{recoveryKey}</p>
@@ -153,7 +155,7 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
             ))}
           </ol>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           <Button
             type="button"
             variant="outline"
@@ -167,9 +169,14 @@ export function RecoveryKeyStep({ recoveryKey, reason, onDone }: RecoveryKeyStep
             <Download aria-hidden />
             Download
           </Button>
+          <Button type="button" variant="outline" className="h-11 md:h-9" onClick={() => window.print()}>
+            <Printer aria-hidden />
+            Print
+          </Button>
         </div>
+        <p className="text-sm font-medium">Keep it offline, away from this device.</p>
         <p className="rounded-lg border bg-subtle px-3 py-2.5 text-xs/5 text-muted-foreground">
-          If you copy it, paste it somewhere safe within 30 seconds. After that it&apos;s cleared from the clipboard. Print it or store it in a password manager you trust. Anyone with this key and access to your account can reset
+          If you copy it, paste it somewhere safe within 30 seconds. After that it&apos;s cleared from the clipboard. Print it, or store it in a password manager you trust. Anyone with this key and access to your account can reset
           your master password.
         </p>
         <Button type="button" className="h-11 w-full md:h-9" onClick={() => setPhase("confirm")}>

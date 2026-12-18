@@ -6,5 +6,5 @@ export const credentialColumns = {
   website: "w-32 shrink-0 truncate max-lg:hidden",
   health: "w-16 shrink-0 md:w-20",
   lastUsed: "w-24 shrink-0 truncate tabular-nums max-lg:hidden",
-  actions: "flex w-21.5 shrink-0 justify-end gap-0.5 md:w-16.5",
+  actions: "flex w-22.5 shrink-0 justify-end gap-0.5 md:w-16.5",
 };

@@ -46,12 +46,13 @@ type Draft = Omit<DebitCard, "id" | "accountId" | "network" | "customFields" | "
 type ErrorKey = "accountId" | "number" | "expiry" | "nickname" | "cvv" | "pin" | "network" | "tier" | "customFields";
 type Errors = Partial<Record<ErrorKey, string>>;
 
-const MORE_KEYS: ErrorKey[] = ["cvv", "pin", "network", "tier", "customFields"];
+const MORE_KEYS: ErrorKey[] = ["cvv", "pin", "tier", "customFields"];
 
 export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: DebitCardFormProps) {
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
   const [more, setMore] = useState<string[]>([]);
+  const [pickNetwork, setPickNetwork] = useState(false);
   const [customFields, setCustomFields] = useState<CustomField[]>(card?.customFields ?? []);
   const [draft, setDraft] = useState<Draft>(() => ({
     nickname: "",
@@ -96,10 +97,13 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
     });
   }
 
+  const detectedNetwork = detectNetwork(draft.number) ?? undefined;
+  const undetected = !detectedNetwork && draft.number.replace(/\D/g, "").length >= 6;
+  const showNetwork = pickNetwork || Boolean(errors.network) || undetected || draft.network !== detectedNetwork;
+  if (showNetwork && !pickNetwork) setPickNetwork(true);
+
   function handleBasicsChange(patch: CardBasicsPatch) {
     update(patch);
-    const unidentified = patch.number !== undefined && patch.number.replace(/\D/g, "").length >= 16 && !detectNetwork(patch.number) && !draft.network;
-    if (unidentified) setMore((current) => (current.includes("more") ? current : [...current, "more"]));
   }
 
   function applyScan({ number, expiry, tier }: CardScan) {
@@ -221,8 +225,29 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
         </FormField>
       </CardBasicsFields>
 
+      {showNetwork ? (
+        <CardNetworkField
+          idPrefix={id}
+          network={draft.network}
+          detected={Boolean(draft.network) && draft.network === detectedNetwork}
+          networkError={errors.network}
+          hint={undetected ? "We couldn't tell the network from the number. Pick the one printed on your card." : undefined}
+          onChange={(network) => update({ network })}
+        />
+      ) : (
+        detectedNetwork && (
+        <button
+          type="button"
+          onClick={() => setPickNetwork(true)}
+          className="-my-2 min-h-11 rounded-sm text-left text-xs font-medium text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Wrong network? Choose it yourself
+        </button>
+        )
+      )}
+
       <Accordion type="multiple" value={more} onValueChange={setMore} className="rounded-xl border bg-card px-4">
-        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, PIN, network, controls, limits">
+        <DetailAccordionSection value="more" title="More details" icon={SlidersHorizontal} meta="CVV, PIN, card type, controls, limits">
           <div className="space-y-5 pt-1">
             <CardSecretFields
               idPrefix={id}
@@ -232,14 +257,6 @@ export function DebitCardForm({ card, accounts, defaultAccountId, onSave }: Debi
               cvvError={errors.cvv}
               pinError={errors.pin}
               onChange={update}
-            />
-
-            <CardNetworkField
-              idPrefix={id}
-              network={draft.network}
-              detected={Boolean(draft.network) && draft.network === detectNetwork(draft.number)}
-              networkError={errors.network}
-              onChange={(network) => update({ network })}
             />
 
             <FormField id={fieldIds.tier} label="Card type" optional error={errors.tier}>

@@ -56,7 +56,7 @@ export function useDebtEditor() {
     const legacyEntry = legacy.some((item) => item.id === debt.id);
     const undoStore = inStore ? actions.remove("debts", debt.id) : undefined;
     if (legacyEntry) actions.setPreference("moneyOwed", legacy.filter((item) => item.id !== debt.id));
-    toastWithUndo(`Removed ${debt.counterparty}`, () => {
+    toastWithUndo(`${debt.counterparty} deleted`, () => {
       undoStore?.();
       if (legacyEntry) actions.setPreference("moneyOwed", legacy);
     });

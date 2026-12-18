@@ -82,11 +82,11 @@ export function PfInvestmentsSection({ entries, show, onAddInvestment, onEdit, o
         </span>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
           <h2 id="investments-heading" className="text-sm leading-tight font-semibold tracking-tight">
-            PF &amp; Investments
+            PF &amp; investments
           </h2>
           <CategoryTag type="asset" />
         </span>
-        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to PF & Investments" onClick={onAddInvestment}>
+        <Button variant="ghost" size="icon" className="size-11 text-muted-foreground md:size-9" aria-label="Add to PF & investments" onClick={onAddInvestment}>
           <Plus aria-hidden />
         </Button>
       </div>

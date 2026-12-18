@@ -114,11 +114,13 @@ async function type(id: string, value: string) {
   });
 }
 
-function spentToggle(id: string) {
+function modeButton(id: string, name: string) {
   let el = document.getElementById(id)!.parentElement;
   while (el && !el.querySelector("[aria-pressed]")) el = el.parentElement;
-  return el!.querySelector<HTMLElement>("[aria-pressed]")!;
+  return [...el!.querySelectorAll<HTMLElement>("[aria-pressed]")].find((option) => option.textContent === name)!;
 }
+
+const spentToggle = (id: string) => modeButton(id, "Spent");
 
 const submit = (formId: string) => act(async () => (document.getElementById(formId) as HTMLFormElement).requestSubmit());
 
@@ -189,7 +191,7 @@ describe("total money overview", () => {
 
   it("needs only a name and an amount, with invested amount optional", async () => {
     await render(<MoneyOverviewView />);
-    await click(button("Add to PF & Investments"));
+    await click(button("Add to PF & investments"));
     expect(document.querySelectorAll("#money-form input")).toHaveLength(3);
     await submit("money-form");
     expect(document.getElementById("money-name-error")?.textContent).toBe("Enter a name");
@@ -200,7 +202,7 @@ describe("total money overview", () => {
 
   it("adds a bank account from just a bank and a balance", async () => {
     await render(<MoneyOverviewView />);
-    await click(button("Add to Bank Accounts"));
+    await click(button("Add to Bank accounts"));
     await choose("money-bank", "SState Bank of India");
     await type("money-amount", "900");
     await submit("money-form");
@@ -210,7 +212,7 @@ describe("total money overview", () => {
 
   it("adds a credit card from its name and outstanding, and treats it as owed", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
-    await click(button("Add to Credit Cards"));
+    await click(button("Add to Credit cards"));
     await choose("money-bank", "SState Bank of India");
     await type("money-name", "Travel");
     await type("money-amount", "300");
@@ -230,7 +232,7 @@ describe("total money overview", () => {
       [creditCard("c1", undefined, { nickname: "Travel", outstanding: -600 }), creditCard("c2", undefined, { nickname: "Shop", outstanding: 300 })]
     );
     const cardsSection = container.querySelector("#cards")!.textContent;
-    expect(cardsSection).toContain("₹600.00 surplus");
+    expect(cardsSection).toContain("₹600.00 credit balance");
     expect(cardsSection).not.toContain("-₹600");
     expect(total()).toContain("Credit cardsOwed₹300.00");
     expect(total()).toContain("Extra ₹600.00");
@@ -284,16 +286,53 @@ describe("total money overview", () => {
     expect(() => button("Cash", document.querySelector("#money-form")!)).toThrow();
   });
 
+  it("shows how the amount left after dues adds up, without repeating total money as a tile", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })], [creditCard("c1", undefined, { outstanding: 300 })]);
+    const lines = [...container.querySelectorAll('[aria-label="How this adds up"] li')].map((li) => li.textContent);
+    expect(lines).toEqual(["Total money₹1,000.00", "−minus Owed on cards₹300.00"]);
+    expect([...container.querySelectorAll('[aria-label="Total money"] dt')].map((dt) => dt.textContent)).toEqual(["Credit cards", "Salary"]);
+    expect(container.querySelector('a[href="/notes/dates"]')!.textContent).toBe("Set up salary");
+  });
+
+  it("marks tiles left out of the total and names what isn't counted", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    await act(async () => {
+      await vault().actions.save("holdings", { id: "w1", kind: "wallet", name: "Paytm", amount: 200 });
+      await vault().actions.save("holdings", { id: "cash", kind: "cash", name: "Cash", amount: 50 });
+      await vault().actions.save("holdings", { id: "f1", kind: "mutual-fund", name: "Index", amount: 5000 });
+      vault().actions.setPreference("moneyExcluded", ["investments", "cash"]);
+    });
+    const tiles = Object.fromEntries([...container.querySelectorAll('[aria-label="Total money"] dl > div')].map((tile) => [tile.querySelector("dt")!.textContent, tile.querySelector("dd")!.textContent]));
+    expect(total()).toContain("Total money₹1,200");
+    expect(tiles["Wallet balance"]).toBe("₹200.00Cash not counted");
+    expect(tiles.Investments).toBe("₹5,000.00Not in total");
+    expect(tiles.PF).toBeUndefined();
+    expect(total()).toContain("Investments and cash not counted.");
+    await click(button("Change"));
+    expect(document.activeElement?.id).toBe("money-controls-trigger");
+  });
+
+  it("saves an inline edit from the tick button and labels the update modes", async () => {
+    await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
+    await click(row("bank"));
+    expect([...container.querySelectorAll("#bank [aria-pressed]")].map((el) => el.textContent)).toEqual(["Set balance", "Spent"]);
+    await click(spentToggle("balance-a1"));
+    await type("balance-a1", "100");
+    await click(container.querySelector<HTMLElement>('#bank button[aria-label^="Save "]')!);
+    expect(vault().bankAccounts[0].balance).toBe(900);
+    expect(document.getElementById("balance-a1")).toBeNull();
+  });
+
   it("lists the six categories in order, tags assets and liabilities and shows debit cards as info only", async () => {
     await render(<MoneyOverviewView />, [account("a1", { balance: 1000 })]);
     const headings = [...container.querySelectorAll("section h2")].map((h) => h.textContent);
     expect(headings.filter((h) => h && h !== "Total money" && h !== "Your money")).toEqual(
-      expect.arrayContaining(["Bank Accounts", "Credit Cards", expect.stringContaining("Debit Cards"), "Wallets", "PF & Investments", "Money Owed"])
+      expect.arrayContaining(["Bank accounts", "Credit cards", expect.stringContaining("Debit cards"), "Wallets", "PF & investments", "Money owed"])
     );
-    expect(container.querySelector("#debit-cards")!.textContent).toContain("Info only");
+    expect(container.querySelector("#debit-cards")!.textContent).toContain("Details only");
     expect(container.querySelector("#debit-cards")!.textContent).not.toContain("₹");
-    expect(container.querySelector("#bank")!.textContent).toContain("Asset");
-    expect(container.querySelector("#cards")!.textContent).toContain("Liability");
+    expect(container.querySelector("#bank")!.textContent).toContain("Counted in your total");
+    expect(container.querySelector("#cards")!.textContent).toContain("Money you owe");
   });
 
   it("reorders categories with the arrows, saves the order and restores the default", async () => {
@@ -302,10 +341,10 @@ describe("total money overview", () => {
     expect(order()[0]).toBe("bank");
 
     await click(button("Reorder"));
-    expect(button("Move Bank Accounts up").hasAttribute("disabled")).toBe(true);
-    await click(button("Move Bank Accounts down"));
+    expect(button("Move Bank accounts up").hasAttribute("disabled")).toBe(true);
+    await click(button("Move Bank accounts down"));
     expect(vault().preferences.moneyOrder?.slice(0, 2)).toEqual(["credit-cards", "bank-accounts"]);
-    expect(container.querySelector("[role=status]")!.textContent).toContain("Bank Accounts moved to position 2 of 6");
+    expect(container.querySelector("[role=status]")!.textContent).toContain("Bank accounts moved to position 2 of 6");
 
     await click(button("Done"));
     expect(order().slice(0, 2)).toEqual(["cards", "bank"]);
@@ -337,8 +376,7 @@ describe("quick update", () => {
     await type("quick-c1", "100");
     await key("quick-c1", "Enter");
     expect(vault().creditCards[0]).toMatchObject({ outstanding: 100, minimumDue: 100, balanceHistory: [{ from: 400, to: 100 }] });
-    expect(total()).toContain("₹1,750");
-    expect(total()).toContain("₹1,650.00 after cards");
+    expect(total()).toContain("₹1,650.00Left after dues · ₹1,750.00 total money");
     await act(async () => {
       await vi.waitFor(() => expect(engine.enqueued).toHaveLength(3));
     });
@@ -359,10 +397,15 @@ describe("quick update", () => {
     expect(vault().creditCards[0].outstanding).toBe(500);
   });
 
+  it("shows total money in the bar when there are no dues", async () => {
+    await render(<QuickUpdateView />, accounts);
+    expect(total()).toBe("₹1,000.00Total money");
+  });
+
   it("records a payment larger than a card's outstanding as a surplus", async () => {
     await render(<QuickUpdateView />, [], cards);
     await act(async () => document.getElementById("quick-c1")!.focus());
-    await click(container.querySelector<HTMLElement>('[aria-label$=": enter amount paid"]')!);
+    await click(modeButton("quick-c1", "Paid off"));
     await type("quick-c1", "1000");
     await key("quick-c1", "Enter");
     expect(vault().creditCards[0]).toMatchObject({ outstanding: -600, minimumDue: 0 });
@@ -473,7 +516,7 @@ describe("updating from the account and card screens", () => {
   it("shows a card surplus on its own screen and leaves it out of the amount owed", async () => {
     await render(<CreditCardsView initialId="c1" />, [], [{ ...bare, outstanding: -250 }, creditCard("c2", undefined, { outstanding: 300 })]);
     expect(container.textContent).toContain("₹300.00 owed across 2 cards");
-    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹250.00 surplus");
+    expect(container.querySelector("#strip-panel")!.textContent).toContain("₹250.00 credit balance");
     expect(container.querySelector("#strip-panel")!.textContent).toContain("₹1,250.00 available");
   });
 

@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Product Roadmap
 
 Complexity: S ≤ 1 day, M ≤ 1 week, L > 1 week.

@@ -22,6 +22,6 @@ All routes found under `app/` **[V]**. Auth: everything except `/login`, `/s/*`,
 | Login | `/login` | Owner sign-in / first-time setup | [login](login.md) |
 | Share viewer | `/s/[token]` | Public recipient view of a shared item | [share-viewer](share-viewer.md) |
 
-**Not documented as pages:** `/s/zz-cc-harness`, `/s/zz-docs-harness` (internal test harnesses; see PRODUCT_AUDIT #8). API routes (`/api/health`, `/api/shares*`, `/api/cron/cleanup`, `/ota/manifest.json`) are covered in `architecture/EXISTING_ARCHITECTURE.md`.
+**Not documented as pages:** `/s/zz-cc-harness`, `/s/zz-docs-harness` (internal test harnesses; see PRODUCT_AUDIT #8). API routes (`/api/health`, `/api/shares*`, `/api/cron/cleanup`, `/ota/manifest.json`) are covered in `archive/architecture/EXISTING_ARCHITECTURE.md` (archived, outdated).
 
 **Inaccessible to runtime inspection:** all except `/login` (no credentials provided). Docs are source-based.

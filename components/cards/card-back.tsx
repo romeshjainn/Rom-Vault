@@ -4,6 +4,7 @@ import type { CardFace } from "@/lib/cards";
 import { formatCardNumber } from "@/lib/cards";
 import { BackCell } from "@/components/finance/back-cell";
 import { FaceBack } from "@/components/finance/face-back";
+import { SecretBackCell } from "@/components/cards/secret-back-cell";
 
 export type CardSecrets = { number: string; expiry: string; cvv: string; pin: string };
 
@@ -29,8 +30,8 @@ export function CardBack({ face, details, onFlipBack, className }: CardBackProps
       <BackCell label="Card number" value={digits} display={digits ? formatCardNumber(digits) : undefined} />
       <div className="grid grid-cols-3 gap-1.5 @[19rem]:gap-2">
         <BackCell label="Expiry" value={details.expiry} />
-        <BackCell label="CVV" value={details.cvv} />
-        <BackCell label="PIN" value={details.pin} />
+        <SecretBackCell label="CVV" value={details.cvv} />
+        <SecretBackCell label="PIN" value={details.pin} />
       </div>
     </FaceBack>
   );

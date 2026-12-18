@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Vault — Discovery & Product Blueprint
 
 Generated 2026-12-06 from a read-only inspection of the codebase at `E:\Projects\SA-Web` and HTTP probes of `http://localhost:3000`.

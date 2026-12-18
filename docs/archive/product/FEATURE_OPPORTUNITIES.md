@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Feature Opportunities
 
 Only items tied to a verified gap. All **[P]**.

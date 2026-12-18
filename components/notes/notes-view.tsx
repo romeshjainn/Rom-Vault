@@ -181,7 +181,7 @@ export function NotesView({ initialId, startAdding }: NotesViewProps) {
   function requestDelete(note: NoteItem) {
     setSelected((current) => ({ ...current, open: false }));
     const undo = actions.remove("notes", note.id);
-    toastWithUndo(`“${note.title}” deleted`, undo);
+    toastWithUndo(`${note.title} deleted`, undo);
   }
 
   function resetFilters() {

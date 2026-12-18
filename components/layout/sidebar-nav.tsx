@@ -28,7 +28,7 @@ export function SidebarNav({ onNavigate, collapsed = false, className, ...props 
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? item.label : undefined}
         className={cn(
-          "group/item relative flex min-h-9 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-sidebar-foreground/75 outline-none transition-[background-color,color] duration-150 motion-reduce:transition-none",
+          "group/item relative flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-sm font-medium text-sidebar-foreground/75 outline-none transition-[background-color,color] duration-150 motion-reduce:transition-none",
           "before:absolute before:top-1/2 before:left-0 before:h-4 before:w-0.5 before:-translate-y-1/2 before:rounded-full before:bg-sidebar-primary before:opacity-0 before:transition-opacity before:duration-150",
           "hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           "aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:before:opacity-100",

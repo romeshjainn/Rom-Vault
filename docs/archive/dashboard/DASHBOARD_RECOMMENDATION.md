@@ -1,3 +1,5 @@
+> **Archived and outdated.** Describes an earlier version of the app; see `CLAUDE.md` and `recommendation.md` instead.
+
 # Dashboard Recommendation
 
 > **Drift notice (2026-12-06, late in the audit):** the working tree now contains *uncommitted* dashboard changes made outside this audit: `dashboard-view.tsx` modified, `home-kpis.tsx` deleted, and new `bill-alerts`, `expiring-card`, `module-grid`, `quick-actions`, `vault-overview` components; `getExpiringItems` is now imported by `dashboard-view.tsx`. This document describes the **committed (HEAD) dashboard**. Findings about the missing expiry list, KPI tiles and `CategoryList` reflect HEAD and may already be addressed in the working tree. Re-audit after that work lands.

@@ -144,7 +144,7 @@ export function getMoneySummary(state: MoneyState): MoneySummary {
     category("bank", "Bank accounts", ["bank"], state.bankAccounts.map(bankEntry)),
     category("wallets", "Wallets", ["wallet"], held("wallet")),
     category("cash", "Cash", ["cash"], held("cash")),
-    category("investments", "PF & Investments", ["mutual-fund", "stock", "pf"], held("pf", "mutual-fund", "stock")),
+    category("investments", "PF & investments", ["mutual-fund", "stock", "pf"], held("pf", "mutual-fund", "stock")),
   ];
   const cards = category("cards", "You owe on cards", ["credit-card"], state.creditCards.map(cardEntry));
   const categories = [...assets, cards];
@@ -180,11 +180,16 @@ export type FinancialSummary = {
   receivables: number;
   pf: number;
   byCategory: Record<SummaryCategoryId, number>;
+  byCategoryCounted: Record<SummaryCategoryId, number>;
+  excluded: MoneyCountable[];
 };
 
 export function getFinancialSummary(state: MoneyState): FinancialSummary {
   const summary = getMoneySummary(state);
   const byCategory = Object.fromEntries(summary.categories.map((category) => [category.id, category.total])) as Record<SummaryCategoryId, number>;
+  const byCategoryCounted = Object.fromEntries(
+    summary.categories.map((category) => [category.id, summary.excluded.includes(category.id as MoneyCountable) ? 0 : category.total])
+  ) as Record<SummaryCategoryId, number>;
 
   return {
     totalMoney: summary.total,
@@ -193,6 +198,8 @@ export function getFinancialSummary(state: MoneyState): FinancialSummary {
     receivables: openDebtTotal(state, "owed-to-me"),
     pf: sumMoney(state.holdings.map((holding) => (holding.kind === "pf" ? holding.amount : 0))),
     byCategory,
+    byCategoryCounted,
+    excluded: summary.excluded,
   };
 }
 

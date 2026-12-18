@@ -29,7 +29,7 @@ export function SharedValue({ label, value }: SharedValueProps) {
           type="button"
           variant="ghost"
           size="icon"
-          className="size-10 shrink-0 text-muted-foreground md:size-8"
+          className="size-11 shrink-0 text-muted-foreground md:size-8"
           aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
           aria-pressed={revealed}
           onClick={() => setRevealed((current) => !current)}
@@ -40,7 +40,7 @@ export function SharedValue({ label, value }: SharedValueProps) {
           type="button"
           variant="ghost"
           size="icon"
-          className="size-10 shrink-0 text-muted-foreground md:size-8"
+          className="size-11 shrink-0 text-muted-foreground md:size-8"
           aria-label={`Copy ${label}`}
           onClick={() => copy(value, label)}
         >

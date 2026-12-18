@@ -8,6 +8,7 @@ import {
   KeyRound,
   Landmark,
   LayoutGrid,
+  Link2,
   NotebookPen,
   ReceiptText,
   Settings,
@@ -31,13 +32,16 @@ export type NavGroup = {
 export const navGroups: NavGroup[] = [
   {
     label: "Start",
-    items: [{ label: "Home", href: "/", icon: LayoutGrid, tint: "text-primary" }],
+    items: [
+      { label: "Home", href: "/", icon: LayoutGrid, tint: "text-primary" },
+      { label: "Bills & dates", href: "/notes/dates", icon: CalendarClock, tint: "text-cat-bill", addLabel: "Add bill or date" },
+    ],
   },
   {
     label: "Documents & notes",
     items: [
       { label: "Documents", href: "/documents", icon: FileText, tint: "text-cat-document", addLabel: "Add document" },
-      { label: "Bills & Dates", href: "/notes/dates", icon: CalendarClock, tint: "text-cat-bill", addLabel: "Add bill or date" },
+      { label: "Shared links", href: "/shared", icon: Link2, tint: "text-cat-document" },
       { label: "Vehicles", href: "/vehicle", icon: Car, tint: "text-cat-vehicle", addLabel: "Add vehicle" },
       { label: "Notes", href: "/notes", icon: NotebookPen, tint: "text-cat-note", addLabel: "Add note" },
     ],
@@ -46,16 +50,16 @@ export const navGroups: NavGroup[] = [
     label: "Money & cards",
     items: [
       { label: "Money", href: "/money", icon: IndianRupee, tint: "text-cat-bank", addLabel: "Add wallet or investment" },
-      { label: "Bank Accounts", href: "/bank-accounts", icon: Landmark, tint: "text-cat-bank", addLabel: "Add bank account" },
-      { label: "Debit Cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-card", addLabel: "Add debit card" },
-      { label: "Credit Cards", href: "/credit-cards", icon: CreditCard, tint: "text-cat-card", addLabel: "Add credit card" },
+      { label: "Bank accounts", href: "/bank-accounts", icon: Landmark, tint: "text-cat-bank", addLabel: "Add bank account" },
+      { label: "Debit cards", href: "/debit-cards", icon: WalletCards, tint: "text-cat-card", addLabel: "Add debit card" },
+      { label: "Credit cards", href: "/credit-cards", icon: CreditCard, tint: "text-cat-card", addLabel: "Add credit card" },
     ],
   },
   {
     label: "Sign-in & contacts",
     items: [
       { label: "Passwords", href: "/passwords", icon: KeyRound, tint: "text-cat-password", addLabel: "Add password" },
-      { label: "Emails & Mobile", href: "/emails-mobile", icon: Contact, tint: "text-cat-contact", addLabel: "Add email or mobile" },
+      { label: "Emails & mobile", href: "/emails-mobile", icon: Contact, tint: "text-cat-contact", addLabel: "Add email or mobile" },
     ],
   },
 ];
@@ -83,11 +87,15 @@ export const settingsItem: NavItem = { label: "Settings", href: "/settings", ico
 
 export const allNavItems: NavItem[] = [...navGroups.flatMap((group) => group.items), settingsItem];
 
-export const moduleNavItems: NavItem[] = navGroups.slice(1).flatMap((group) => group.items);
+export const moduleNavItems: NavItem[] = navGroups.flatMap((group) => group.items).filter((item) => item.href !== "/");
+
+function matchesPath(pathname: string, href: string) {
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function isActivePath(pathname: string, href: string) {
-  if (href === "/notes" && pathname.startsWith("/notes/dates")) return false;
-  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  if (!matchesPath(pathname, href)) return false;
+  return !allNavItems.some((item) => item.href.length > href.length && matchesPath(pathname, item.href));
 }
 
 export function getNavItem(pathname: string) {

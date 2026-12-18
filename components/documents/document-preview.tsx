@@ -129,7 +129,7 @@ export function DocumentPreview({ files, empty }: DocumentPreviewProps) {
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 shrink-0 text-muted-foreground md:size-8"
+            className="size-11 shrink-0 text-muted-foreground md:size-8"
             aria-label={download.label}
             disabled={download.disabled}
             onClick={download.run}
@@ -156,7 +156,7 @@ export function DocumentPreview({ files, empty }: DocumentPreviewProps) {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-10 shrink-0 text-muted-foreground md:size-8"
+              className="size-11 shrink-0 text-muted-foreground md:size-8"
               aria-label={replacing ? `Cancel replacing ${active.name}` : `Replace ${active.name}`}
               disabled={deleting || (replacer.state !== null && !replacing) || (replacing && !replacer.canCancel)}
               onClick={() => (replacing ? replacer.cancel() : inputRef.current?.click())}
@@ -167,7 +167,7 @@ export function DocumentPreview({ files, empty }: DocumentPreviewProps) {
               type="button"
               variant="ghost"
               size="icon"
-              className="size-10 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive md:size-8"
+              className="size-11 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive md:size-8"
               aria-label={`Delete ${active.name}`}
               disabled={deleting || replacing}
               onClick={() => {
